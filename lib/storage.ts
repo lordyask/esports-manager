@@ -12,3 +12,14 @@ export async function commitWorkspace(data:Workspace,expected:number){
  t.oncomplete=()=>resolve(expected+1);t.onerror=()=>reject(failure??new Error('Falha ao salvar. Exporte seu progresso antes de fechar.'));t.onabort=()=>reject(failure??new Error('O salvamento não foi concluído.'));
  });}finally{db.close();}
 }
+
+// Change only the read receipt in the last saved workspace, keeping unsaved screen edits local.
+export async function readNotice(careerId:string,id:import('./notifications.ts').NoticeId,expected:number){
+ const latest=await loadWorkspace();
+ if(!latest||!('data' in latest)||latest.revision!==expected)throw Error('O progresso mudou em outra aba. Recarregue para continuar.');
+ const c=latest.data.career,x=c?.circuit;
+ if(c?.id!==careerId||!x||!c.fixtures[0]?.result)throw Error('Mensagem indisponível.');
+ if(x.readNotices?.includes(id))return expected;
+ x.readNotices=[...(x.readNotices??[]),id];
+ return commitWorkspace(latest.data,expected);
+}

@@ -156,3 +156,29 @@ test('staff negotiation, escrow terms, unique charge and recorded round evidence
  }
  assert.match(staffReport({...w,session:null,previous:undefined,history:[]},m,'caio').summary,/Sem autoria/);
 });
+
+test('debut inbox distinguishes read receipts from sponsor and staff availability',async()=>{
+ const {notifications}=await import('../lib/notifications.ts'),{readNotice}=await import('../lib/storage.ts');
+ const {negotiate}=await import('../lib/staff.ts');
+ const ready=advanceCareer(start(),'event');assert.deepEqual(notifications(ready.career),[]);
+ const game=ownGame(ready),c=game.career!;
+ for(const winner of ['A','B'] as const){
+  const debut=structuredClone(c);debut.fixtures[0].result!.winner=winner;
+  assert.deepEqual(notifications(debut).map(n=>[n.day,n.pending,n.read]),[[4,true,false],[4,true,false]]);
+ }
+ const prev=await loadWorkspace(),rev=await commitWorkspace(game,prev?.revision??0);
+ const writes=await Promise.allSettled([readNotice(c.id,'commercial',rev),readNotice(c.id,'commercial',rev)]);
+ assert.ok(writes.some(r=>r.status==='fulfilled'));
+ const loaded=await loadWorkspace();assert.ok(loaded&&'data' in loaded);
+ const seen=decodeSave(encodeSave(loaded.data));assert.deepEqual(seen.career!.circuit!.readNotices,['commercial']);
+ assert.deepEqual(seen.career!.circuit!.finance,c.circuit!.finance);
+ assert.equal(notifications(seen.career).filter(n=>!n.read).length,1);
+ assert.equal(notifications(seen.career).filter(n=>n.pending).length,2);
+ const signed=signSponsor(seen.career!,'wynx');assert.deepEqual(notifications(signed).filter(n=>n.pending).map(n=>n.id),['board']);
+ const legacyHire=negotiate(negotiate(c,'lia',2000),'lia','confirm');
+ assert.deepEqual(notifications(legacyHire).filter(n=>n.pending).map(n=>n.id),['commercial']);
+ const expired=structuredClone(c);expired.circuit!.closed=true;
+ assert.ok(notifications(expired).every(n=>n.status==='Ação encerrada'));
+ let exhausted=c;for(const id of ['lia','caio','rafael','helena'] as const)exhausted=negotiate(negotiate(exhausted,id,1),id,2);
+ assert.equal(notifications(exhausted)[1].status,'Ação encerrada');
+});

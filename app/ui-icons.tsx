@@ -1,6 +1,7 @@
 /** Small code-native navigation icons; the official N is always the supplied asset. */
 export function UiIcon({name}:{name:string}){
  const paths:Record<string,string>={
+  bell:'M5 17h14l-2-3V9a5 5 0 0 0-10 0v5l-2 3Zm5 3a2 2 0 0 0 4 0',
   arrow:'m9 5 7 7-7 7',
   finance:'M4 6h16v14H4ZM4 10h16M8 3v6M16 3v6M8 15h8',
   home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',

@@ -1,5 +1,8 @@
 'use client';
 import {BETA_LABEL,BETA_VERSION,BUILD_LABEL} from '../lib/release';
+import {NotificationPanel} from './notification-panel';
+import {notifications,type NoticeId} from '../lib/notifications';
+import {readNotice} from '../lib/storage';
 import {FirstAccess} from './first-access';
 import {RoleHelp} from './role-help';
 import {registerCircuit} from '../lib/first-access';
@@ -76,6 +79,33 @@ export default function Beta(){
  const [resultId,setResultId]=useState<string|null>(null);
  const officialMatch=resultId?data.career?.circuit?.matches.find(m=>m.id===resultId&&m.a==='user'&&m.result):undefined;
  const detailedMatch=officialMatch?[data.session,data.previous,...(data.history??[])].find(match=>match?.id===officialMatch.id&&match.seed===officialMatch.seed&&match.state.phase==='finished'):undefined;
+ const [noticeVisit,setNoticeVisit]=useState(0);
+ async function syncInbox(){
+  if(!current.current.career||!saved||working.current||onboardingWriting)return;
+  const expected=revision.current,w=current.current;
+  const latest=await loadWorkspace();
+  if(working.current||current.current!==w||revision.current!==expected||latest?.revision===expected)return;
+  if(!latest||!('data' in latest)||latest.data.career?.id!==w.career?.id)throw Error('A carreira mudou em outra aba. Recarregue para continuar.');
+  revision.current=latest.revision;current.current=latest.data;setData(latest.data);
+  setPlans(latest.data.buyPreparation??{});setAutoBuy(latest.data.autoBuy??false);
+ }
+ async function markRead(id:NoticeId){
+  await syncInbox();
+  if(working.current)throw Error('Aguarde a gravação em andamento.');
+  const c=current.current.career,x=c?.circuit;if(!c||!x)throw Error('Mensagem indisponível.');
+  working.current=true;setBusy(true);
+  try{
+   revision.current=await readNotice(c.id,id,revision.current);
+   if(!x.readNotices?.includes(id)){
+    const next={...current.current,career:{...c,circuit:{...x,readNotices:[...(x.readNotices??[]),id]}}};
+    current.current=next;setData(next);
+   }
+  }finally{working.current=false;setBusy(false);}
+ }
+ function visitNotice(id:NoticeId){
+  if(!notifications(current.current.career).some(m=>m.id===id&&m.pending))return;
+  setNoticeVisit(n=>n+1);setTab(id==='commercial'?10:12);if(id==='commercial')setShowOffers(true);
+ }
  function setTab(next:number){setResultId(null);setShowOffers(false);setActiveTab(next);setMenuLevel('page');}
  function openMainMenu(){if(!loaded||busy||onboardingWriting)return;setLegacyHome(false);setMenuLevel('main');}
  function chooseCategory(index:number){if(!loaded||busy)return;setMenuGroup(index);setMenuLevel('category');}
@@ -161,7 +191,7 @@ export default function Beta(){
  <div className="main"><header className="topbar category-topbar">
  <button type="button" className="category-brand" aria-label="NEXUS — menu principal" disabled={!loaded||busy} onClick={openMainMenu}><ProductLogo/></button>
  <div className="top-context"><nav className="category-breadcrumbs" aria-label="Caminho de navegação"><button type="button" onClick={openMainMenu} disabled={!loaded||busy} aria-current={menuLevel==='main'?'page':undefined}>Menu principal</button>{menuLevel!=='main'&&<><span aria-hidden="true">/</span><button type="button" disabled={busy} onClick={()=>chooseCategory(MENU_GROUPS.indexOf(category))} aria-current={menuLevel==='category'?'page':undefined}>{category.name}</button></>}{menuLevel==='page'&&<><span aria-hidden="true">/</span><span aria-current="page">{tabs[tab]}</span></>}</nav><span className="top-calendar">{data.career?`Ciclo de 28 dias · Dia ${data.career.day}`:'Preparação da organização'}</span></div>
- <div className="category-top-actions">{menuLevel!=='main'&&<button type="button" className="secondary category-back" onClick={openMainMenu} disabled={!loaded||busy}><UiIcon name="collapse"/>Voltar ao menu principal</button>}<span className={`save-indicator ${saved&&!onboardingWriting?'ok':''}`}>{onboardingWriting?'Gravando…':saved?'● Salvo no dispositivo':'○ Alterações locais'}</span><span className="org-badge"><Mark kind={d.crest}/>{d.tag}</span><button className="icon-button" disabled={busy||!loaded||onboardingWriting} title="Opções" aria-label="Abrir preferências" onClick={()=>preferences.current?.showModal()}><UiIcon name="settings"/><span className="fa-options-label">Opções</span></button></div>
+ <div className="category-top-actions"><NotificationPanel career={data.career} disabled={!loaded||busy||onboardingWriting||!!recovery} sync={syncInbox} read={markRead} visit={visitNotice}/>{menuLevel!=='main'&&<button type="button" className="secondary category-back" onClick={openMainMenu} disabled={!loaded||busy}><UiIcon name="collapse"/>Voltar ao menu principal</button>}<span className={`save-indicator ${saved&&!onboardingWriting?'ok':''}`}>{onboardingWriting?'Gravando…':saved?'● Salvo no dispositivo':'○ Alterações locais'}</span><span className="org-badge"><Mark kind={d.crest}/>{d.tag}</span><button className="icon-button" disabled={busy||!loaded||onboardingWriting} title="Opções" aria-label="Abrir preferências" onClick={()=>preferences.current?.showModal()}><UiIcon name="settings"/><span className="fa-options-label">Opções</span></button></div>
  </header>
  <dialog ref={preferences} className="preferences-dialog" aria-labelledby="preferences-title"><div className="panel-title"><h2 id="preferences-title">Preferências e dados</h2><button className="icon-button" aria-label="Fechar preferências" onClick={()=>preferences.current?.close()}><UiIcon name="close"/></button></div><p>Preferências salvas somente neste navegador.</p><label className="check-label"><input type="checkbox" checked={reduceMotion} onChange={e=>motionPreference(e.target.checked)}/>Sempre reduzir movimentos</label><p className="small muted">A preferência do sistema também é respeitada. Esta opção não altera o ritmo da simulação.</p><details><summary>Ajuda</summary><button className="secondary" onClick={()=>roleHelp.current?.showModal()}>Funções táticas</button></details><h3>Seu progresso</h3><p className="small">Exporte uma cópia para guardar ou levar a outro dispositivo.</p><p className="small">Saves de motores anteriores que não possam continuar podem ser preservados no Acervo para consulta e exportação. Importar um save compatível substitui o progresso atual após confirmação.</p><div className="button-row"><button className="secondary" onClick={exportProgress} disabled={!loaded}>Exportar progresso</button><button className="secondary" onClick={()=>{preferences.current?.close();file.current?.click();}} disabled={busy}>Importar progresso</button></div><button className="critical-button" disabled={busy} onClick={()=>requestRestart(false)}>Reiniciar carreira</button><button className="critical-button" disabled={busy} onClick={()=>{preferences.current?.close();void reset();}}>Reiniciar organização</button><p className="small muted">Carreira mantém a identidade da organização. Organização também redefine nome, sigla, cor e escudo. Ambas preservam os registros no acervo.</p></dialog>
  <RoleHelp dialog={roleHelp}/>
@@ -177,8 +207,8 @@ export default function Beta(){
  <CategoryTabs group={category} tab={tab} onOpenTab={nav} disabled={busy} unavailable={unavailableTab}/>
  {tab===11&&<ArchivePanel workspace={data} busy={busy} onExport={text=>download('nexus-arquivo-original.json',text)} onRemove={deleteArchive}/>}
  {tab===9&&<CircuitPanel workspace={data} busy={busy} onProcess={processRound}/>}
- {tab===12&&<StaffPanel w={data} busy={busy} submit={staffOffer}/>}
- {tab===10&&<SponsorFinance workspace={data} startOffers={showOffers} busy={busy} sign={sign}/>}
+ {tab===12&&<StaffPanel key={noticeVisit} w={data} busy={busy} submit={staffOffer}/>}
+ {tab===10&&<SponsorFinance key={noticeVisit} workspace={data} startOffers={showOffers} busy={busy} sign={sign}/>}
  {tab===8&&<CalendarPanel workspace={data} busy={busy} onStart={openCareer} onAdvance={calendarAdvance} onTrain={()=>setTab(5)} onPrepare={()=>setTab(2)} onProcessNpc={processRound}/>}
  {tab===0&&<>
  <HomeDashboard workspace={data} busy={busy} onRoster={()=>setTab(1)} onPlan={()=>void configure()} onPrepare={()=>setTab(2)} onCalendar={()=>setTab(8)} onTrain={()=>setTab(5)} onMatch={()=>setTab(3)} onReport={()=>setTab(4)}/>

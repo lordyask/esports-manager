@@ -1,0 +1,13 @@
+.category-top-actions .inbox-bell {display:inline-flex;align-items:center;gap:4px;min-width:48px;width:auto;padding:5px}
+.inbox-bell span {font-size:12px;color:#e8ce91}
+.inbox-panel {position:fixed;inset:0 0 0 auto;margin:0;width:min(440px,100%);max-width:100%;height:100dvh;max-height:100dvh;box-sizing:border-box;padding:clamp(16px,3vw,30px);background:#151a21;color:#edf1f7;border:0;border-left:1px solid #776344;overflow:auto}
+.inbox-panel::backdrop {background:#07090db5}
+.inbox-panel h2 {margin:0;font-family:var(--font-orbitron),sans-serif}
+.inbox-filters {display:flex;flex-wrap:wrap;gap:6px;margin:18px 0}
+.inbox-filters button[aria-pressed=true]{border-color:#6bc8ff;color:#a4dcff}
+.inbox-panel h3 {color:#e7c887;font-size:15px}
+.inbox-message {padding:15px;background:#20252c;border:1px solid #464d56;margin:12px 0}
+.inbox-message[data-unread=true] {border-left:3px solid #65c6ff}
+.inbox-message header {display:flex;justify-content:space-between;align-items:center}
+.inbox-message small {color:#bfd0e1}
+.inbox-message .button-row {margin-top:12px}
