@@ -3,6 +3,7 @@ import type {Workspace} from '../lib/game';
 import {currentFixture,dayClosed,nextFixture} from '../lib/career-state';
 import {pendingNpc} from '../lib/circuit-state';
 import {opponentFor} from '../lib/opponents';
+import {analysts} from '../lib/staff';
 import {UiIcon} from './ui-icons';
 
 // Array positions are the existing navigation tab IDs.
@@ -26,7 +27,7 @@ export const MENU_GROUPS=[
  {id:'central',name:'Central de comando',icon:'home',summary:'Visão geral e Calendário',tabs:[0,8]},
  {id:'team',name:'Equipe',icon:'players',summary:'Elenco, Treinamento e Agentes',tabs:[1,5,6,12]},
  {id:'competition',name:'Competição',icon:'match',summary:'Circuito, Preparação e Partida',tabs:[9,2,3]},
- {id:'records',name:'Resultados e gestão',icon:'report',summary:'Relatório, Histórico, Finanças e Acervo',tabs:[4,7,10,11]},
+ {id:'records',name:'Resultados e gestão',icon:'report',summary:'Relatório, Histórico, Finanças, Acervo e Staff',tabs:[4,7,10,11,12]},
 ];
 export type MenuGroup=typeof MENU_GROUPS[number];
 export const groupForTab=(tab:number)=>MENU_GROUPS.find(group=>group.tabs.includes(tab))??MENU_GROUPS[0];
@@ -76,7 +77,14 @@ export function CategoryMenu({group,workspace,onOpenTab,disabled,unavailable}:{g
   <header className="category-heading"><h1>{group.name}</h1></header>
   <div className="category-grid">
    {tabs.map(tab => {
-    const item = DESTINATIONS[tab];
+    let item = DESTINATIONS[tab];
+    if(tab===12){
+     const c=workspace.career,hire=c?.circuit?.staff?.hire;
+     if(hire)item={...item,description:analysts[hire.id].name+' · Vínculo até o fim do primeiro circuito.',action:'Ver relatórios'};
+     else if(c?.circuit?.closed)item={...item,description:'Primeiro circuito encerrado sem contratação.'};
+     else if(c?.fixtures[0]?.result)item={...item,description:'Uma vaga para acompanhar o primeiro circuito.',action:'Comparar analistas'};
+     else item={...item,description:'A vaga de Analista de Desempenho abre após sua primeira partida oficial.'};
+    }
     const reason = unavailable(tab);
     const recommended = tab === next?.tab && !reason;
     return <button key={tab} type="button" className={`category-card${recommended ? ' recommended' : ''}`}

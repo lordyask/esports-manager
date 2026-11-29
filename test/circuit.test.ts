@@ -182,3 +182,23 @@ test('debut inbox distinguishes read receipts from sponsor and staff availabilit
  let exhausted=c;for(const id of ['lia','caio','rafael','helena'] as const)exhausted=negotiate(negotiate(exhausted,id,1),id,2);
  assert.equal(notifications(exhausted)[1].status,'Ação encerrada');
 });
+
+test('finance outlook reconciles the ledger including staff, sponsors and final placement',async()=>{
+ const {financeOutlook}=await import('../lib/club-finance.ts');
+ const hire={id:'helena' as const,day:8,amount:4500};
+ for(const brand of ['wynx','skx'] as const){
+  const sponsor={brand,day:4};
+  const before=clubFinance(ids,7,undefined,sponsor);
+  const f=clubFinance(ids,7,undefined,sponsor,hire),p=financeOutlook(ids,f);
+  assert.equal(cashCents(before)-p.cash,450000);
+  assert.equal(p.due,14);assert.equal(p.nextSalary,salaryAccrued(ids,14)-salaryAccrued(ids,7));assert.equal(p.nextOperation,70000);
+  assert.equal(p.salary,salaryAccrued(ids,28)-salaryAccrued(ids,7));assert.equal(p.operation,210000);
+  for(const place of [4,5]){
+   const closed=clubFinance(ids,28,place,sponsor,hire),end=financeOutlook(ids,closed);
+   const bonus=brand==='skx'&&place===4?400000:0;
+   assert.equal(closed.ledger.filter(e=>e.kind==='bonus').length,bonus?1:0);
+   assert.equal(p.projected+PRIZES[place-1]*100+bonus,end.cash);
+   assert.equal(end.projected,end.cash);assert.equal(end.nextCost,0);assert.equal(end.due,undefined);
+  }
+ }
+});

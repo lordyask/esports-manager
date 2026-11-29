@@ -106,10 +106,10 @@ export default function Beta(){
   if(!notifications(current.current.career).some(m=>m.id===id&&m.pending))return;
   setNoticeVisit(n=>n+1);setTab(id==='commercial'?10:12);if(id==='commercial')setShowOffers(true);
  }
- function setTab(next:number){setResultId(null);setShowOffers(false);setActiveTab(next);setMenuLevel('page');}
+ function setTab(next:number){if(next!==12||!MENU_GROUPS[menuGroup].tabs.includes(next))setMenuGroup(MENU_GROUPS.indexOf(groupForTab(next)));setResultId(null);setShowOffers(false);setActiveTab(next);setMenuLevel('page');}
  function openMainMenu(){if(!loaded||busy||onboardingWriting)return;setLegacyHome(false);setMenuLevel('main');}
  function chooseCategory(index:number){if(!loaded||busy)return;setMenuGroup(index);setMenuLevel('category');}
- const category=menuLevel==='page'?groupForTab(tab):MENU_GROUPS[menuGroup];
+ const category=menuLevel==='page'&&!MENU_GROUPS[menuGroup].tabs.includes(tab)?groupForTab(tab):MENU_GROUPS[menuGroup];
  useEffect(()=>{if(loaded){mainContent.current?.focus({preventScroll:true});window.scrollTo({top:0,behavior:'auto'});}},[loaded,menuLevel,menuGroup,tab]);
  const current=useRef(data),revision=useRef(0),worker=useRef<Worker|null>(null),pending=useRef(new Map<string,{resolve:(s:Session)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>}>()),working=useRef(false),stop=useRef(false),file=useRef<HTMLInputElement>(null);
  current.current=data;

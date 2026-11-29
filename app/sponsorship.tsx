@@ -26,8 +26,8 @@ function Contract({career}:{career:Career}){
 export function SponsorFinance({workspace:w,startOffers,busy,sign}:{workspace:Workspace;startOffers:boolean;busy:boolean;sign:(brand:Brand)=>void}){
  const [view,setView]=useState<'finance'|'offers'|Brand>(startOffers?'offers':'finance');
  const available=offersAvailable(w.career);
- if(!available||view==='finance')return <>{w.career?.circuit?.sponsor&&<Contract career={w.career}/>}
- {available&&<button className="secondary" onClick={()=>setView('offers')}>Ver propostas</button>}<FinancePanel workspace={w}/></>;
+ if(!available||view==='finance')return <FinancePanel workspace={w}>{w.career?.circuit?.sponsor&&<Contract career={w.career}/>}
+ {available&&<button className="secondary" onClick={()=>setView('offers')}>Ver propostas</button>}</FinancePanel>;
  return <section><div className="section-heading"><span className="eyebrow">Patrocínios · Primeiro circuito</span><h1>{view==='offers'?'Propostas de patrocínio':'Revisão do contrato'}</h1><p>Escolha um patrocinador para este circuito.</p></div>
  {view==='offers'?<div className="two-columns">{(['wynx','skx'] as const).map(b=><article className="panel sponsor-card" key={b}><Terms brand={b}/><button className="secondary" onClick={()=>setView(b)}>Revisar contrato · {sponsors[b].name}</button></article>)}</div>:
  <article className="panel sponsor-card"><Terms brand={view}/><div className="button-row"><button className="secondary" disabled={busy} onClick={()=>setView('offers')}>Voltar às propostas</button><button className="primary" disabled={busy} onClick={()=>sign(view)}>Confirmar contrato</button></div></article>}

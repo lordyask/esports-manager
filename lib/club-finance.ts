@@ -24,3 +24,15 @@ export function clubFinance(roster:string[],closedThrough:number,place?:number,s
  return {closedThrough,contracts:roster.map(playerId=>({playerId,monthlySalary:catalog.players.find(p=>p.id===playerId)!.salary,startDay:1,endDayExclusive:366})),ledger};
 }
 export const cashCents=(finance:ClubFinance)=>finance.ledger.reduce((n,e)=>n+e.cents,0);
+
+/** Project from actual cash and the remaining entries in the contractual schedule. */
+export function financeOutlook(roster:string[],finance:ClubFinance){
+ const unpaid=clubFinance(roster,28).ledger.filter(e=>
+  e.day>finance.closedThrough&&(e.kind==='salary'||e.kind==='operation'));
+ const due=unpaid[0]?.day;
+ const cost=(kind:'salary'|'operation',day?:number)=>unpaid.reduce((sum,e)=>
+  e.kind===kind&&(day===undefined||e.day===day)?sum-e.cents:sum,0);
+ const cash=cashCents(finance),salary=cost('salary'),operation=cost('operation');
+ const nextSalary=cost('salary',due),nextOperation=cost('operation',due);
+ return {cash,due,nextSalary,nextOperation,nextCost:nextSalary+nextOperation,salary,operation,projected:cash-salary-operation};
+}

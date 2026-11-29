@@ -15,10 +15,10 @@ export function StaffPanel({w,busy,submit}:{w:Workspace;busy:boolean;submit:(id:
  const [candidate,select]=useState<Analyst|null>(null),[input,setInput]=useState(''),[game,setGame]=useState('');
  const x=w.career?.circuit,staff=x?.staff,hire=staff?.hire;
  const matches=x?.matches.filter(m=>m.a==='user'&&m.result)??[];
- if(!matches.length)return <section className="panel"><h1>Staff</h1><p>A contratação abre após a estreia da organização no circuito.</p></section>;
+ if(!matches.length)return <section className="panel"><h1>Staff</h1><p>A vaga de Analista de Desempenho abre após sua primeira partida oficial.</p></section>;
  if(hire){
   const m=matches.find(m=>m.id===game)??matches[0],report=staffReport(w,m,hire.id);
-  return <section className="panel"><span className="eyebrow">Staff · Relatório de desempenho</span><Profile id={hire.id}/><p>Contrato até o fim do circuito · Valor pago {credits(hire.amount)}</p>
+  return <section className="panel"><span className="eyebrow">Staff · Relatório de desempenho</span><Profile id={hire.id}/><p>Contrato até o fim do primeiro circuito · Valor pago {credits(hire.amount)}</p>
   <label className="field">Confronto<select value={m.id} onChange={e=>setGame(e.target.value)}>{matches.map(m=><option value={m.id} key={m.id}>Dia {m.day} · {opponentFor(m.b).name}</option>)}</select></label>
   <h3>{analysts[hire.id].field}</h3><p>{report.summary}</p><h3>Rounds que sustentam a observação</h3>
   {report.rounds.map(r=><details key={m.id+r.number}><summary>Round {r.number} · {r.win?'Vitória':'Derrota'}</summary><p>{r.detail}</p></details>)}</section>;

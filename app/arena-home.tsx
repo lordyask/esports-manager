@@ -5,7 +5,7 @@ import {PLAYERS,MAP_NAMES} from '../lib/game';
 import {growthFor} from '../lib/development';
 import {currentFixture,nextFixture,dayClosed} from '../lib/career-state';
 import {pendingNpc} from '../lib/circuit-state';
-import {cashCents,clubFinance} from '../lib/club-finance';
+import {financeOutlook} from '../lib/club-finance';
 import {opponentFor} from '../lib/opponents';
 import {MENU_GROUPS} from './category-menu';
 import {UiIcon} from './ui-icons';
@@ -37,19 +37,13 @@ function RecentMatches({workspace,busy,onReport}:Pick<Props,'workspace'|'busy'|'
 function FinanceSummary({workspace,busy,onOpen}:Pick<Props,'workspace'|'busy'|'onOpen'>) {
  const career = workspace.career, circuit = career?.circuit;
  const finance = circuit?.finance;
- // Only unpaid payroll and operating costs are commitments at this point.
- const remaining = career && finance ? clubFinance(career.roster,28).ledger.filter(entry =>
-  entry.day > finance.closedThrough && (entry.kind === 'salary' || entry.kind === 'operation')) : [];
- const due = remaining[0]?.day;
- const nextCost = remaining.filter(entry=>entry.day===due).reduce((sum,entry)=>sum-entry.cents,0);
- const cash = finance ? cashCents(finance) : 0;
- const projected = remaining.reduce((sum,entry)=>sum+entry.cents,cash);
+ const outlook=career&&finance?financeOutlook(career.roster,finance):null;
  return <section className="arena-panel arena-finance">
   <Title icon="finance">Finanças</Title>
-  {finance ? <>
-   <div className="arena-finance-row"><span>{circuit?.closed?'Caixa final':'Caixa disponível'}</span><strong className="arena-cash">{money(cash)}</strong></div>
-   {due && <p className="arena-obligation">Salários e operação · Dia {due}<b>{money(nextCost)}</b></p>}
-   {!circuit?.closed && <p className="arena-obligation">Projeção com despesas contratadas<b>{money(projected)}</b></p>}
+  {outlook ? <>
+   <div className="arena-finance-row"><span>{circuit?.closed?'Caixa final':'Caixa disponível'}</span><strong className="arena-cash">{money(outlook.cash)}</strong></div>
+   {outlook.due && <p className="arena-obligation">Salários e operação · Dia {outlook.due}<b>{money(outlook.nextCost)}</b></p>}
+   {!circuit?.closed && <p className="arena-obligation">Projeção com despesas contratadas<b>{money(outlook.projected)}</b></p>}
   </> : <p className="arena-empty">{career?'Caixa indisponível nesta agenda.':'Finanças disponíveis após a inscrição.'}</p>}
   <button type="button" className="arena-link" disabled={busy} onClick={()=>onOpen(10)}>Consultar finanças <UiIcon name="arrow"/></button>
  </section>;
