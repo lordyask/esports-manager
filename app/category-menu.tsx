@@ -1,23 +1,27 @@
 'use client';
+import type {Workspace} from '../lib/game';
+import {currentFixture,dayClosed,nextFixture} from '../lib/career-state';
+import {pendingNpc} from '../lib/circuit-state';
+import {opponentFor} from '../lib/opponents';
 import {UiIcon} from './ui-icons';
 
-export const MENU_LABELS=['Visão geral','Elenco','Preparação','Partida','Relatório','Treinamento','Agentes','Histórico','Calendário','Circuito','Finanças','Acervo','Staff'];
-const ICONS=['home','players','tactics','match','report','training','agents','history','calendar','report','finance','history','players'];
-const DESCRIPTIONS=[
- 'Resumo da organização e próximo compromisso.',
- 'Consulte os titulares e seus perfis.',
- 'Organize a composição e o plano tático.',
- 'Acompanhe os rounds e tome decisões.',
- 'Analise o confronto mais recente.',
- 'Defina o desenvolvimento dos jogadores.',
- 'Consulte habilidades e familiaridades.',
- 'Consulte as partidas concluídas.',
- 'Rotina do dia e avanço da carreira.',
- 'Equipes, rodadas e classificação.',
- 'Acompanhe o caixa e os compromissos.',
- 'Acesse as carreiras preservadas.',
- 'Negocie com analistas e consulte seus relatórios.',
+// Array positions are the existing navigation tab IDs.
+const DESTINATIONS = [
+ {name:'Visão geral',icon:'home',description:'Resumo da organização e do próximo compromisso.',action:'Ver resumo'},
+ {name:'Elenco',icon:'players',description:'Titulares, funções e atributos individuais.',action:'Consultar elenco'},
+ {name:'Preparação',icon:'tactics',description:'Composição, adversário e planos de ataque e defesa.',action:'Abrir preparação'},
+ {name:'Partida',icon:'match',description:'Placar, compras e decisões de cada round.',action:'Abrir confronto'},
+ {name:'Relatório',icon:'report',description:'Eventos e desempenho do confronto.',action:'Ler relatório'},
+ {name:'Treinamento',icon:'training',description:'Sessão coletiva ou individual para desenvolver os titulares.',action:'Ver treino'},
+ {name:'Agentes',icon:'agents',description:'Habilidades e familiaridade dos atletas com cada agente.',action:'Consultar agentes'},
+ {name:'Histórico',icon:'history',description:'Partidas salvas e opções de importação e exportação.',action:'Abrir histórico'},
+ {name:'Calendário',icon:'calendar',description:'Agenda, treinos e avanço dos dias da carreira.',action:'Ver calendário'},
+ {name:'Circuito',icon:'report',description:'Agenda das equipes, resultados e classificação.',action:'Consultar circuito'},
+ {name:'Finanças',icon:'finance',description:'Caixa, contratos e lançamentos da organização.',action:'Ver finanças'},
+ {name:'Acervo',icon:'history',description:'Carreiras anteriores preservadas para consulta.',action:'Consultar acervo'},
+ {name:'Staff',icon:'players',description:'Analistas de desempenho, negociação e relatórios.',action:'Consultar staff'},
 ];
+export const MENU_LABELS = DESTINATIONS.map(item => item.name);
 export const MENU_GROUPS=[
  {id:'central',name:'Central de comando',icon:'home',summary:'Visão geral e Calendário',tabs:[0,8]},
  {id:'team',name:'Equipe',icon:'players',summary:'Elenco, Treinamento e Agentes',tabs:[1,5,6,12]},
@@ -28,21 +32,69 @@ export type MenuGroup=typeof MENU_GROUPS[number];
 export const groupForTab=(tab:number)=>MENU_GROUPS.find(group=>group.tabs.includes(tab))??MENU_GROUPS[0];
 
 type Access={disabled:boolean;unavailable:(tab:number)=>string|undefined;onOpenTab:(tab:number)=>void};
-export function CategoryMenu({group,onChooseGroup,onOpenTab,disabled,unavailable}:{group:MenuGroup|null;onChooseGroup:(index:number)=>void}&Access){
- return <section className="category-menu" aria-label={group?`Menus de ${group.name}`:'Categorias do menu principal'}>
-  <div className="category-heading"><span className="eyebrow">NEXUS · CENTRO DE GESTÃO</span><h1>{group?.name??'Menu principal'}</h1><p>{group?'Escolha o menu que deseja abrir.':'Escolha uma categoria para acessar seus menus.'}</p></div>
-  <div className={`category-grid ${group?'category-submenus':''}`}>
-   {group?group.tabs.map(tab=>{const reason=unavailable(tab);return <button type="button" className="category-card" key={tab} onClick={()=>onOpenTab(tab)} disabled={disabled||!!reason} aria-describedby={reason?`menu-reason-${tab}`:undefined}>
-    <span className="category-card-title"><strong>{MENU_LABELS[tab]}</strong><UiIcon name={ICONS[tab]}/></span><span className="category-card-description">{DESCRIPTIONS[tab]}</span>{reason?<span className="category-card-reason" id={`menu-reason-${tab}`}>{reason}</span>:<span className="category-card-open">Abrir menu <UiIcon name="arrow"/></span>}
-   </button>;}):MENU_GROUPS.map((item,index)=><button type="button" className="category-card" key={item.id} onClick={()=>onChooseGroup(index)} disabled={disabled}>
-    <span className="category-card-title"><strong>{item.name}</strong><UiIcon name={item.icon}/></span><span className="category-card-description">{item.summary}</span><span className="category-card-open">Abrir categoria <UiIcon name="arrow"/></span>
-   </button>)}
+type NextStep = {tab:number; detail:string};
+
+function nextStep(group:MenuGroup, workspace:Workspace):NextStep | undefined {
+ const {career,session,draft} = workspace;
+ const fixture = career && nextFixture(career);
+ switch (group.id) {
+  case 'competition':
+   if (session && session.state.phase !== 'finished') {
+    return {tab:3, detail:`Partida em andamento. Prepare o round ${session.state.rounds + 1}.`};
+   }
+   if (career && pendingNpc(career)) return {tab:9, detail:'Seu resultado está salvo. Conclua os outros jogos desta rodada.'};
+   if (career?.circuit?.closed) return {tab:9, detail:'Circuito encerrado. Consulte a classificação final.'};
+   if (career && currentFixture(career) && !session) return {tab:2, detail:'Dia de jogo. Revise a composição e o plano antes do confronto.'};
+   if (career?.circuit && fixture) return {tab:9, detail:`Seu próximo confronto é contra ${opponentFor(fixture.opponentId).name}, no dia ${fixture.day}.`};
+   if (!career && !session && draft.selected.length === 5) return {tab:2, detail:'Os cinco titulares estão definidos. Revise agentes, funções e estratégia.'};
+   return;
+  case 'records':
+   if (session?.records.length || (!session && (workspace.previous || workspace.legacyReport))) {
+    return {tab:4, detail:'Há rounds registrados. Consulte os eventos e o desempenho do confronto.'};
+   }
+   if (workspace.history?.length) return {tab:7, detail:'Há partidas salvas para consultar ou exportar.'};
+   if (career?.circuit) return {tab:10, detail:'Consulte o saldo do clube e os compromissos do circuito.'};
+   if (workspace.archives?.length) return {tab:11, detail:'Há registros de carreiras anteriores disponíveis.'};
+   return;
+  case 'central':
+   if (career?.agendaCompleted) return {tab:8, detail:'Agenda concluída. Consulte os confrontos e os treinos deste ciclo.'};
+   if (career) return {tab:8, detail:`Dia ${career.day} de 28. Consulte a agenda da organização.`};
+   return;
+  case 'team':
+   if (draft.selected.length < 5) return {tab:1, detail:`Elenco com ${draft.selected.length} de 5 titulares. Complete a escalação.`};
+   if (!session && !workspace.development?.used && !career?.agendaCompleted && !(career && dayClosed(career))) {
+    return {tab:5, detail:'Há uma sessão de treino disponível para o elenco.'};
+   }
+   return {tab:1, detail:'Os cinco titulares estão definidos. Consulte seus perfis e atributos.'};
+ }
+}
+
+export function CategoryMenu({group,workspace,onOpenTab,disabled,unavailable}:{group:MenuGroup;workspace:Workspace}&Access) {
+ const next = nextStep(group, workspace);
+ const tabs = next ? [next.tab, ...group.tabs.filter(tab => tab !== next.tab)] : group.tabs;
+ return <section className="category-menu" aria-label={`Menus de ${group.name}`}>
+  <header className="category-heading"><h1>{group.name}</h1></header>
+  <div className="category-grid">
+   {tabs.map(tab => {
+    const item = DESTINATIONS[tab];
+    const reason = unavailable(tab);
+    const recommended = tab === next?.tab && !reason;
+    return <button key={tab} type="button" className={`category-card${recommended ? ' recommended' : ''}`}
+     disabled={disabled || !!reason} onClick={() => onOpenTab(tab)}>
+     <span className="category-card-title"><strong>{item.name}</strong><UiIcon name={item.icon}/></span>
+     {recommended && <span className="category-step">Próximo passo</span>}
+     <span className="category-card-description">{recommended ? next.detail : item.description}</span>
+     <span className={reason ? 'category-card-reason' : 'category-card-open'}>
+      {reason ?? item.action}{!reason && <UiIcon name="arrow"/>}
+     </span>
+    </button>;
+   })}
   </div>
  </section>;
 }
 
 export function CategoryTabs({group,tab,onOpenTab,disabled,unavailable}:{group:MenuGroup;tab:number}&Access){
  return <nav className="category-tabs" aria-label={`Menus de ${group.name}`}>
-  {group.tabs.map(index=><button type="button" key={index} className={tab===index?'active':''} aria-current={tab===index?'page':undefined} disabled={disabled||!!unavailable(index)} onClick={()=>onOpenTab(index)} title={unavailable(index)}><UiIcon name={ICONS[index]}/>{MENU_LABELS[index]}</button>)}
+  {group.tabs.map(index=><button type="button" key={index} className={tab===index?'active':''} aria-current={tab===index?'page':undefined} disabled={disabled||!!unavailable(index)} onClick={()=>onOpenTab(index)} title={unavailable(index)}><UiIcon name={DESTINATIONS[index].icon}/>{MENU_LABELS[index]}</button>)}
  </nav>;
 }
