@@ -4,11 +4,8 @@ import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {mkdir,readFile,stat,writeFile} from 'node:fs/promises';
 import {extname,join,resolve} from 'node:path';
-import {ATTRS,PLAYERS,salary} from '../lib/game.ts';
-import {growthFor} from '../lib/development.ts';
-import {cashCents} from '../lib/club-finance.ts';
-import {AGENT_ART} from '../lib/agent-art.ts';
-import {ABILITIES} from '../src/abilities.ts';
+import {cashCents,clubFinance} from '../lib/club-finance.ts';
+import {opponentFor} from '../lib/opponents.ts';
 
 const {chromium}=await import(process.env.NEXUS_PLAYWRIGHT??'/opt/codex/runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs');
 const root=resolve('out'),fixtures=resolve(process.env.NEXUS_ARENA_FIXTURES??'/tmp/nexus-arena-command-fixtures'),output=process.env.NEXUS_ARENA_OUTPUT??'validation/arena-premium';
@@ -52,67 +49,59 @@ async function checkLayout(page,errors){
 async function stored(page){return page.evaluate(()=>new Promise((resolve,reject)=>{const q=indexedDB.open('esports-manager-beta-1.1');q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result,r=db.transaction('workspace').objectStore('workspace').get('active');r.onsuccess=()=>{db.close();resolve(r.result?.text??null);};r.onerror=()=>reject(r.error);};}));}
 
 try{
- for(const [width,height] of [[1920,1080],[1366,768],[1280,900],[768,900],[390,844],[360,800]]){
+ for(const [width,height] of [[320,640],[1920,1080],[1366,768],[1280,900],[768,900],[390,844],[360,800]]){
   const {context,page,errors,raw,state}=await open(width,height,'career');
-  const player=PLAYERS.find(p=>p.id===state.draft.igl),growth=growthFor(state.development,player.id),agent=state.draft.assignments[player.id].agent,fixture=state.career.fixtures.find(f=>f.result);
-  assert.equal(await page.locator('.arena-agent-copy strong').innerText(),agent.toUpperCase());
-  assert.equal(await page.locator('.arena-cash').innerText(),`${(cashCents(state.career.circuit.finance)/100).toLocaleString('pt-BR',{maximumFractionDigits:0})} cr.`);
-  assert.ok((await page.locator('.arena-payroll').innerText()).includes(salary(state.draft).toLocaleString('pt-BR')));
-  assert.ok((await page.locator('.arena-attributes').innerText()).includes(String(growth.attrs[5])));
-  assert.ok((await page.locator('.arena-attributes').innerText()).includes(String(growth.attrs[6])));
-  assert.ok((await page.locator('.arena-chart svg desc').textContent()).includes(`Dia ${fixture.day}: ${state.draft.tag} ${fixture.result.score.A}, adversário ${fixture.result.score.B}`));
+  const cash=cashCents(state.career.circuit.finance);
+  assert.equal(await page.locator('.arena-cash').innerText(),(cash/100).toLocaleString('pt-BR',{minimumFractionDigits:2})+' cr.');
+  assert.equal(await page.locator('.arena-agent,.arena-player').count(),0);
+  assert.equal(await page.locator('.arena-recent li').count(),1);
+  const expected=clubFinance(state.career.roster,28).ledger.filter(e=>e.day>state.career.circuit.finance.closedThrough && ['operation','salary'].includes(e.kind));
+  const format=n=>(n/100).toLocaleString('pt-BR',{minimumFractionDigits:2})+' cr.';
+  assert.ok((await page.locator('.arena-obligation').last().innerText()).includes(format(expected.reduce((sum,e)=>sum+e.cents,cash))));
   const layout=await checkLayout(page,errors);assert.equal(await stored(page),raw);
   if(width===1920||width===1366||width===390)await page.screenshot({path:`${output}/screenshots/central-${width}.png`,fullPage:true,animations:'disabled'});
   results.push({viewport:`${width}x${height}`,fixture:'career',layout,realData:'matched synthetic save',assets:'loaded',save:'unchanged'});await context.close();
  }
  {
-  const {context,page,errors}=await open(390,844,null);await page.getByText('Nenhum agente em destaque',{exact:true}).waitFor();
-  assert.equal(await page.locator('.arena-agent-open').count(),0);assert.equal(await page.locator('.arena-chart > svg[role="img"]').count(),0);
-  assert.equal(await page.locator('.arena-cash').innerText(),'—');assert.equal(await page.getByRole('button',{name:'Abrir treinamento',exact:true}).isDisabled(),true);
-  await checkLayout(page,errors);await page.screenshot({path:`${output}/screenshots/central-vazia-390.png`,fullPage:true,animations:'disabled'});
-  await page.getByRole('button',{name:/Montar meu elenco/}).click();assert.equal(await page.getByRole('button',{name:'Elenco',exact:true}).getAttribute('aria-current'),'page');
-  results.push({viewport:'390x844',fixture:'empty',agent:'empty',chart:'empty',training:'disabled',primary:'roster'});await context.close();
+  const {context,page,errors,raw}=await open(390,844,'registered');
+  assert.equal(await page.locator('.arena-recent li').count(),0);
+  assert.ok(await page.getByText('Os resultados oficiais aparecem após a estreia da organização.').isVisible());
+  assert.ok(await page.getByRole('button',{name:'Treinar hoje',exact:true}).isEnabled());
+  await checkLayout(page,errors);assert.equal(await stored(page),raw);
+  results.push({fixture:'registered',results:0});await context.close();
  }
  {
-  const {context,page,errors}=await open(390,844,'long');assert.ok((await page.locator('.arena-heading p').innerText()).includes('ORGANIZAÇÃO NEXUS INTERNACIONAL DE ELITE'));
-  await checkLayout(page,errors);await page.screenshot({path:`${output}/screenshots/central-nome-longo-390.png`,fullPage:true,animations:'disabled'});
-  results.push({viewport:'390x844',fixture:'long-name',overflow:'none'});await context.close();
+  const {context,page,errors}=await open(390,844,'long');
+  await checkLayout(page,errors);await context.close();
+ }
+ for(const fixture of ['closed','summary']){
+  const {context,page,errors,raw,state}=await open(1366,768,fixture);
+  const games=state.career.circuit.matches.filter(m=>m.a==='user').reverse().slice(0,5);
+  await checkLayout(page,errors);
+  assert.equal(await page.locator('.arena-obligation').count(),0);
+  assert.equal(await page.locator('.arena-recent li').count(),5);
+  for(const [index,match] of games.entries()){
+   const row=page.locator('.arena-recent button').nth(index),name=opponentFor(match.b).name;
+   const content=await row.innerText();
+   for(const value of [name,'Dia '+match.day,'Doca V2',match.result.score.A+' × '+match.result.score.B,
+    match.result.winner===null?'Empate':match.result.winner==='A'?'Vitória':'Derrota'])assert.ok(content.includes(value),content);
+   await row.focus();await row.press('Enter');
+   await page.getByRole('heading',{name:name+' · Dia '+match.day,exact:true}).waitFor();
+   const report=page.getByRole('region',{name:'Relatório do confronto oficial'});
+   assert.ok((await report.innerText()).includes('Código '+match.seed));
+   if(fixture==='summary'&&index>1)assert.ok(await report.getByText(/O histórico detalhado desta partida está indisponível/).isVisible());
+   await report.getByRole('button',{name:'Voltar à Central'}).click();
+  }
+  assert.equal(await stored(page),raw);assert.deepEqual(errors,[]);
+  results.push({fixture,reports:5,save:'unchanged'});await context.close();
  }
  {
-  const {context,page,errors,raw,state}=await open(1280,900,'history'),score=state.history[0].state.score;
-  assert.ok((await page.locator('.arena-chart svg desc').textContent()).includes(`Partida 1: Sua equipe ${score.A}, adversário ${score.B}`));
-  assert.equal(await page.locator('.arena-results span').count(),1);assert.equal(await stored(page),raw);await checkLayout(page,errors);
-  results.push({fixture:'history-without-career',results:'read from saved history',save:'unchanged'});await context.close();
- }
- {
-  const {context,page,errors,state}=await open(1280,900,'partial'),player=PLAYERS.find(p=>p.id===state.draft.selected[0]);
-  assert.equal(await page.locator('.arena-agent-copy strong').innerText(),player.main.toUpperCase());
-  assert.ok(await page.getByText('AGENTE PRINCIPAL DO ATLETA',{exact:true}).isVisible());
-  assert.equal(await page.getByRole('button',{name:'Abrir treinamento',exact:true}).isDisabled(),true);await checkLayout(page,errors);
-  results.push({fixture:'partial-roster',agent:'actual main agent identified as such',training:'disabled'});await context.close();
- }
- {
-  const {context,page,errors,raw,state}=await open(1280,900,'career'),agent=state.draft.assignments[state.draft.igl].agent;
-  await page.locator('#main-content').focus();await page.keyboard.press('Tab');
-  const focus=await page.evaluate(()=>({area:document.activeElement.classList.contains('arena-area'),visible:document.activeElement.matches(':focus-visible'),outline:getComputedStyle(document.activeElement).outlineStyle}));
-  assert.equal(focus.area,true);assert.equal(focus.visible,true);assert.notEqual(focus.outline,'none');
-  const selector=page.getByLabel('Jogador em destaque'),other=state.draft.selected.find(id=>id!==state.draft.igl);await selector.selectOption(other);
-  const otherAgent=state.draft.assignments[other].agent;assert.equal(await page.locator('.arena-agent-copy strong').innerText(),otherAgent.toUpperCase());
-  const otherArt=page.locator('.arena-agent-open img');assert.equal(await otherArt.getAttribute('src'),`/esports-manager${AGENT_ART[otherAgent].preview.src}`);
-  await page.waitForFunction(()=>{const img=document.querySelector('.arena-agent-open img');return img?.complete&&img.naturalWidth>0;});
-  assert.ok((await page.locator('.arena-attributes').innerText()).includes(String(growthFor(state.development,other).attrs[5])));
-  await selector.selectOption(state.draft.igl);
-  const agentButton=page.getByRole('button',{name:`Ver habilidades de ${agent}`,exact:true});await agentButton.focus();await page.keyboard.press('Enter');
-  const dialog=page.locator('.arena-dialog[open]');await dialog.waitFor();for(const ability of ABILITIES[agent])assert.ok((await dialog.innerText()).includes(ability.name));
-  await page.keyboard.press('Escape');assert.equal(await dialog.count(),0);assert.equal(await agentButton.evaluate(el=>document.activeElement===el),true);
-  const profile=page.getByRole('button',{name:'Ver perfil completo',exact:true});await profile.focus();await page.keyboard.press('Enter');await page.locator('.arena-dialog[open]').waitFor();
-  const attrRows=page.locator('.arena-dialog[open] .arena-dialog-attributes>div'),growth=growthFor(state.development,state.draft.igl);assert.equal(await attrRows.count(),8);
-  for(let i=0;i<8;i++){const text=await attrRows.nth(i).innerText();assert.ok(text.includes(ATTRS[i])&&text.includes(String(growth.attrs[i])));}
-  await page.keyboard.press('Escape');assert.equal(await profile.evaluate(el=>document.activeElement===el),true);
-  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await agentButton.locator('img').evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
-  await page.locator('.arena-area').nth(1).click();await page.getByRole('heading',{name:'Equipe',exact:true}).waitFor();await page.getByRole('button',{name:'NEXUS — menu principal'}).click();
-  await page.getByRole('heading',{name:'Central de comando',exact:true}).waitFor();assert.equal(await stored(page),raw);assert.deepEqual(errors,[]);
-  results.push({fixture:'career',keyboard:'Enter and Escape; focus restored',dialogs:'official abilities and eight trained attributes',categories:'team and return',reducedMotion:'respected',save:'unchanged'});await context.close();
+  const {context,page,errors}=await open(1280,900,'career');
+  await page.locator('.arena-area').nth(1).click();
+  await page.locator('.category-card').filter({has:page.getByText('Elenco',{exact:true})}).click();
+  await page.getByRole('button',{name:'Agentes',exact:true}).click();
+  await page.getByRole('heading',{name:'Conheça sua composição.',exact:true}).waitFor();
+  assert.deepEqual(errors,[]);await context.close();
  }
  {
   const {context,page,errors}=await open(1280,900,'career');await page.getByRole('button',{name:'Treinar hoje',exact:true}).click();

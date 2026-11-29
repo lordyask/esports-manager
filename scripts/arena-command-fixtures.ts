@@ -13,16 +13,26 @@ function save(name:string,w:Workspace){const raw=encodeSave(w);decodeSave(raw);w
 const ids=['J12','J09','J02','J05','J24'];
 const partial=freshWorkspace();partial.draft.selected=[ids[0]];save('partial',partial);
 let w=startCircuitCareer({...freshWorkspace(),draft:suggestAssignments({...defaultDraft(),org:'Organização NEXUS de Teste',tag:'NXQA',selected:ids})},'arena-interface-fixture',7331);
+save('registered',w);
 w=trainCareer(w,{kind:'attribute',attribute:0});w=advanceCareer(w,'event');w=startCareerMatch(w);
+function finishDay(w:Workspace,first=false){
 while(w.session!.state.phase==='buy'){
  const s=w.session!;w=acceptCareerResult(w,advanceSession(s,{id:`fixture-${s.state.rounds}`,revision:s.state.rounds,buys:automaticBuys(s),plans:{A:w.draft.plan,B:clubPlan(s.metadata!.opponentId!,s.seed,s.state.rounds)}}));
 }
-save('processing',w);
+if(first)save('processing',w);
 let match=pendingNpc(w.career!);
 while(match){let npc=createNpcSession(match);while(npc.state.phase==='buy')npc=advanceSession(npc,npcCommand(match,npc));w=acceptNpcResult(w,match.id,npc);match=pendingNpc(w.career!);}
+ return w;
+}
+w=finishDay(w,true);
 w=advanceCareer(w,'event');save('career',w);
 save('history',{...freshWorkspace(),history:structuredClone(w.history??[])});
 save('active',startCareerMatch(w));
 save('trained',trainCareer(w,{kind:'attribute',attribute:1}));
 const long=structuredClone(w);long.draft.org='ORGANIZAÇÃO NEXUS INTERNACIONAL DE ELITE';long.draft.tag='NEXUS';save('long',long);
-console.log(JSON.stringify({directory,day:w.career!.day,completed:w.career!.fixtures.filter(f=>f.result).length,fixtures:['partial','processing','career','history','active','trained','long']}));
+while(!w.career!.circuit!.closed){
+ w=finishDay(startCareerMatch(w));
+ if(!w.career!.circuit!.closed)w=advanceCareer(w,'event');
+}
+save('closed',w);
+save('summary',{...w,history:[]});

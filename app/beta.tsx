@@ -20,7 +20,7 @@ import type {Sponsorship} from '../lib/club-finance';
 import {offersAvailable,signSponsor,pendingNpc} from '../lib/circuit-state';
 import {clubPlan} from '../lib/club-policy';
 import {createNpcSession,npcCommand,acceptNpcResult} from '../lib/circuit';
-import {CircuitPanel,OpponentPreview} from './circuit-panel';
+import {CircuitPanel,CircuitMatchRecord,OpponentPreview} from './circuit-panel';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {CSSProperties,ChangeEvent} from 'react';
 import {PLAYERS,AGENTS,ROLES,newId,ROLE_NAMES,ATTRS,MAP_NAMES,CLASS,PLAN_NAMES,defaultDraft,salary,familiarity,suggestAssignments,validateDraft,createSession,automaticBuys,previewRound,spendable,encodeSave,decodeSave,stats,nextSide,ENGINE_VERSION} from '../lib/game';
@@ -43,7 +43,7 @@ import {growthFor,newDevelopment,previewTraining} from '../lib/development';
 import type {TrainingChoice} from '../lib/development';
 import {trainingPreparation} from '../lib/training-preparation';
 import type {TrainingPreparation} from '../lib/training-preparation';
-import {HistoryPanel,AnalysisPanel,saveDownload} from './history-panel';
+import {HistoryPanel,MatchDetails,AnalysisPanel,saveDownload} from './history-panel';
 import {initializeHistory,archiveResult,deleteHistory,readHistory,mergeHistory,historyJSON,SAVE_LIMIT} from '../lib/history';
 const fmt=(n:number)=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}).format(n);
 function download(name:string,text:string){const u=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
@@ -73,7 +73,10 @@ export default function Beta(){
   try{const w=current.current;await persist({...w,career:signSponsor(w.career!,brand)});setError('');setNote('Contrato confirmado. Assinatura creditada no caixa.');}
   catch(e){fail(e);}finally{working.current=false;setBusy(false);}
  }
- function setTab(next:number){setShowOffers(false);setActiveTab(next);setMenuLevel('page');}
+ const [resultId,setResultId]=useState<string|null>(null);
+ const officialMatch=resultId?data.career?.circuit?.matches.find(m=>m.id===resultId&&m.a==='user'&&m.result):undefined;
+ const detailedMatch=officialMatch?[data.session,data.previous,...(data.history??[])].find(match=>match?.id===officialMatch.id&&match.seed===officialMatch.seed&&match.state.phase==='finished'):undefined;
+ function setTab(next:number){setResultId(null);setShowOffers(false);setActiveTab(next);setMenuLevel('page');}
  function openMainMenu(){if(!loaded||busy||onboardingWriting)return;setLegacyHome(false);setMenuLevel('main');}
  function chooseCategory(index:number){if(!loaded||busy)return;setMenuGroup(index);setMenuLevel('category');}
  const category=menuLevel==='page'?groupForTab(tab):MENU_GROUPS[menuGroup];
@@ -170,7 +173,7 @@ export default function Beta(){
  {note&&<div className="notice" role="status"><span>{note}</span><button aria-label="Fechar aviso" onClick={()=>setNote('')}>×</button></div>}
  {menuLevel==='page'&&!!data.archives?.length&&!data.career&&<div className="notice">Há registros preservados no acervo. Eles não concedem XP ou caixa à nova carreira. <button className="text-button" onClick={()=>setTab(11)}>Abrir acervo</button></div>}
  {recovery&&<section className="panel"><h1>Seu arquivo foi preservado.</h1><p>Este progresso não pode continuar nesta versão. Exporte o original; ao confirmar a importação ou o reinício, uma cópia também será guardada no acervo, sujeita ao limite de 64 MB. A partida antiga permanece apenas para consulta.</p><div className="button-row"><button className="primary" onClick={exportProgress}>Exportar arquivo preservado</button><button className="secondary" disabled={busy} onClick={()=>file.current?.click()}>Importar outro arquivo</button><button className="secondary" disabled={busy} onClick={reset}>Reiniciar com esta versão</button></div></section>}
- {!loaded?<div className="panel loading">Abrindo seu centro de comando…</div>:recovery?null:firstAccess?<FirstAccess key={accessKey} workspace={data} save={saveOnboarding} enroll={finishOnboarding} onWriting={setOnboardingWriting} help={()=>roleHelp.current?.showModal()} openRecords={()=>{setLegacyHome(true);setTab(data.archives?.length?11:7);}}/>:menuLevel==='main'?<>{offersAvailable(data.career)&&<section className="panel"><h2>Sua organização recebeu duas propostas de patrocínio</h2><button className="primary" disabled={busy} onClick={()=>{setTab(10);setShowOffers(true);}}>Ver propostas</button></section>}<CommandHome workspace={data} busy={busy} onCategory={chooseCategory} onOpen={nav}/></>:menuLevel==='category'?<CategoryMenu group={category} workspace={data} onOpenTab={nav} disabled={busy} unavailable={unavailableTab}/>:<>
+ {!loaded?<div className="panel loading">Abrindo seu centro de comando…</div>:recovery?null:firstAccess?<FirstAccess key={accessKey} workspace={data} save={saveOnboarding} enroll={finishOnboarding} onWriting={setOnboardingWriting} help={()=>roleHelp.current?.showModal()} openRecords={()=>{setLegacyHome(true);setTab(data.archives?.length?11:7);}}/>:menuLevel==='main'?<>{offersAvailable(data.career)&&<section className="panel"><h2>Sua organização recebeu duas propostas de patrocínio</h2><button className="primary" disabled={busy} onClick={()=>{setTab(10);setShowOffers(true);}}>Ver propostas</button></section>}<CommandHome workspace={data} busy={busy} onCategory={chooseCategory} onOpen={nav} onReport={id=>{setTab(7);setResultId(id);}}/></>:menuLevel==='category'?<CategoryMenu group={category} workspace={data} onOpenTab={nav} disabled={busy} unavailable={unavailableTab}/>:<>
  <CategoryTabs group={category} tab={tab} onOpenTab={nav} disabled={busy} unavailable={unavailableTab}/>
  {tab===11&&<ArchivePanel workspace={data} busy={busy} onExport={text=>download('nexus-arquivo-original.json',text)} onRemove={deleteArchive}/>}
  {tab===9&&<CircuitPanel workspace={data} busy={busy} onProcess={processRound}/>}
@@ -191,7 +194,16 @@ export default function Beta(){
  {!filtered.length&&<p role="status">Nenhum jogador corresponde aos filtros. Limpe a busca ou altere os filtros para ver {rosterLocked?'seu elenco':'os jogadores disponíveis'}.</p>}
  <div className="selection-footer"><span>{selected.length?selected.map(p=>p.name).join(' · '):'Escolha seus primeiros jogadores para começar.'}</span>{!rosterLocked&&<small>Saldo inicial da organização: 30.000 cr. · Salário não é descontado nesta partida de teste.</small>}</div>
  </>}
- {tab===7&&<HistoryPanel history={data.history??[]} onDelete={removeHistory} disabled={busy} onImport={()=>file.current?.click()}/>}
+ {tab===7&&officialMatch&&<section aria-label="Relatório do confronto oficial">
+  <button className="secondary" onClick={openMainMenu}>Voltar à Central</button>
+  <h2>{opponentFor(officialMatch.b).name} · Dia {officialMatch.day}</h2>
+  {detailedMatch?<MatchDetails session={detailedMatch}/>:<div className="panel">
+   <h3>Registro do circuito · {officialMatch.result!.score.A} × {officialMatch.result!.score.B}</h3>
+   <p>O histórico detalhado desta partida está indisponível. O circuito preservou as estatísticas e os planos por round.</p>
+   <CircuitMatchRecord match={officialMatch} workspace={data}/>
+  </div>}
+ </section>}
+ {tab===7&&!officialMatch&&<HistoryPanel history={data.history??[]} onDelete={removeHistory} disabled={busy} onImport={()=>file.current?.click()}/>}
  {tab===5&&<TrainingPanel draft={d} development={dev} day={data.career?.day} preparation={data.trainingPreparation} onChange={changeTraining} saved={saved} onConfirm={train} onSkip={skipTraining} onBack={()=>setTab(data.career?8:2)} disabled={busy}/>}{tab===6&&<AgentsPanel draft={d} development={dev}/>}
  {tab===4&&!s&&(data.previous||data.legacyReport)&&<PastReport session={(data.previous??data.legacyReport!.session)} legacy={!data.previous}/>}
  {tab===2&&<>

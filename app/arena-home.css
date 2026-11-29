@@ -51,3 +51,30 @@
 .arena-agent-empty{display:flex;flex:1;min-height:0;align-items:center;justify-content:center;flex-direction:column;gap:9px;padding:16px;text-align:center;color:#c0c2c6}
 .arena-agent-empty>.ui-icon,.arena-chart-empty>.ui-icon{width:30px;height:30px;color:#57cfff}
 .arena-agent-empty h3{margin:0;color:#e7e8ea;font-size:14px}.arena-agent-empty p{max-width:210px;margin:0;font-size:12px;line-height:1.45}
+
+/* Central operacional: o próximo jogo e a rotina compartilham a largura útil. */
+.arena-grid {height:auto;grid-template-columns:clamp(180px,17vw,300px) minmax(0,1fr)}
+.arena-center {grid-template-rows:minmax(225px,auto) auto auto}
+.arena-stage {min-height:clamp(225px,26vh,350px)}
+.arena-middle,.arena-bottom {grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+.arena-routine-body {min-height:100px}
+.arena-routine-body p+p {margin-top:5px}
+.arena-recent ul {list-style:none;margin:0;padding:3px 14px 8px}
+.arena-recent li+li {border-top:1px solid var(--line)}
+.arena-recent button {display:grid;grid-template-columns:minmax(0,1fr) auto 16px;align-items:center;gap:10px;width:100%;min-height:46px;text-align:left;background:transparent;border:0;color:var(--text);padding:6px 3px}
+.arena-recent button:hover strong {text-decoration:underline}
+.arena-recent button span:first-child {display:grid}
+.arena-recent small,.arena-empty,.arena-obligation {color:var(--muted)}
+.arena-recent b {color:#ebcd8b;margin-left:4px}
+.arena-empty {padding:15px;margin:0}
+.arena-obligation {display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:5px 14px;font-size:13px}
+.arena-finance .arena-cash {font-size:clamp(18px,2vw,32px);padding:0}
+.arena-finance .arena-finance-row {flex-wrap:wrap;padding-top:8px}
+.arena-finance>.arena-link {margin:4px 14px 8px}
+.arena-team-body {height:auto;min-height:85px}
+.arena-team-info {display:grid;gap:4px}
+@media(max-width:650px){
+ .arena-grid {display:flex}
+ .arena-center {grid-template-rows:auto auto auto}
+ .arena-middle,.arena-bottom {grid-template-columns:minmax(0,1fr)}
+}
