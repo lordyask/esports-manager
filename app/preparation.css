@@ -16,3 +16,12 @@ button.prep-option[aria-pressed=true]{border-color:#e6ba6e;box-shadow:inset 3px 
 .prep-lineup li{display:grid;gap:.2rem;overflow-wrap:anywhere}
 .prep-lineup strong,.prep-distribution h4{color:#f1cd93}
 @media(max-width:760px){.prep-summaries,.prep-fields{grid-template-columns:1fr}.prep-distribution,.prep-lineup{grid-template-columns:repeat(2,minmax(0,1fr))}.prep-catalog{gap:.4rem}.prep-option{min-width:0}}
+.preview-trigger{display:block;margin-top:1rem}
+.plan-preview-dialog{width:min(900px,95vw);max-height:90dvh;overflow:auto;background:#151d28;color:#eff3f7;border:1px solid #63748b;padding:clamp(.8rem,2vw,1.6rem);border-radius:.5rem}
+.plan-preview-dialog::backdrop{background:#080c12cc}
+.plan-preview-dialog header,.preview-phases{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.preview-phases{justify-content:start;margin:.9rem 0}
+.preview-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:1rem}
+.preview-layout .doca-v2-map svg{margin:0}
+.preview-roster{list-style:none;padding:0}.preview-roster li{padding:.45rem 0;border-bottom:1px solid #42536a}.preview-roster span{display:block;overflow-wrap:anywhere}
+@media(max-width:650px){.preview-layout{grid-template-columns:minmax(0,1fr)}}

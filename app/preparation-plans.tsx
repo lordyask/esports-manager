@@ -1,19 +1,12 @@
 'use client';
-import {AGENTS, type Agent} from '../src/abilities';
+import {areas, defensePlacements, type PlannerPlayer, type Placement as Area, type PlannerSide as Side} from '../lib/plan-preview';
+import {PlanPreviewDialog} from './plan-preview-dialog';
 import {useEffect,useRef,useState} from 'react';
 import {ATTACKS, DEFENSES, ATTACK_INSTRUCTIONS, DEFENSE_INSTRUCTIONS, validateStrategy} from '../src/strategies';
 import type {TeamPlan} from '../src/tactical-types';
 import './preparation.css';
 
-const areas = {A:'Armazém A', B:'Atracadouro B', mid:'Inspeção', gallery:'Galeria de Serviço'} as const;
-type Area = keyof typeof areas;
-type Side = 'attack' | 'defense';
 const positions = Object.keys(areas) as Area[];
-// Starting destinations in agent slot order, as in decideDocaV2.
-const defaults:Record<TeamPlan['defense'],Area[]> = {
- balanced:['A','B','A','B','mid'], reading:['A','B','A','B','mid'],
- aggressive:['A','B','mid','mid','mid'], retake:['A','B','gallery','gallery','gallery']
-};
 const notes = {
  fast:['Avance pelo caminho disponível até o ponto escolhido.', 'O ponto já é o destino ao sair da base. Um inimigo visível na posição atual ou no próximo trecho pode interromper o avanço.'],
  control:['Ocupe o meio para ler a defesa antes de escolher a entrada.', 'Nos primeiros 15 s, quem está no eixo central busca a Inspeção. A partir de 10 s, com informação válida e presença desigual nos pontos, a Leitura do IGL influencia a chance de chamar o ponto menos ocupado.'],
@@ -27,7 +20,7 @@ const notes = {
 const attackOrders = {none:'', trade:'Até 15 s, um atacante isolado pode aguardar companhia antes de avançar.', utility:'A saída da base pode esperar até 1,5 s. Usar uma habilidade depende de recursos e oportunidade.', preserve:'Antes do plantio, com menos de 35 de vida e visão pessoal de um adversário, o atleta tenta recuar um trecho em direção à base.'};
 const defenseOrders = {none:'', trade:'A ordem é registrada. A política atual da Doca V2 não define um deslocamento defensivo específico para trades.', cautious:'Para girar ao lado com maior presença conhecida, aguarde dois contatos ou 30 s de ação.', resources:'Antes do plantio, a seleção inicial de habilidades reserva os slots superiores para a retomada.'};
 export function PreparationPlans({plan,players,disabled,onChange}:{
- plan:TeamPlan;players:{id:string;name:string;agent:Agent}[];disabled:boolean;onChange:(plan:TeamPlan)=>void
+ plan:TeamPlan;players:PlannerPlayer[];disabled:boolean;onChange:(plan:TeamPlan)=>void
 }){
  const [side,setSide]=useState<Side|null>(null);
  const heading=useRef<HTMLHeadingElement>(null);
@@ -43,8 +36,8 @@ export function PreparationPlans({plan,players,disabled,onChange}:{
  const order=attack?attackOrders[plan.attackInstruction??'none']:defenseOrders[plan.defenseInstruction??'none'];
  const field=attack?'attackInstruction':'defenseInstruction';
  const instructions=attack?ATTACK_INSTRUCTIONS:DEFENSE_INSTRUCTIONS;
- const slotOrder=[...players].sort((a,b)=>AGENTS.indexOf(a.agent)-AGENTS.indexOf(b.agent));
- const assigned=(i:number)=>plan.defenseAssignments?.[players[i].id]??defaults[plan.defense][slotOrder.indexOf(players[i])];
+ const placements=defensePlacements(plan,players);
+ const assigned=(i:number)=>placements[players[i].id];
  const count=(area:Area)=>players.filter((_,i)=>assigned(i)===area).length;
  function selectStrategy(value:string){
   const next={...plan,[attack?'attack':'defense']:value};
@@ -79,5 +72,6 @@ export function PreparationPlans({plan,players,disabled,onChange}:{
  {!attack&&<><h3>Distribuição defensiva inicial</h3><div className="prep-distribution">{positions.map(area=><section key={area}><h4>{areas[area]} · {count(area)} {count(area)===1?'atleta':'atletas'}</h4>
  {players.map((p,i)=>assigned(i)===area&&<label className="field" key={p.id}><span>{p.name}</span><select id={'placement-'+p.id} aria-label={'Posição defensiva de '+p.name} disabled={disabled} value={plan.defenseAssignments?.[p.id]??'auto'} onChange={e=>move(p.id,e.target.value)}><option value="auto">Padrão do plano</option>{positions.map(a=><option key={a} value={a}>{areas[a]}</option>)}</select></label>)}</section>)}</div>
  <button className="secondary" disabled={disabled} onClick={()=>{const next={...plan};delete next.defenseAssignments;onChange(next);}}>Restaurar distribuição padrão</button></>}
+ <PlanPreviewDialog side={side} plan={plan} players={players} instruction={attack?ATTACK_INSTRUCTIONS[plan.attackInstruction??'none']:DEFENSE_INSTRUCTIONS[plan.defenseInstruction??'none']} order={order}/>
  </section>}</section>;
 }

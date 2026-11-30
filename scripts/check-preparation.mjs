@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {advanceCareer} from '../lib/career.ts';
 import {decodeSave,encodeSave} from '../lib/game.ts';
+import {DOCA_V2_MOVEMENT} from '../src/doca-v2.ts';
 import {AGENTS} from '../src/abilities.ts';
 const {chromium}=await import(process.env.NEXUS_PLAYWRIGHT??'/opt/codex/runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs');
 // Generate the career files with scripts/arena-command-fixtures.ts. Optionally serve the base export for a paired run.
@@ -32,11 +33,52 @@ for(const url of [baseline,candidate].filter(Boolean))for(const width of [1440,3
  if(fixture==='registered')assert.match(text,/ainda não disputou/);else assert.match(text,/de \d+ rounds/);
  await preview.click();await btn('Configurar ataque').focus();await p.keyboard.press('Enter');
  assert.equal(await p.locator('.prep-option').count(),4);await p.locator('.prep-option').filter({hasText:'Finta e rotação'}).click();await p.getByLabel('Instrução complementar').selectOption('preserve');await p.getByLabel('Ponto de ataque').selectOption('A');await p.getByText('Detalhes técnicos',{exact:true}).click();await shot('ataque',p.locator('#prep-editor'));
+ const tactical=btn('Ver prévia na Doca V2'), dialog=p.getByRole('dialog');
+ async function inspectPreview(check){
+  const before=await slot(p);
+  await p.evaluate(()=>{
+   window.previewDraws=0;
+   const draw=crypto.getRandomValues.bind(crypto);
+   crypto.getRandomValues=(array)=>{window.previewDraws++;return draw(array);};
+   window.restorePreviewDraw=()=>{delete crypto.getRandomValues;};
+  });
+  await tactical.focus();await p.keyboard.press('Enter');
+  await dialog.waitFor();
+  assert.equal(await dialog.locator('svg polyline').count(),DOCA_V2_MOVEMENT.length*3);
+  await check(dialog);
+  assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await p.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+  assert.equal(await tactical.evaluate(el=>el===document.activeElement),true);
+  assert.deepEqual(await slot(p),before);
+  assert.equal(await p.evaluate(()=>{window.restorePreviewDraw();return window.previewDraws;}),0);
+ }
+ await p.getByLabel('Ponto de ataque').selectOption('B');
+ await inspectPreview(async view=>{
+  await view.getByRole('heading',{name:'Pressão inicial em A'}).waitFor();
+  assert.match(await view.innerText(),/Armazém A · 5 atletas/);
+  await btn('Rotação possível para B').click();
+  assert.match(await view.innerText(),/18 s de ação/);
+  assert.match(await view.innerText(),/Atracadouro B · 5 atletas/);
+  if(folder)await view.screenshot({path:folder+'/previa-finta-'+width+'.png'});
+ });
+ await p.getByLabel('Ponto de ataque').selectOption('A');
+ await inspectPreview(async view=>{await view.getByRole('heading',{name:'Pressão inicial em B'}).waitFor();});
  await btn('Configurar defesa').click();const names=await p.locator('[aria-label^="Posição defensiva de"]').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')));
  for(const name of names)await p.getByLabel(name,{exact:true}).selectOption('B');
  assert.equal(await p.getByRole('heading',{name:'Armazém A · 0 atletas'}).count(),1);
+ await inspectPreview(async view=>{
+  const roster=view.locator('.preview-roster');
+  assert.match(await roster.innerText(),/Armazém A · 0 atletas/);
+  const group=roster.locator('li').filter({hasText:'Atracadouro B · 5 atletas'});
+  for(const label of names)assert.ok((await group.innerText()).includes(label.replace('Posição defensiva de ','')));
+  if(folder)await view.screenshot({path:folder+'/previa-defesa-'+width+'.png'});
+ });
+ await p.getByLabel(names[0],{exact:true}).selectOption('A');
+ await inspectPreview(async view=>{assert.match(await view.innerText(),/Armazém A · 1 atleta/);assert.match(await view.innerText(),/Atracadouro B · 4 atletas/);});
+ await p.getByLabel(names[0],{exact:true}).selectOption('B');
  await shot('defesa',p.getByRole('heading',{name:'Distribuição defensiva inicial'}));await btn('Configurar ataque').click();assert.equal(await p.getByLabel('Ponto de ataque').inputValue(),'A');assert.equal(await p.getByLabel('Instrução complementar').inputValue(),'preserve');
  await btn('Configurar defesa').click();await btn('Restaurar distribuição padrão').click();assert.equal(await p.getByRole('heading',{name:'Armazém A · 2 atletas'}).count(),1);
+ await inspectPreview(async view=>{assert.match(await view.innerText(),/Armazém A · 2 atletas/);assert.match(await view.innerText(),/Inspeção · 1 atleta/);});
  const draft=decodeSave(raw).draft;
  const ids=[...draft.selected].sort((a,b)=>AGENTS.indexOf(draft.assignments[a].agent)-AGENTS.indexOf(draft.assignments[b].agent));
  for(const [i,id] of ids.entries()){
@@ -61,6 +103,15 @@ for(const url of [baseline,candidate].filter(Boolean))for(const width of [1440,3
  if(!current)evidence.set(width,pair);else if(baseline)assert.deepEqual(pair,evidence.get(width));
  console.log('Confronto confirmado',width,'semente',played.seed,'vencedor',played.result.winner);
  await p.reload();await p.locator('.arena-areas').waitFor();assert.deepEqual(JSON.parse((await slot(p)).text).data.draft,saved.draft);
+ }
+ // A coach who accepts the existing draft can still proceed directly.
+ if(current&&width===1440){
+  await slot(p,raw);await p.reload();
+  await p.locator('.arena-areas').getByRole('button',{name:/^Competição/}).click();
+  await p.getByRole('button',{name:/^Preparação /}).click();
+  await confirm.click();
+  await p.getByRole('region',{name:'Preparação do round'}).waitFor();
+  assert.deepEqual(JSON.parse((await slot(p)).text).data.draft.plan,decodeSave(raw).draft.plan);
  }
  await ctx.close();
 }
