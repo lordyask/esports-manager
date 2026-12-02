@@ -1,5 +1,5 @@
 'use client';
-import {useRef,useState} from 'react';
+import {useId,useRef,useState} from 'react';
 import {areas,planPreview,type Placement,type PlannerPlayer,type PlannerSide} from '../lib/plan-preview';
 import {DOCA_V2_AREAS} from '../src/doca-v2';
 import type {TeamPlan} from '../src/tactical-types';
@@ -9,6 +9,7 @@ import {DocaV2Map} from './doca-v2-map';
 export function PlanPreviewDialog({side,plan,players,instruction,order}:{
  side:PlannerSide; plan:TeamPlan; players:PlannerPlayer[]; instruction:string; order:string
 }){
+ const titleId=useId();
  const dialog=useRef<HTMLDialogElement>(null);
  const trigger=useRef<HTMLButtonElement>(null);
  const [open,setOpen]=useState(false);
@@ -22,9 +23,9 @@ export function PlanPreviewDialog({side,plan,players,instruction,order}:{
    setPhaseIndex(0);
    dialog.current?.showModal();
   }}>Ver prévia na Doca V2</button>
-  <dialog ref={dialog} className="plan-preview-dialog" aria-labelledby="plan-preview-title" onClose={()=>{setOpen(false);trigger.current?.focus();}}>
+  <dialog ref={dialog} className="plan-preview-dialog" aria-labelledby={titleId} onClose={()=>{setOpen(false);trigger.current?.focus();}}>
    {open&&<><header><div><span className="eyebrow">{side==='attack'?'Ataque · Ponto '+plan.site:'Defesa'} · Doca V2</span>
-   <h2 id="plan-preview-title">{name}</h2></div><button className="secondary" onClick={()=>dialog.current?.close()}>Voltar ao plano</button></header>
+   <h2 id={titleId}>{name}</h2></div><button className="secondary" onClick={()=>dialog.current?.close()}>Voltar ao plano</button></header>
    <div className="preview-phases" role="group" aria-label="Fases do plano">{phases.map((item,index)=>
     <button className={index===phaseIndex?'primary':'secondary'} key={item.name} aria-pressed={index===phaseIndex} onClick={()=>setPhaseIndex(index)}>{item.name}</button>
    )}</div>
