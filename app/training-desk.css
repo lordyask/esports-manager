@@ -1,0 +1,4 @@
+.guide-access{margin-block:.5rem}.guide-dialog{width:min(780px,95vw);max-height:90dvh;overflow:auto;background:#151d28;color:#eff3f7;border:1px solid #62748a;border-radius:.6rem;padding:clamp(1rem,3vw,2rem)}
+.guide-dialog::backdrop{background:#080c12cc}.guide-dialog h2{color:#edcb93;margin:.35em 0}
+.guide-dialog fieldset,.guide-feedback,.guide-manual details{background:#192433;border:1px solid #394960;padding:.8rem;margin:.7rem 0;border-radius:.4rem}
+.guide-dialog fieldset label,.guide-dialog .field{display:block;margin:.5rem 0}.guide-help{margin:1rem 0}.guide-dialog summary{cursor:pointer;color:#add8ff}.guide-dialog button{margin-block:.25rem}.guide-dialog ul{padding-inline-start:1.25rem}

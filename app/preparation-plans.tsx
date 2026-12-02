@@ -19,10 +19,10 @@ const notes = {
 } satisfies Record<TeamPlan['attack'] | TeamPlan['defense'], [string,string]>;
 const attackOrders = {none:'', trade:'Até 15 s, um atacante isolado pode aguardar companhia antes de avançar.', utility:'A saída da base pode esperar até 1,5 s. Usar uma habilidade depende de recursos e oportunidade.', preserve:'Antes do plantio, com menos de 35 de vida e visão pessoal de um adversário, o atleta tenta recuar um trecho em direção à base.'};
 const defenseOrders = {none:'', trade:'A ordem é registrada. A política atual da Doca V2 não define um deslocamento defensivo específico para trades.', cautious:'Para girar ao lado com maior presença conhecida, aguarde dois contatos ou 30 s de ação.', resources:'Antes do plantio, a seleção inicial de habilidades reserva os slots superiores para a retomada.'};
-export function PreparationPlans({plan,players,disabled,onChange}:{
- plan:TeamPlan;players:PlannerPlayer[];disabled:boolean;onChange:(plan:TeamPlan)=>void
+export function PreparationPlans({plan,players,disabled,onChange,fixedSide}:{
+ plan:TeamPlan;players:PlannerPlayer[];disabled:boolean;fixedSide?:Side;onChange:(plan:TeamPlan)=>void
 }){
- const [side,setSide]=useState<Side|null>(null);
+ const [side,setSide]=useState<Side|null>(fixedSide??null);
  const heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{
   if(side){
@@ -50,14 +50,14 @@ export function PreparationPlans({plan,players,disabled,onChange}:{
   requestAnimationFrame(()=>document.getElementById('placement-'+id)?.focus());
  }
  return <section className="prep-plans" aria-label="Planos da equipe">
- <div className="prep-summaries">{(['attack','defense'] as const).map(key=>{
+ {!fixedSide&&<div className="prep-summaries">{(['attack','defense'] as const).map(key=>{
   const offensive=key==='attack', label=offensive?'ataque':'defesa';
   return <section className="panel" key={key}><span className="eyebrow">{label}</span>
   <h2>{offensive?ATTACKS[plan.attack].name:DEFENSES[plan.defense].name}</h2>
   <p>{offensive?ATTACK_INSTRUCTIONS[plan.attackInstruction??'none']:DEFENSE_INSTRUCTIONS[plan.defenseInstruction??'none']}</p>
   <p className="small">{offensive?'Ponto '+plan.site:positions.map(a=>areas[a]+' · '+count(a)).join(' / ')}</p>
   <button className="secondary" aria-expanded={side===key} aria-controls="prep-editor" onClick={()=>setSide(side===key?null:key)}>Configurar {label}</button></section>;
- })}</div>
+ })}</div>}
  {side&&<section className="panel" id="prep-editor"><h2 tabIndex={-1} ref={heading}>Estratégias de {attack?'ataque':'defesa'}</h2>
  <div className="prep-catalog">{Object.entries(catalog).map(([key,entry])=><button className="prep-option" key={key} aria-pressed={chosen===key} disabled={disabled} onClick={()=>selectStrategy(key)}><strong>{entry.name}</strong><span>{notes[key as keyof typeof notes][0]}</span></button>)}</div>
  <div className="prep-reading"><strong>{strategy.name}</strong><p>{strategy.strong} <b>Risco</b> · {strategy.weak}</p>
