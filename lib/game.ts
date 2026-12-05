@@ -98,8 +98,9 @@ export function advanceSession(input:Session,command:RoundCommand):Session {
  if(command.revision!==input.state.rounds)throw new Error('A partida avançou em outra operação. Recarregue o progresso.');
  if(input.state.phase!=='buy')throw new Error('Esta partida já terminou.');
  const ready=previewRound(input,command.buys);
- // Only a newly played round adopts unlimited overtime. Archived results retain their rule.
- delete ready.state.overtimePairLimit;
+ // Preserve the historical checkpoint byte-for-byte until its old draw threshold matters.
+ const limit=ready.state.overtimePairLimit;
+ if(limit!==undefined&&ready.state.rounds+1>=24+2*limit)delete ready.state.overtimePairLimit;
  const ps=input.profiles.map(p=>{const a=ready.state.teams[p.team].find(a=>a.id===p.id)!;return {...p,weapon:a.weapon,shield:a.shield,charges:a.charges,ult:a.ult};});
  const seed=roundSeed(input.id,input.seed,input.state.rounds);
  const result=simulateRound(ps,{map:input.map,attacking:ready.attacking,seed,plans:command.plans,tacticalPolicy:tacticalPolicyFor(input.mechanics),movementPolicy:movementPolicyFor(input.mechanics)});

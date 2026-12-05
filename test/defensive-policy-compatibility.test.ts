@@ -67,6 +67,7 @@ test('the published Beta 2.1 save replays round two exactly; new user and NPC se
  const career=startCircuitCareer({...freshWorkspace(),draft},'new-circuit-b1',73).career!;
  const npc=createNpcSession(career.circuit!.matches.find(m=>m.a!=='user')!);
  assert.deepEqual(npc.mechanics,original.mechanics);
+ original.state.overtimePairLimit=3; // Recorded in the published Beta 2.1 save.
  original.mechanics=structuredClone(BETA_2_1_MECHANICS);
  const command=(s:Session)=>({id:'round-'+s.state.rounds,revision:s.state.rounds,buys:automaticBuys(s),plans:{A:draft.plan,B:draft.plan}});
  const session=advanceSession(original,command(original));
@@ -89,6 +90,7 @@ test('a saved r6 match with preserve replays the published next round',()=>{
  const draft=suggestAssignments({...defaultDraft(),selected:['J12','J09','J02','J05','J24'],seed:73});
  draft.plan={...draft.plan,attack:'control',attackInstruction:'preserve'};
  const session=createSession(draft,'b4-r6-replay');
+ session.state.overtimePairLimit=3; // Recorded in the published Beta 2.1.1 save.
  session.mechanics=structuredClone(BETA_2_1_1_MECHANICS);
  const command=(s:Session)=>({id:'round-'+s.state.rounds,revision:s.state.rounds,buys:automaticBuys(s),plans:{A:draft.plan,B:draft.plan}});
  const w=freshWorkspace();
