@@ -3,6 +3,7 @@ import {BETA_LABEL,BETA_VERSION,BUILD_LABEL} from '../lib/release';
 import {NotificationPanel} from './notification-panel';
 import {notifications,type NoticeId} from '../lib/notifications';
 import {readNotice} from '../lib/storage';
+import {reviewRound} from '../lib/insights';
 import {TrainingDesk} from './training-desk';
 import {FirstAccess} from './first-access';
 import {RoleHelp} from './role-help';
@@ -52,8 +53,14 @@ import {HistoryPanel,MatchDetails,AnalysisPanel,saveDownload} from './history-pa
 import {initializeHistory,archiveResult,deleteHistory,readHistory,mergeHistory,historyJSON,SAVE_LIMIT} from '../lib/history';
 const fmt=(n:number)=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}).format(n);
 function download(name:string,text:string){const u=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
+function RoundOutcome({session}:{session:Session}){
+ const record=session.records[session.records.length-1],review=reviewRound(session,record);
+ return <><h2 id="round-result-title">{record.result.winner==='A'?'Vitória':'Derrota'} no round {record.command.revision+1}</h2>
+  <p><b>Placar acumulado · {session.state.score.A} × {session.state.score.B}</b></p>
+  <p>Plano: {review.plan}</p><p>{review.facts[0]}</p></>;
+}
 function Field({label,children}:{label:string;children:React.ReactNode}){return <label className="field"><span>{label}</span>{children}</label>;}
-function Section({eyebrow,title,description}:{eyebrow:string;title:string;description:string}){return <div className="section-heading"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>;}
+function Section({eyebrow,title,description}:{eyebrow:string;title:string;description:string}){return <div className="section-heading"><span className="eyebrow">{eyebrow}</span><h1 tabIndex={-1}>{title}</h1><p>{description}</p></div>;}
 const reasonText=(r:string)=>({defenders_eliminated:'defesa eliminada',attackers_eliminated:'ataque eliminado',mutual_elimination:'eliminação simultânea',defused:'dispositivo desarmado',detonation:'dispositivo detonado',time_expired:'tempo esgotado'}[r]??r);
 export default function Beta(){
  const [reduceMotion,setReduceMotion]=useState(false);
@@ -61,6 +68,10 @@ export default function Beta(){
  const [accessKey,setAccessKey]=useState(0);
  const [legacyHome,setLegacyHome]=useState(false),[onboardingWriting,setOnboardingWriting]=useState(false);
  const [guideOffer,setGuideOffer]=useState(false);
+ const [roundResult,setRoundResult]=useState<Session|null>(null);
+ const resultDialog=useRef<HTMLDialogElement>(null),playButton=useRef<HTMLButtonElement>(null);
+ const focusAnalysis=useRef(false);
+ useEffect(()=>{if(roundResult)resultDialog.current?.showModal();},[roundResult]);
  const roleHelp=useRef<HTMLDialogElement>(null);
  const mainContent=useRef<HTMLElement>(null);
  const preferences=useRef<HTMLDialogElement>(null),restartDialog=useRef<HTMLDialogElement>(null);
@@ -149,6 +160,22 @@ export default function Beta(){
    await persist(acceptNpcResult(current.current,m.id,match));m=pendingNpc(current.current.career!);
   }
  }
+ async function closeRoundResult(){
+  const decisive=roundResult?.state.phase==='finished';
+  setRoundResult(null);
+  if(!decisive){playButton.current?.focus({preventScroll:true});return;}
+  focusAnalysis.current=true;
+  setTab(4);
+  working.current=true;
+  setBusy(true);
+  try{await processNpcPending();}catch(e){fail(e);}finally{working.current=false;setBusy(false);}
+ }
+ useEffect(()=>{
+  if(tab===4&&focusAnalysis.current){
+   focusAnalysis.current=false;
+   mainContent.current?.querySelector<HTMLElement>('.section-heading h1')?.focus();
+  }
+ },[tab]);
  async function processRound(){if(working.current)return;working.current=true;setBusy(true);setError('');try{await processNpcPending();setTab(9);setNote('Resultados da rodada salvos.');}catch(e){fail(e);}finally{working.current=false;setBusy(false);}}
  async function run(all:boolean){if(working.current||!s||s.state.phase==='finished')return;working.current=true;stop.current=false;setBusy(true);setError('');setNote('Preparação de 5 s simulados e cálculo da próxima rodada…');
  try{let session=s,count=0;while(session.state.phase!=='finished'&&!stop.current){
@@ -158,10 +185,11 @@ export default function Beta(){
   // Confirm the round atomically before showing its outcome or continuing.
   if(next.state.phase==='finished'&&next.metadata)next.metadata={...next.metadata,finishedAt:new Date().toISOString()};
   await persist(current.current.career?acceptCareerResult(current.current,next):archiveResult({...current.current,session:next}));session=next;count++;setNote(`Rodada ${session.state.rounds} salva.`);
-  if(!all||count>=30||isRegulationSideSwitch(session.state.rounds)||session.state.rounds===24)break;
+  if(!all){setRoundResult(session);return;}
+  if(count>=30||isRegulationSideSwitch(session.state.rounds)||session.state.rounds===24)break;
   await new Promise(r=>setTimeout(r,speed==='normal'?650:40));
  }
- if(session.state.phase==='finished'){await processNpcPending();setTab(4);setNote(current.current.career?.circuit?.closed?'Circuito concluído. Classificação e premiação salvas.':current.current.career?.circuit?'Partida e resultados da rodada salvos.':'Partida concluída e salva.');}else if(isRegulationSideSwitch(session.state.rounds)||session.state.rounds===24)setNote('Sequência pausada na mudança de fase. Revise estratégia e compras para continuar.');else if(count>=30)setNote('Sequência pausada após 30 rodadas. Você pode continuar; a prorrogação não tem vencedor forçado.');
+ if(session.state.phase==='finished'){setTab(4);await processNpcPending();setNote(current.current.career?.circuit?.closed?'Circuito concluído. Classificação e premiação salvas.':current.current.career?.circuit?'Partida e resultados da rodada salvos.':'Partida concluída e salva.');}else if(isRegulationSideSwitch(session.state.rounds)||session.state.rounds===24)setNote('Sequência pausada na mudança de fase. Revise estratégia e compras para continuar.');else if(count>=30)setNote('Sequência pausada após 30 rodadas. Você pode continuar; a prorrogação não tem vencedor forçado.');
  }catch(e){fail(e);}finally{working.current=false;setBusy(false);}}
  function exportProgress(){download(`nexus-beta-${BETA_VERSION}-${d.tag.toLowerCase()}.json`,recovery??encodeSave(current.current));}
  function diagnostic(){download('nexus-diagnostico.json',JSON.stringify({kind:'diagnostic',beta:BETA_VERSION,engine:ENGINE_VERSION,error,browser:navigator.userAgent,lastRoundMs:lastMs,save:JSON.parse(encodeSave(current.current))}));}
@@ -196,6 +224,10 @@ export default function Beta(){
  <div className="top-context"><nav className="category-breadcrumbs" aria-label="Caminho de navegação"><button type="button" onClick={openMainMenu} disabled={!loaded||busy} aria-current={menuLevel==='main'?'page':undefined}>Menu principal</button>{menuLevel!=='main'&&<><span aria-hidden="true">/</span><button type="button" disabled={busy} onClick={()=>chooseCategory(MENU_GROUPS.indexOf(category))} aria-current={menuLevel==='category'?'page':undefined}>{category.name}</button></>}{menuLevel==='page'&&<><span aria-hidden="true">/</span><span aria-current="page">{tabs[tab]}</span></>}</nav><span className="top-calendar">{data.career?`Ciclo de 28 dias · Dia ${data.career.day}`:'Preparação da organização'}</span></div>
  <div className="category-top-actions"><NotificationPanel career={data.career} disabled={!loaded||busy||onboardingWriting||!!recovery} sync={syncInbox} read={markRead} visit={visitNotice}/>{menuLevel!=='main'&&<button type="button" className="secondary category-back" onClick={openMainMenu} disabled={!loaded||busy}><UiIcon name="collapse"/>Voltar ao menu principal</button>}<span className={`save-indicator ${saved&&!onboardingWriting?'ok':''}`}>{onboardingWriting?'Gravando…':saved?'● Salvo no dispositivo':'○ Alterações locais'}</span><span className="org-badge"><Mark kind={d.crest}/>{d.tag}</span><button className="icon-button" disabled={busy||!loaded||onboardingWriting} title="Opções" aria-label="Abrir preferências" onClick={()=>preferences.current?.showModal()}><UiIcon name="settings"/><span className="fa-options-label">Opções</span></button></div>
  </header>
+ {roundResult&&<dialog ref={resultDialog} className="preferences-dialog" aria-labelledby="round-result-title" onClose={()=>void closeRoundResult()}>
+  <RoundOutcome session={roundResult}/>
+  <button className="primary" autoFocus onClick={()=>resultDialog.current?.close()}>Continuar</button>
+ </dialog>}
  <dialog ref={preferences} className="preferences-dialog" aria-labelledby="preferences-title"><div className="panel-title"><h2 id="preferences-title">Preferências e dados</h2><button className="icon-button" aria-label="Fechar preferências" onClick={()=>preferences.current?.close()}><UiIcon name="close"/></button></div><p>Preferências salvas somente neste navegador.</p><label className="check-label"><input type="checkbox" checked={reduceMotion} onChange={e=>motionPreference(e.target.checked)}/>Sempre reduzir movimentos</label><p className="small muted">A preferência do sistema também é respeitada. Esta opção não altera o ritmo da simulação.</p><details><summary>Ajuda</summary><button className="secondary" onClick={()=>roleHelp.current?.showModal()}>Funções táticas</button></details><h3>Seu progresso</h3><p className="small">Exporte uma cópia para guardar ou levar a outro dispositivo.</p><p className="small">Saves de motores anteriores que não possam continuar podem ser preservados no Acervo para consulta e exportação. Importar um save compatível substitui o progresso atual após confirmação.</p><div className="button-row"><button className="secondary" onClick={exportProgress} disabled={!loaded}>Exportar progresso</button><button className="secondary" onClick={()=>{preferences.current?.close();file.current?.click();}} disabled={busy}>Importar progresso</button></div><button className="critical-button" disabled={busy} onClick={()=>requestRestart(false)}>Reiniciar carreira</button><button className="critical-button" disabled={busy} onClick={()=>{preferences.current?.close();void reset();}}>Reiniciar organização</button><p className="small muted">Carreira mantém a identidade da organização. Organização também redefine nome, sigla, cor e escudo. Ambas preservam os registros no acervo.</p></dialog>
  <RoleHelp dialog={roleHelp}/>
  <RestartDialog dialogRef={restartDialog} organization={restartOrganization} busy={busy} error={error} onExport={exportProgress} onCancel={()=>restartDialog.current?.close()} onConfirm={confirmRestart}/>
@@ -263,9 +295,9 @@ export default function Beta(){
  <div className="scoreboard"><div className="score-team"><span className="score-crest"><Mark kind={d.crest}/></span><div><small>SUA EQUIPE</small><h2>{d.org}</h2><span>{d.tag}</span></div></div><div className="score"><strong>{s.state.score.A}</strong><span>:</span><strong>{s.state.score.B}</strong><small>{s.state.phase==='finished'?(s.state.winner===null?'EMPATE':s.state.winner==='A'?'VITÓRIA':'DERROTA'):'EM ANDAMENTO'}</small></div><div className="score-team opponent"><div><small>{s.metadata?.opponentId?'ADVERSÁRIO DO CICLO':'EQUIPE SINTÉTICA'}</small><h2>{enemyName}</h2><span>{s.metadata?.opponentId?'Atributos fixos':d.opponent==='development'?'Atributos 45':d.opponent==='balanced'?'Atributos 60':'Atributos 75'}</span></div><span className="opponent-icon">T</span></div></div>
  <div className="round-track" aria-label="Histórico de rodadas">{s.records.length?s.records.map((r,i)=><span title={`Rodada ${i+1}: ${r.result.winner==='A'?'vitória':'derrota'} — ${reasonText(r.result.reason)}`} className={r.result.winner==='A'?'win':'loss'} key={i}>{i+1}</span>):<p className="small muted">O histórico aparecerá após a primeira rodada.</p>}</div>
  {!report&&s.state.phase!=='finished'&&<>
- {s.state.phase==='buy'&&isRegulationSideSwitch(s.state.rounds)&&<div className="notice">Troca de lados: sua equipe começa a rodada {s.state.rounds+1} em {nextSide(s).toLowerCase()}. {s.state.rounds===12?'Saldos e equipamentos serão reiniciados.':'Saldos e equipamentos são mantidos.'} Revise estratégia e compras.</div>}{s.state.phase==='buy'&&s.state.rounds===24&&<div className="notice">Prorrogação: kit fornecido; vitória por dois após um par de lados. Nesta versão, até três pares; persistindo igualdade, empate após a rodada 30.</div>}
+ {s.state.phase==='buy'&&isRegulationSideSwitch(s.state.rounds)&&<div className="notice">Troca de lados: sua equipe começa a rodada {s.state.rounds+1} em {nextSide(s).toLowerCase()}. {s.state.rounds===12?'Saldos e equipamentos serão reiniciados.':'Saldos e equipamentos são mantidos.'} Revise estratégia e compras.</div>}{s.state.phase==='buy'&&s.state.rounds===24&&<div className="notice">Prorrogação: kit fornecido; vitória por dois após um par de lados. Se o placar continuar igual, outro par será disputado.</div>}
  <div className="two-columns match-columns"><EconomyPanel session={s} plans={plans} setPlans={updatePlans} disabled={busy}/>
- <section className="panel"><h2>Instruções do treinador</h2>{tacticFields()}<button className="secondary" disabled={busy||s.state.rounds>=24} onClick={()=>updatePlans(Object.fromEntries(s.state.teams.A.map(a=>[a.id,automaticBuys(s)])))}>Sugerir compras editáveis</button><label className="check-label"><input type="checkbox" checked={autoBuy} disabled={busy} onChange={e=>void chooseAutoBuy(e.target.checked)}/>Usar compras automáticas ao simular sequência</label><p className="small muted">Ao jogar uma rodada, as escolhas manuais acima sempre são usadas. A sequência mantém os planos escolhidos e pausa na troca de lados e na prorrogação. Compras na sequência: {autoBuy?'automáticas, recalculadas por rodada':'manuais, repetindo as escolhas acima'}.</p><Field label="Ritmo entre rodadas automáticas"><select value={speed} disabled={busy} onChange={e=>setSpeed(e.target.value)}><option value="normal">Normal</option><option value="fast">Acelerado</option></select></Field><div className="match-actions"><button className="primary" disabled={busy} onClick={()=>run(false)}>{busy?'Processando…':'Confirmar compras e jogar rodada'}</button><button className="secondary" disabled={busy} onClick={()=>run(true)}>Simular até a próxima pausa</button>{busy&&<button className="secondary" onClick={()=>{stop.current=true;setNote('A sequência será pausada após salvar a rodada em cálculo.');}}>Pausar sequência</button>}</div><p className="small muted">Acompanhamento por rodada. A velocidade altera apenas o intervalo de exibição. Cada resultado é salvo antes de avançar.</p>{lastMs>0&&<p className="small muted">Último cálculo local: {fmt(lastMs)} ms.</p>}</section></div>
+ <section className="panel"><h2>Instruções do treinador</h2>{tacticFields()}<button className="secondary" disabled={busy||s.state.rounds>=24} onClick={()=>updatePlans(Object.fromEntries(s.state.teams.A.map(a=>[a.id,automaticBuys(s)])))}>Sugerir compras editáveis</button><label className="check-label"><input type="checkbox" checked={autoBuy} disabled={busy} onChange={e=>void chooseAutoBuy(e.target.checked)}/>Usar compras automáticas ao simular sequência</label><p className="small muted">Ao jogar uma rodada, as escolhas manuais acima sempre são usadas. A sequência mantém os planos escolhidos e pausa na troca de lados e na prorrogação. Compras na sequência: {autoBuy?'automáticas, recalculadas por rodada':'manuais, repetindo as escolhas acima'}.</p><Field label="Ritmo entre rodadas automáticas"><select value={speed} disabled={busy} onChange={e=>setSpeed(e.target.value)}><option value="normal">Normal</option><option value="fast">Acelerado</option></select></Field><div className="match-actions"><button ref={playButton} className="primary" disabled={busy} onClick={()=>run(false)}>{busy?'Processando…':'Confirmar compras e jogar rodada'}</button><button className="secondary" disabled={busy} onClick={()=>run(true)}>Simular até a próxima pausa</button>{busy&&<button className="secondary" onClick={()=>{stop.current=true;setNote('A sequência será pausada após salvar a rodada em cálculo.');}}>Pausar sequência</button>}</div><p className="small muted">Acompanhamento por rodada. A velocidade altera apenas o intervalo de exibição. Cada resultado é salvo antes de avançar.</p>{lastMs>0&&<p className="small muted">Último cálculo local: {fmt(lastMs)} ms.</p>}</section></div>
  </>}
  <AnalysisPanel session={s}/><RoundReview session={s}/>
  <section className="panel"><div className="panel-title"><h2>Desempenho do elenco</h2><span className="pill">{s.state.rounds} RODADAS</span></div><div className="table-scroll"><table><thead><tr><th>Jogador / agente</th><th>Eliminações</th><th>Mortes</th><th>1ª elim.</th><th>1ª morte</th><th>Trades</th><th>Utilitários</th><th>Plants</th><th>Desarmes</th><th>Gasto</th></tr></thead><tbody>{metrics.filter(p=>p.team==='A').map(p=><tr key={p.id}><td><b>{p.name}</b><small>{p.agent}</small></td><td>{p.kills}</td><td>{p.deaths}</td><td>{p.firstKills}</td><td>{p.firstDeaths}</td><td>{p.trades}</td><td>{p.utility}</td><td>{p.plants}</td><td>{p.defuses}</td><td>{fmt(p.spent)}</td></tr>)}</tbody></table></div><p className="small muted">Trade: eliminar, em até 5 s, o adversário que acabou de eliminar um aliado. Utilitários: habilidades efetivamente concluídas. Esses números ajudam a leitura; não são uma nota completa de cada função.</p></section>

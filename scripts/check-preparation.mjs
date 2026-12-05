@@ -97,6 +97,7 @@ for(const url of [baseline,candidate].filter(Boolean))for(const width of [1440,3
  await p.locator('[aria-label^="Responsabilidade de"]').first().selectOption('Lurker');await p.locator('input[name=igl]').last().check();p.on('dialog',d=>d.accept());await confirm.click();await p.getByRole('region',{name:'Preparação do round'}).waitFor();
  const saved=JSON.parse((await slot(p)).text).data;
  assert.equal(saved.draft.igl,saved.draft.selected.at(-1));assert.equal(Object.values(saved.draft.plan.defenseAssignments).filter(x=>x==='B').length,5);assert.equal(saved.draft.plan.attack,'feint');assert.equal(saved.draft.plan.attackInstruction,'preserve');assert.equal(saved.draft.plan.site,'A');await btn('Confirmar compras e jogar rodada').click();
+ await p.getByRole('dialog',{name:/no round/}).getByRole('button',{name:'Continuar',exact:true}).click();
  await p.waitForFunction(()=>document.body.innerText.includes('Próxima rodada: 2'));
  const played=JSON.parse((await slot(p)).text).data.session.records[0];
  const pair={plan:played.command.plans,buys:played.command.buys,profiles:saved.session.profiles,state:saved.session.state,seed:played.seed,result:played.result,equipment:played.equipment,purchases:played.purchases};

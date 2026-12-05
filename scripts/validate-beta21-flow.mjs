@@ -91,6 +91,7 @@ try{
  await page.getByText('Preparação · 5 segundos simulados',{exact:true}).waitFor();
  const firstMatch=await data(page);assert.equal(firstMatch.session.map,'doca-v2');
  await page.getByRole('button',{name:'Confirmar compras e jogar rodada',exact:true}).click();
+ await page.getByRole('dialog',{name:/no round/}).getByRole('button',{name:'Continuar',exact:true}).click();
  await page.getByText('FIM DA RODADA 1',{exact:true}).waitFor({timeout:60000});
  state=await data(page);const first=state.session.records[0];assert.equal(first.equipment.A.length,5);assert.equal(first.equipment.B.length,5);
  assert.ok([...first.equipment.A,...first.equipment.B].every(item=>Array.isArray(item.attrs)&&item.attrs.length===8&&typeof item.weapon==='string'));

@@ -24,6 +24,7 @@ async function opening(p,saved){
  await p.getByRole('button',{name:/^Preparação /}).click();
  p.once('dialog',d=>d.accept());await button(p,'Confirmar e ir à partida').click();
  await button(p,'Confirmar compras e jogar rodada').click();
+ await p.getByRole('dialog',{name:/no round/}).getByRole('button',{name:'Continuar',exact:true}).click();
  await p.waitForFunction(()=>document.body.innerText.includes('Próxima rodada: 2'));
  return decodeSave((await slot(p)).text).session.records[0];
 }

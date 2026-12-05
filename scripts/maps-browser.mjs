@@ -20,7 +20,8 @@ try{
   assert.ok(await panel.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0));
   const area=panel.getByRole('button',{name:map==='doca'?'Setor A · Armazém':'Setor A · Observatório'});await area.focus();await page.keyboard.press('Enter');assert.equal(await area.getAttribute('aria-pressed'),'true');
   await page.getByRole('button',{name:/Confirmar e ir à partida/}).click();await page.getByText('Partida criada. Revise as compras antes de iniciar.',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'Confirmar compras e jogar rodada',exact:true}).click();await page.getByText('FIM DA RODADA 1',{exact:true}).waitFor({timeout:60000});
+  await page.getByRole('button',{name:'Confirmar compras e jogar rodada',exact:true}).click();
+ await page.getByRole('dialog',{name:/no round/}).getByRole('button',{name:'Continuar',exact:true}).click();await page.getByText('FIM DA RODADA 1',{exact:true}).waitFor({timeout:60000});
   assert.equal(await page.locator('.map-marker').count(),10);
   await page.reload();await nav('Partida');await page.getByText('FIM DA RODADA 1',{exact:true}).waitFor();assert.equal(await page.locator('.map-marker').count(),10);
   await page.getByLabel('Usar compras automáticas ao simular sequência').click();await expect(page.getByLabel('Usar compras automáticas ao simular sequência')).toBeChecked();await expect(page.getByLabel('Usar compras automáticas ao simular sequência')).toBeEnabled();await page.getByLabel('Ritmo entre rodadas automáticas').selectOption('fast');

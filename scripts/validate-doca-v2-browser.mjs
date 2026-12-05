@@ -19,6 +19,7 @@ try{
   const defenders=page.locator('select[aria-label^="Posição defensiva de "]');assert.equal(await defenders.count(),5);
   for(let i=0;i<5;i++)await defenders.nth(i).selectOption('B');
   await page.getByRole('button',{name:'Confirmar compras e jogar rodada',exact:true}).click();
+ await page.getByRole('dialog',{name:/no round/}).getByRole('button',{name:'Continuar',exact:true}).click();
   await page.getByText('FIM DA RODADA 1',{exact:true}).waitFor({timeout:60000});
   const map=page.getByRole('region',{name:'Mapa Doca V2'});await map.waitFor();
   const equipment=page.locator('details').filter({has:page.getByText('Equipamento efetivo no início da rodada',{exact:true})});
