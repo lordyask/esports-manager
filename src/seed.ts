@@ -6,6 +6,6 @@ export function matchSeed(careerId:string,careerSeed:number,matchId:string){
  return derive('match',[careerId,careerSeed,matchId]);
 }
 export function roundSeed(matchId:string,seed:number,round:number){
- if(!matchId)throw new Error('Identificação de partida ausente.');integer(seed,1,0xffffffff,'match seed');integer(round,0,2000,'round');
+ if(!matchId)throw new Error('Identificação de partida ausente.');integer(seed,1,0xffffffff,'match seed');integer(round,0,Number.MAX_SAFE_INTEGER,'round');
  return derive('round',[matchId,seed,round]);
 }

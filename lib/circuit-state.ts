@@ -63,8 +63,8 @@ export function validateCircuit(c:Career){
   if(m.day<c.day&&!m.result||m.day>c.day&&m.result)throw new Error('Resultado fora do dia do circuito.');
   if(!m.result)continue;const r=m.result;if(!mechanicsMatch(r.mechanics))throw new Error('Revisão do resultado incompatível.');
   if(m.a!=='user'&&!c.fixtures.find(f=>f.day===m.day)?.result)throw new Error('Jogo NPC anterior ao confronto do usuário.');
-  integer(r.rounds,13,30,'circuit rounds');if(r.seed!==m.seed||!Array.isArray(r.receipts)||r.receipts.length!==r.rounds||!Array.isArray(r.profiles)||r.profiles.length!==10||!Array.isArray(r.stats)||r.stats.length!==10)throw new Error('Evidência do circuito incompleta.');
-  integer(r.score.A,0,30,'circuit score');integer(r.score.B,0,30,'circuit score');
+  integer(r.rounds,13,Number.MAX_SAFE_INTEGER,'circuit rounds');if(r.seed!==m.seed||!Array.isArray(r.receipts)||r.receipts.length!==r.rounds||!Array.isArray(r.profiles)||r.profiles.length!==10||!Array.isArray(r.stats)||r.stats.length!==10)throw new Error('Evidência do circuito incompleta.');
+  integer(r.score.A,0,r.rounds,'circuit score');integer(r.score.B,0,r.rounds,'circuit score');
   const totals={A:0,B:0},spent:Record<string,number>={};
   for(let n=0;n<r.receipts.length;n++){const receipt=r.receipts[n];if(!receipt||!['A','B'].includes(receipt.winner)||receipt.seed!==roundSeed(m.id,m.seed,n)||typeof receipt.reason!=='string')throw new Error('Rodada do circuito inválida.');totals[receipt.winner]++;validateEquipment(receipt.equipment,r.profiles);
    for(const team of ['A','B'] as const){validateStrategy(receipt.plans[team]);if((m.a!=='user'||team==='B')&&JSON.stringify(receipt.plans[team])!==JSON.stringify(clubPlan(team==='A'?m.a:m.b,m.seed,n)))throw new Error('Plano NPC diverge da política registrada.');if(!Array.isArray(receipt.purchases[team]))throw new Error('Compras de circuito ausentes.');for(const p of receipt.purchases[team]){integer(p.cost,0,12000,'purchase');if(!r.profiles.some(a=>a.id===p.from&&a.team===team)||!r.profiles.some(a=>a.id===p.to&&a.team===team))throw new Error('Compra fora do elenco.');spent[p.from]=(spent[p.from]??0)+p.cost;}}

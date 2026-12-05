@@ -6,7 +6,7 @@ import type {Workspace} from '../lib/game.ts';
 import {startCircuitCareer,startCareer,advanceCareer,startCareerMatch,acceptCareerResult,trainCareer} from '../lib/career.ts';
 import {circuitSchedule,pendingNpc,signSponsor,standings,completedDay,finalDraws,CLUB_IDS} from '../lib/circuit-state.ts';
 import type {CircuitMatch,CircuitResult} from '../lib/circuit-state.ts';
-import {simulateNpc,acceptNpcResult} from '../lib/circuit.ts';
+import {createNpcSession,npcCommand,simulateNpc,acceptNpcResult} from '../lib/circuit.ts';
 import {clubPlan} from '../lib/club-policy.ts';
 import {cashCents,clubFinance,salaryAccrued,PRIZES} from '../lib/club-finance.ts';
 import {OPPONENTS} from '../lib/opponents.ts';
@@ -201,4 +201,22 @@ test('finance outlook reconciles the ledger including staff, sponsors and final 
    assert.equal(end.projected,end.cash);assert.equal(end.nextCost,0);assert.equal(end.due,undefined);
   }
  }
+});
+
+test('a former NPC draw plays past 15–15 and preserves the legacy checkpoint',()=>{
+ const match=circuitSchedule('arena-interface-fixture',7331).find(m=>m.id==='arena-interface-fixture:npc:6:3')!;
+ let session=createNpcSession(match);
+ assert.equal(session.state.overtimePairLimit,undefined);
+ while(session.state.rounds<29)session=advanceSession(session,npcCommand(match,session));
+ const legacy=structuredClone(session);
+ legacy.state.overtimePairLimit=3;
+ session=advanceSession(legacy,npcCommand(match,legacy));
+ assert.deepEqual(session.state.score,{A:15,B:15});
+ assert.equal(session.state.phase,'buy');
+ assert.equal(session.state.overtimePairLimit,undefined);
+ assert.deepEqual(session.records.slice(0,29),legacy.records);
+ while(session.state.phase==='buy'&&session.state.rounds<100)session=advanceSession(session,npcCommand(match,session));
+ assert.equal(session.state.phase,'finished');
+ assert.equal(session.state.rounds%2,0);
+ assert.equal(Math.abs(session.state.score.A-session.state.score.B),2);
 });

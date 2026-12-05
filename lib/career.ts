@@ -59,7 +59,7 @@ export function startCareerMatch(w:Workspace):Workspace{
  s.profiles=[...s.profiles.filter(p=>p.team==='A'),...opponentProfiles(opponent.id)];
  for(const key of Object.keys(s.names))if(key.startsWith('B:'))delete s.names[key];for(const p of opponent.players)s.names[`B:${p.id}`]=p.name;
  const accounts=(t:'A'|'B')=>s.profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
- s.state=createMap(accounts('A'),accounts('B'),fixture.initialAttack,3);
+ s.state=createMap(accounts('A'),accounts('B'),fixture.initialAttack);
  s.metadata={startedAt:new Date().toISOString(),organization:next.draft.org,opponent:next.draft.opponent,careerId:c.id,careerDay:c.day,opponentId:opponent.id};
  fixture.sessionId=id;next.session=s;
  if(!dayClosed(c))c.days.push({day:c.day,status:'match'});next.development=careerDevelopment(c,s);delete next.trainingPreparation;delete next.buyPreparation;validateCareer(next);return next;

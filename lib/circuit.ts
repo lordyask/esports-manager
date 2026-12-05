@@ -17,7 +17,7 @@ export function createNpcSession(m:CircuitMatch):Session {
  const profiles=[...opponentProfiles(m.a).map(p=>({...p,id:`A:${p.id.slice(2)}`,team:'A' as const})),...opponentProfiles(m.b)];
  const names=Object.fromEntries(profiles.map(p=>[p.id,opponentFor(p.team==='A'?m.a:m.b).players.find(x=>x.id===p.id.slice(2))!.name]));
  const accounts=(t:'A'|'B')=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
- return {mechanics:structuredClone(MECHANICS),id:m.id,map:m.map,seed:m.seed,profiles,names,state:createMap(accounts('A'),accounts('B'),m.initialAttack,3),records:[]};
+ return {mechanics:structuredClone(MECHANICS),id:m.id,map:m.map,seed:m.seed,profiles,names,state:createMap(accounts('A'),accounts('B'),m.initialAttack),records:[]};
 }
 export function npcCommand(m:CircuitMatch,s:Session):RoundCommand{return {id:`${m.id}:round:${s.state.rounds}`,revision:s.state.rounds,buys:automaticBuys(s),plans:{A:clubPlan(m.a,m.seed,s.state.rounds),B:clubPlan(m.b,m.seed,s.state.rounds)}};}
 /** Shared engine; used in the worker-driven UI and deterministic verification. */

@@ -44,8 +44,8 @@ export function validateCareer(w:Workspace){
   if(f.sessionId&&!f.result&&w.session?.id!==f.sessionId)throw new Error('Confronto iniciado sem checkpoint ativo.');
   if(f.result){
    if(!f.sessionId||f.day>c.day)throw new Error('Resultado fora do calendário.');
-   integer(f.result.rounds,13,30,'fixture rounds');integer(f.result.seed,1,0xffffffff,'fixture seed');
-   integer(f.result.score.A,0,30,'fixture score');integer(f.result.score.B,0,30,'fixture score');
+   integer(f.result.rounds,13,Number.MAX_SAFE_INTEGER,'fixture rounds');integer(f.result.seed,1,0xffffffff,'fixture seed');
+   integer(f.result.score.A,0,f.result.rounds,'fixture score');integer(f.result.score.B,0,f.result.rounds,'fixture score');
    if(f.result.score.A+f.result.score.B!==f.result.rounds||!['A','B',null].includes(f.result.winner))throw new Error('Resultado de calendário inválido.');
   }
  }

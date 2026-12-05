@@ -82,7 +82,7 @@ export function createSession(d:Draft,id:string,development?:Development):Sessio
  const opponents=agents.map((agent,i)=>{const id=`B:${i}`;names[id]=`Teste ${i+1}`;return {id,team:'B' as const,agent,role:(['Entry','Support','Support','Main OP','Anchor'] as const)[i],attrs:Array(8).fill(level) as Attributes,agentFamiliarity:85,mapFamiliarity:50,morale:70,fatigue:10,weapon:i===3?'precision' as const:'basic' as const,shield:0,charges:[false,false,false] as [boolean,boolean,boolean],ult:0,igl:i===1};});
  const profiles=[...own,...opponents],accounts=(t:Team)=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:p.shield,charges:p.charges,ult:p.ult}));
  // Beta 1.1 format L02, approved on 2026-10-26. Historic maps retain their own format.
- return {mechanics:structuredClone(MECHANICS),id,map:d.map,seed:d.seed,profiles,names,state:createMap(accounts('A'),accounts('B'),'A',3),records:[]};
+ return {mechanics:structuredClone(MECHANICS),id,map:d.map,seed:d.seed,profiles,names,state:createMap(accounts('A'),accounts('B'),'A'),records:[]};
 }
 export function automaticBuys(s:Session):Plan {return s.state.rounds===12?'eco':economicPlan(s.state.teams.A);}
 export function previewRound(s:Session,buys:BuyPlan){
@@ -98,6 +98,8 @@ export function advanceSession(input:Session,command:RoundCommand):Session {
  if(command.revision!==input.state.rounds)throw new Error('A partida avançou em outra operação. Recarregue o progresso.');
  if(input.state.phase!=='buy')throw new Error('Esta partida já terminou.');
  const ready=previewRound(input,command.buys);
+ // Only a newly played round adopts unlimited overtime. Archived results retain their rule.
+ delete ready.state.overtimePairLimit;
  const ps=input.profiles.map(p=>{const a=ready.state.teams[p.team].find(a=>a.id===p.id)!;return {...p,weapon:a.weapon,shield:a.shield,charges:a.charges,ult:a.ult};});
  const seed=roundSeed(input.id,input.seed,input.state.rounds);
  const result=simulateRound(ps,{map:input.map,attacking:ready.attacking,seed,plans:command.plans,tacticalPolicy:tacticalPolicyFor(input.mechanics),movementPolicy:movementPolicyFor(input.mechanics)});
