@@ -16,3 +16,7 @@ export function importTransfer(text: string): string {
   throw new Error('O laboratório P00 aceita somente cópias exportadas pelo P00. Preserve o arquivo original.');
  return JSON.stringify(envelope.payload);
 }
+
+// TTT LAB identity (visual only). The build id comes from the build pipeline; "local" when unset.
+export const labBuild = process.env.NEXT_PUBLIC_TTT_BUILD || 'local';
+export const labTitle = (title: string) => experimental ? 'TTT LAB · ' + title : title;
