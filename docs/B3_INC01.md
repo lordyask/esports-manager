@@ -2,7 +2,7 @@
 
 Escopo aprovado em 16/12/2026 (TTT-INC-01, Passos 0 a 5). Somente `beta-3.0` e TTT LAB.
 
-- **Fluxo:** conferência e país (35 países das Américas: 23 North, 12 South) → nome e TAG → Emblem Studio → revisão → confirmação.
+- **Fluxo:** conferência e país (22 países: 12 North, 10 South, com bandeira em emoji; lista reduzida de 35 em 16/12/2026 e ampliável) → nome e TAG → Emblem Studio → revisão → confirmação.
 - **Regras:** nome 3–40 caracteres; TAG 2–5 letras/números maiúsculos; duplicidade com as 12 organizações fundadoras bloqueada sem distinguir maiúsculas, minúsculas, acentos e espaços repetidos.
 - **Persistência:** IndexedDB `ttt-p00.ttt-beta3` (LAB), schema 7, digest SHA-256, revisão com compare-and-set. Cada edição salva o rascunho; a confirmação grava organização e apaga o rascunho numa única transação.
 - **Reset informado:** save de outra versão ou corrompido é preservado em `rejected` e substituído por carreira vazia, com aviso.

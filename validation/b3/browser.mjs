@@ -14,8 +14,8 @@ async function run(label,viewport){
  await page.goto(url);await page.getByRole('heading',{name:'Conferência e país'}).waitFor();
  assert.match(await page.locator('.lab-banner').innerText(),/TTT LAB/);assert.match(await page.title(),/^TTT LAB/);
  assert.equal(await page.getByRole('radio',{name:/North/}).count(),1);await overflow();
- await page.getByRole('radio',{name:/North/}).click();assert.equal(await page.locator('.b3-countries [role=radio]').count(),23);
- await page.getByRole('radio',{name:/South/}).click();assert.equal(await page.locator('.b3-countries [role=radio]').count(),12);
+ await page.getByRole('radio',{name:/North/}).click();assert.equal(await page.locator('.b3-countries [role=radio]').count(),12);
+ await page.getByRole('radio',{name:/South/}).click();assert.equal(await page.locator('.b3-countries [role=radio]').count(),10);
  assert.ok(await page.getByRole('button',{name:'Continuar'}).isDisabled());
  await page.getByRole('radio',{name:/Brasil/}).click();await page.getByRole('button',{name:'Continuar'}).click();
  await page.getByRole('heading',{name:'Nome e TAG'}).waitFor();

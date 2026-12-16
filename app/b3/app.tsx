@@ -1,6 +1,6 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {COUNTRIES,CONFERENCES,countryById,countriesOf} from '../../lib/b3/countries';
+import {CONFERENCES,countryById,countriesOf,flag} from '../../lib/b3/countries';
 import type {Conference} from '../../lib/b3/countries';
 import {FRAMES,NAME_MAX,PALETTE,STEPS,SYMBOLS,TAG_MAX,cleanTag,confirmOrganization,defaultEmblem,emptyDraft,nameProblem,replacedSlot,stepProblem,tagProblem,FOUNDERS} from '../../lib/b3/organization';
 import type {Draft,Organization,Step} from '../../lib/b3/organization';
@@ -75,7 +75,7 @@ function Command({org,wipe,confirmReset,setConfirmReset,failure}:{org:Organizati
    <h1 id="cmd-title">{org.name} <span className="b3-tag">{org.tag}</span></h1>
    <dl className="b3-facts">
     <div><dt>Conferência</dt><dd>{CONFERENCES[org.conference].name}</dd></div>
-    <div><dt>País</dt><dd>{c.name}</dd></div>
+    <div><dt>País</dt><dd>{flag(c.iso)} {c.name}</dd></div>
     <div><dt>Divisão</dt><dd>Tier 3 · Challenger</dd></div>
     <div><dt>Substitui</dt><dd>NIGHTFALL ({org.replaces})</dd></div>
    </dl>
@@ -119,7 +119,7 @@ function ConferenceStep({draft,edit}:{draft:Draft;edit:(d:Draft)=>void}){
     <strong>{CONFERENCES[c].name}</strong><span>{CONFERENCES[c].region}</span><small>{countriesOf(c).length} países</small></button>)}</div>
   {draft.conference&&<fieldset className="b3-countries"><legend>País da organização</legend>
    <div role="radiogroup" aria-label="País">{countriesOf(draft.conference).map(c=>
-    <button key={c.id} role="radio" aria-checked={draft.country===c.id} className={draft.country===c.id?'chosen':''} onClick={()=>edit({...draft,country:c.id})}><b>{c.iso}</b>{c.name}</button>)}</div></fieldset>}
+    <button key={c.id} role="radio" aria-checked={draft.country===c.id} className={draft.country===c.id?'chosen':''} onClick={()=>edit({...draft,country:c.id})}><b aria-hidden="true">{flag(c.iso)}</b>{c.name}</button>)}</div></fieldset>}
   {slot&&<p className="b3-muted">Sua organização entra no lugar da {slot.name} da conferência {CONFERENCES[draft.conference!].name}. O país não concede bônus.</p>}
  </>;
 }
@@ -168,7 +168,7 @@ function ReviewStep({draft}:{draft:Draft}){
  return <div className="b3-card b3-review">
   <Emblem emblem={draft.emblem} size={110} label="Emblema"/>
   <div><h2>{draft.name.trim()} <span className="b3-tag">{draft.tag}</span></h2>
-   <dl className="b3-facts"><div><dt>Conferência</dt><dd>{draft.conference?CONFERENCES[draft.conference].name:'—'}</dd></div><div><dt>País</dt><dd>{c?.name}</dd></div>
+   <dl className="b3-facts"><div><dt>Conferência</dt><dd>{draft.conference?CONFERENCES[draft.conference].name:'—'}</dd></div><div><dt>País</dt><dd>{c?`${flag(c.iso)} ${c.name}`:'—'}</dd></div>
     <div><dt>Divisão inicial</dt><dd>Tier 3 · Challenger</dd></div></dl>
    <p className="b3-muted">Ao confirmar, a organização é criada com o estado inicial padrão. Elenco, caixa e calendário serão definidos nos próximos incrementos.</p></div>
  </div>;

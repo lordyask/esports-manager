@@ -1,17 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {IDBFactory} from 'fake-indexeddb';
-import {COUNTRIES,countriesOf} from '../lib/b3/countries.ts';
+import {COUNTRIES,countriesOf,countryById,flag} from '../lib/b3/countries.ts';
 import {FOUNDERS,confirmOrganization,emptyDraft,nameProblem,tagProblem,cleanTag,validOrganization,stepProblem} from '../lib/b3/organization.ts';
 import type {Draft} from '../lib/b3/organization.ts';
 import {decodeSave,emptyData,encodeSave} from '../lib/b3/save.ts';
 import {commit,load,openDb,reset} from '../lib/b3/store.ts';
 
+const FOUNDER_COUNTRY:Record<string,string>={'N-T3-01':'us','N-T3-02':'us','N-T3-03':'ca','N-T3-04':'mx','N-T3-05':'mx','N-T3-06':'pa','S-T3-01':'br','S-T3-02':'ar','S-T3-03':'co','S-T3-04':'uy','S-T3-05':'ec','S-T3-06':'py'};
 const good=():Draft=>({...emptyDraft(),step:'review',conference:'south',country:'br',name:'Black Lynx',tag:'blx'});
 
-test('35 countries, 23 north and 12 south, unique ids, each in exactly one conference',()=>{
- assert.equal(COUNTRIES.length,35);assert.equal(countriesOf('north').length,23);assert.equal(countriesOf('south').length,12);
- assert.equal(new Set(COUNTRIES.map(c=>c.id)).size,35);assert.equal(new Set(COUNTRIES.map(c=>c.name)).size,35);
+test('22 countries, 12 north and 10 south, unique ids, each in exactly one conference',()=>{
+ assert.equal(COUNTRIES.length,22);assert.equal(countriesOf('north').length,12);assert.equal(countriesOf('south').length,10);assert.equal(flag('BR'),'🇧🇷');
+ for(const f of FOUNDERS){const c=countryById(FOUNDER_COUNTRY[f.slot]);assert.equal(c?.conference,f.conference,f.slot);}
+ assert.equal(new Set(COUNTRIES.map(c=>c.id)).size,22);assert.equal(new Set(COUNTRIES.map(c=>c.name)).size,22);
  for(const f of FOUNDERS)assert.ok(COUNTRIES.length>0&&f.tag.length===3);
 });
 test('name rules: 3-40 chars, case/accent-insensitive clash with AI organizations',()=>{
