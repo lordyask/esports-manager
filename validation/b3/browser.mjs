@@ -27,11 +27,11 @@ async function run(label,viewport){
  await page.getByRole('heading',{name:'Emblem Studio'}).waitFor();await overflow();
  await page.getByRole('radio',{name:/Hexágono/}).click();await page.getByRole('radio',{name:/Coroa/}).click();
  await page.getByRole('button',{name:'Cor primária #b9344b'}).click();await page.getByRole('button',{name:'Cor secundária #d8dee9'}).click();
- const stage=page.locator('.b3-stage svg path').first();assert.equal(await stage.getAttribute('fill'),'#b9344b');
+ const stage=page.locator('.b3-stage svg');assert.equal(await stage.getAttribute('data-primary'),'#b9344b');
  await page.waitForTimeout(300);
  await page.reload();await page.getByRole('heading',{name:'Emblem Studio'}).waitFor();// draft recovery
- assert.equal(await page.locator('.b3-stage svg path').first().getAttribute('fill'),'#b9344b');assert.equal(await page.getByRole('radio',{name:/Hexágono/}).getAttribute('aria-checked'),'true');
- await page.getByRole('button',{name:'Restaurar padrão'}).click();assert.equal(await page.locator('.b3-stage svg path').first().getAttribute('fill'),'#7856cf');
+ assert.equal(await page.locator('.b3-stage svg').getAttribute('data-primary'),'#b9344b');assert.equal(await page.getByRole('radio',{name:/Hexágono/}).getAttribute('aria-checked'),'true');
+ await page.getByRole('button',{name:'Restaurar padrão'}).click();assert.equal(await page.locator('.b3-stage svg').getAttribute('data-primary'),'#d8dee9');
  await page.getByRole('radio',{name:/Lobo/}).click();await page.getByRole('button',{name:'Continuar'}).click();
  await page.getByRole('heading',{name:'Revisão'}).waitFor();await overflow();
  await page.getByRole('button',{name:'Confirmar organização'}).click();await page.getByRole('heading',{name:/Black Lynx/}).waitFor();

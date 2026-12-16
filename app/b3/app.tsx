@@ -7,7 +7,7 @@ import type {Draft,Organization,Step} from '../../lib/b3/organization';
 import {emptyData} from '../../lib/b3/save';
 import {commit,load,openDb,reset} from '../../lib/b3/store';
 import {labBuild,localName} from '../../lib/local-environment';
-import Emblem from './emblem';
+import Emblem,{metal} from './emblem';
 import './b3.css';
 
 const TITLES:Record<Step,string>={conference:'Conferência e país',identity:'Nome e TAG',emblem:'Emblem Studio',review:'Revisão'};
@@ -143,19 +143,19 @@ function IdentityStep({draft,edit,touched,setTouched}:{draft:Draft;edit:(d:Draft
 
 function Swatches({label,value,onChange}:{label:string;value:string;onChange:(v:string)=>void}){
  return <fieldset className="b3-colors"><legend>{label}</legend>
-  <div>{PALETTE.map(c=><button key={c} type="button" aria-label={`${label} ${c}`} aria-pressed={value.toLowerCase()===c} className={value.toLowerCase()===c?'chosen':''} style={{background:c}} onClick={()=>onChange(c)}/>)}
+  <div>{PALETTE.map(c=><button key={c} type="button" aria-label={`${label} ${c}`} aria-pressed={value.toLowerCase()===c} className={value.toLowerCase()===c?'chosen':''} style={{background:metal(c)}} onClick={()=>onChange(c)}/>)}
    <label className="b3-custom">Outra<input type="color" value={value} onChange={e=>onChange(e.target.value.toLowerCase())}/></label></div></fieldset>;
 }
 function EmblemStep({draft,edit}:{draft:Draft;edit:(d:Draft)=>void}){
  const e=draft.emblem,set=(p:Partial<typeof e>)=>edit({...draft,emblem:{...e,...p}});
  return <div className="b3-studio">
-  <div className="b3-stage" aria-live="polite"><Emblem emblem={e} size={168} label="Prévia do emblema"/>
-   <b className="b3-tag">{draft.tag||'TAG'}</b><strong>{draft.name.trim()||'Nome da organização'}</strong></div>
+  <div className="b3-stage" aria-live="polite"><Emblem emblem={e} size={190} label="Prévia do emblema"/>
+   <b className="b3-stage-tag" style={{color:e.secondary}}>{draft.tag||'TAG'}</b><span className="b3-stage-name">{draft.name.trim()||'Nome da organização'}</span><small>Emblema da organização</small></div>
   <div className="b3-controls">
-   <fieldset><legend>Moldura</legend><div role="radiogroup" aria-label="Moldura">{FRAMES.map(f=>
-    <button key={f.id} role="radio" aria-checked={e.frame===f.id} className={e.frame===f.id?'chosen':''} onClick={()=>set({frame:f.id})}><Emblem emblem={{...e,frame:f.id}} size={38}/>{f.label}</button>)}</div></fieldset>
-   <fieldset><legend>Símbolo</legend><div role="radiogroup" aria-label="Símbolo">{SYMBOLS.map(s=>
-    <button key={s.id} role="radio" aria-checked={e.symbol===s.id} className={e.symbol===s.id?'chosen':''} onClick={()=>set({symbol:s.id})}><Emblem emblem={{...e,symbol:s.id}} size={38}/>{s.label}</button>)}</div></fieldset>
+   <fieldset><legend>Moldura</legend><div className="b3-pills" role="radiogroup" aria-label="Moldura">{FRAMES.map(f=>
+    <button key={f.id} role="radio" aria-checked={e.frame===f.id} className={e.frame===f.id?'chosen':''} onClick={()=>set({frame:f.id})}>{f.label}</button>)}</div></fieldset>
+   <fieldset><legend>Símbolo</legend><div className="b3-pills" role="radiogroup" aria-label="Símbolo">{SYMBOLS.map(s=>
+    <button key={s.id} role="radio" aria-checked={e.symbol===s.id} className={e.symbol===s.id?'chosen':''} onClick={()=>set({symbol:s.id})}>{s.label}</button>)}</div></fieldset>
    <Swatches label="Cor primária" value={e.primary} onChange={v=>set({primary:v})}/>
    <Swatches label="Cor secundária" value={e.secondary} onChange={v=>set({secondary:v})}/>
    <button className="b3-secondary" onClick={()=>edit({...draft,emblem:defaultEmblem()})}>Restaurar padrão</button>

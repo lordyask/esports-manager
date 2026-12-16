@@ -19,7 +19,7 @@ export type FrameId=typeof FRAMES[number]['id'];
 export type SymbolId=typeof SYMBOLS[number]['id'];
 export const PALETTE=['#7856cf','#e4c67b','#b9344b','#367abf','#239d83','#d8dee9','#444954','#dc7838'] as const;
 export interface Emblem {frame:FrameId;symbol:SymbolId;primary:string;secondary:string;}
-export const defaultEmblem=():Emblem=>({frame:'shield',symbol:'falcon',primary:'#7856cf',secondary:'#e4c67b'});
+export const defaultEmblem=():Emblem=>({frame:'shield',symbol:'falcon',primary:'#d8dee9',secondary:'#7856cf'});
 
 export type Step='conference'|'identity'|'emblem'|'review';
 export const STEPS:readonly Step[]=['conference','identity','emblem','review'];
