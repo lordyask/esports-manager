@@ -1,3 +1,4 @@
+import {localName} from '../lib/local-environment.ts';
 import 'fake-indexeddb/auto';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +15,7 @@ test('local transaction rejects a stale tab and preserves the confirmed workspac
 
 test('an unreadable checkpoint preserves original bytes and revision so an explicit recovery can succeed',async()=>{
  const raw='original incompatible bytes';
- await new Promise<void>((resolve,reject)=>{const r=indexedDB.open('esports-manager-beta-1.1');r.onsuccess=()=>{const db=r.result,t=db.transaction('workspace','readwrite');t.objectStore('workspace').put({revision:41,text:raw},'active');t.oncomplete=()=>{db.close();resolve();};t.onerror=()=>reject(t.error);};});
+ await new Promise<void>((resolve,reject)=>{const r=indexedDB.open(localName('esports-manager-beta-1.1'));r.onsuccess=()=>{const db=r.result,t=db.transaction('workspace','readwrite');t.objectStore('workspace').put({revision:41,text:raw},'active');t.oncomplete=()=>{db.close();resolve();};t.onerror=()=>reject(t.error);};});
  const loaded=await loadWorkspace();assert.ok(loaded&&'raw' in loaded);assert.equal(loaded.raw,raw);assert.equal(loaded.revision,41);
  await assert.rejects(()=>commitWorkspace({draft:defaultDraft(),session:null},0),/Outra aba/);
  assert.equal(await commitWorkspace({draft:defaultDraft(),session:null},41),42);

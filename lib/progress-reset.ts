@@ -1,7 +1,8 @@
+import {localName} from './local-environment.ts';
 // Both previously published writers explicitly open version 1. Upgrading fences
 // their writes, even if an old tab still has the previous career in memory.
-const CURRENT_DB='esports-manager-beta-1.1';
-const LEGACY_DB='esports-manager-beta';
+const CURRENT_DB=localName('esports-manager-beta-1.1');
+const LEGACY_DB=localName('esports-manager-beta');
 const META='rollouts';
 const RESET_KEY='general-progress-reset-2026-11';
 type ResetState='pending'|'done';

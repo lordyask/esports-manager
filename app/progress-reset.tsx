@@ -1,4 +1,5 @@
 'use client';
+import {localName} from '../lib/local-environment';
 import {useEffect,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {prepareProgressReset,confirmProgressReset} from '../lib/progress-reset';
@@ -25,7 +26,7 @@ export function ProgressReset({children}:{children:ReactNode}){
     .catch(error=>{if(active)setMessage(String(error.message??error));});
   }
   if(typeof BroadcastChannel!=='undefined'){
-   channel.current=new BroadcastChannel('nexus.progress-reset');
+   channel.current=new BroadcastChannel(localName('nexus.progress-reset'));
    channel.current.onmessage=refresh;
   }
   window.addEventListener('focus',refresh);

@@ -1,4 +1,5 @@
 'use client';
+import {exportTransfer,localName} from '../lib/local-environment';
 import {useMemo,useState} from 'react';
 import type {Session} from '../lib/game';
 import {ATTRS,MAP_NAMES,stats,ROLE_NAMES,PLAN_NAMES} from '../lib/game';
@@ -6,7 +7,7 @@ import {HISTORY_LIMIT,difficultyLabel,historyJSON,playersCSV,roundsCSV} from '..
 import {ATTACKS,DEFENSES,ATTACK_INSTRUCTIONS,DEFENSE_INSTRUCTIONS} from '../src/strategies';
 import {matchAnalysis} from '../lib/match-analysis';
 import {RoundReview} from './beta-panels';
-export function saveDownload(name:string,text:string){const url=URL.createObjectURL(new Blob([text],{type:name.endsWith('.csv')?'text/csv;charset=utf-8':'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+export function saveDownload(name:string,text:string){const url=URL.createObjectURL(new Blob([name.endsWith('.json')?exportTransfer(text):text],{type:name.endsWith('.csv')?'text/csv;charset=utf-8':'application/json'}));const a=document.createElement('a');a.href=url;a.download=localName(name);a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export function AnalysisPanel({session}:{session:Session}){
  const analysis=useMemo(()=>matchAnalysis(session),[session]);
  if(session.state.phase!=='finished')return null;

@@ -1,3 +1,4 @@
+import {localName} from '../lib/local-environment.ts';
 import assert from 'node:assert/strict';
 import {beforeEach,test} from 'node:test';
 import {IDBFactory} from 'fake-indexeddb';
@@ -5,7 +6,7 @@ import {confirmProgressReset,prepareProgressReset} from '../lib/progress-reset.t
 import {commitWorkspace,loadWorkspace} from '../lib/storage.ts';
 import {freshWorkspace} from '../lib/game.ts';
 
-const current='esports-manager-beta-1.1',legacy='esports-manager-beta';
+const current=localName('esports-manager-beta-1.1'),legacy=localName('esports-manager-beta');
 beforeEach(()=>{globalThis.indexedDB=new IDBFactory();});
 function open(name:string,version?:number):Promise<IDBDatabase>{
  return new Promise((resolve,reject)=>{
