@@ -1,11 +1,26 @@
 import {sha256} from '../../src/hash.ts';
 import {validDraft,validOrganization} from './organization.ts';
 import type {Draft,Organization} from './organization.ts';
+import {CATALOG} from './catalog.ts';
+import {marketFor,rosterProblem} from './market.ts';
+import {ROSTER_SIZE} from './athletes.ts';
 
-export const SAVE_FORMAT='ttt-save',SAVE_SCHEMA=7;
+export const SAVE_FORMAT='ttt-save',SAVE_SCHEMA=8;
 /** Everything the player owns in Beta 3. Later increments add fields and bump the schema. */
-export interface Data {draft:Draft|null;organization:Organization|null;}
-export const emptyData=():Data=>({draft:null,organization:null});
+export interface Market {catalog:string;selection:string[];roster:string[]|null;}
+export interface Data {draft:Draft|null;organization:Organization|null;market:Market|null;}
+export const emptyData=():Data=>({draft:null,organization:null,market:null});
+export const newMarket=():Market=>({catalog:CATALOG.id,selection:[],roster:null});
+
+/** A market is valid for an organization when it points at the active catalog and every id is free in that conference's founding market. */
+export function validMarket(m:any,o:Organization):m is Market{
+ if(!m||typeof m!=='object'||m.catalog!==CATALOG.id||!Array.isArray(m.selection)||!m.selection.every((x:unknown)=>typeof x==='string'))return false;
+ const free=marketFor(CATALOG,o.conference).free;
+ if(new Set(m.selection).size!==m.selection.length||m.selection.length>=ROSTER_SIZE+1||m.selection.some((id:string)=>!free.includes(id)))return false;
+ if(m.roster===null)return true;
+ if(!Array.isArray(m.roster)||m.selection.length!==0)return false;
+ return rosterProblem(m.roster,free)===null;
+}
 
 export function encodeSave(data:Data,build:string):string {
  return JSON.stringify({format:SAVE_FORMAT,schema:SAVE_SCHEMA,build,digest:sha256(JSON.stringify(data)),data});
@@ -19,5 +34,6 @@ export function decodeSave(text:string):{data:Data;build:string} {
  const d=e.data;
  if(!d||typeof d!=='object'||(d.draft!==null&&!validDraft(d.draft))||(d.organization!==null&&!validOrganization(d.organization)))throw new Error('Dados do salvamento inválidos.');
  if(d.organization&&d.draft)throw new Error('Dados do salvamento inconsistentes.');
- return {data:{draft:d.draft,organization:d.organization},build:String(e.build??'')};
+ if(d.organization===null?d.market!==null:!validMarket(d.market,d.organization))throw new Error('Mercado de atletas inválido ou de outro catálogo.');
+ return {data:{draft:d.draft,organization:d.organization,market:d.market},build:String(e.build??'')};
 }

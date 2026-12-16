@@ -34,9 +34,37 @@ async function run(label,viewport){
  await page.getByRole('button',{name:'Restaurar padrão'}).click();assert.equal(await page.locator('.b3-stage svg').getAttribute('data-primary'),'#d8dee9');
  await page.getByRole('radio',{name:/Lobo/}).click();await page.getByRole('button',{name:'Continuar'}).click();
  await page.getByRole('heading',{name:'Revisão'}).waitFor();await overflow();
- await page.getByRole('button',{name:'Confirmar organização'}).click();await page.getByRole('heading',{name:/Black Lynx/}).waitFor();
- assert.match(await page.locator('.b3-command').innerText(),/South[\s\S]*Brasil[\s\S]*Tier 3[\s\S]*S-T3-01/);await overflow();
- await page.reload();await page.getByRole('heading',{name:/Black Lynx/}).waitFor();// persistence
+ await page.getByRole('button',{name:'Confirmar organização'}).click();await page.getByRole('heading',{name:/Escolha seus 5 titulares/}).waitFor();await overflow();
+ // founding market: 30 provisional athletes, filters, sort, pick exactly five, review, confirm
+ assert.match(await page.locator('.b3-note').first().innerText(),/não homologado/);
+ assert.equal(await page.locator('.b3-ath').count(),30);
+ await page.getByRole('button',{name:'Anchor',exact:true}).click();assert.equal(await page.locator('.b3-ath').count(),5);
+ await page.getByRole('button',{name:'Todos',exact:true}).click();assert.equal(await page.locator('.b3-ath').count(),30);
+ await page.getByLabel('Ordenar por').selectOption('potential');
+ const ovrs=await page.locator('.b3-ath .b3-ath-ovr b').allInnerTexts();assert.equal(ovrs.length,30);
+ assert.ok(await page.getByRole('button',{name:/Faltam 5/}).isDisabled());
+ const cards=page.locator('button.b3-ath');
+ for(let i=0;i<5;i++)await cards.nth(i).click();
+ assert.equal(await page.locator('.b3-tray-info strong').innerText(),'5/5');
+ assert.ok(await page.locator('button.b3-ath:not(.chosen)').first().isDisabled());// full: others are locked
+ const names=await page.locator('.b3-chip').allInnerTexts();assert.equal(names.length,5);
+ await page.screenshot({path:`validation/b3/${label}-mercado.png`});
+ await page.waitForTimeout(300);await page.reload();await page.getByRole('heading',{name:/Escolha seus 5 titulares/}).waitFor();// selection recovery
+ assert.equal(await page.locator('.b3-tray-info strong').innerText(),'5/5');assert.equal(await page.locator('button.b3-ath.chosen').count(),5);
+ await page.locator('.b3-chip').first().click();assert.equal(await page.locator('.b3-tray-info strong').innerText(),'4/5');
+ assert.ok(await page.getByRole('button',{name:/Faltam 1/}).isDisabled());
+ await page.locator('button.b3-ath:not(.chosen)').first().click();
+ await page.getByRole('button',{name:'Revisar elenco'}).click();await page.getByRole('heading',{name:'Revisar elenco'}).waitFor();await overflow();
+ assert.equal(await page.locator('.b3-compare tbody tr').count(),5);
+ await page.getByRole('button',{name:'Voltar ao mercado'}).click();await page.getByRole('heading',{name:/Escolha seus 5 titulares/}).waitFor();
+ await page.getByRole('button',{name:'Revisar elenco'}).click();
+ await page.getByRole('button',{name:'Confirmar elenco'}).click();await page.getByRole('heading',{name:/Black Lynx/}).waitFor();
+ assert.match(await page.locator('.b3-command').innerText(),/South[\s\S]*Brasil[\s\S]*Tier 3[\s\S]*S-T3-01/);
+ assert.equal(await page.locator('.b3-roster .b3-ath').count(),5);await overflow();
+ const roster=await page.locator('.b3-roster .b3-ath strong').allInnerTexts();
+ await page.reload();await page.getByRole('heading',{name:/Black Lynx/}).waitFor();// persistence of organization and roster
+ assert.deepEqual(await page.locator('.b3-roster .b3-ath strong').allInnerTexts(),roster);await overflow();
+ await page.screenshot({path:`validation/b3/${label}-elenco.png`,fullPage:true});
  const dbs=(await page.evaluate(()=>indexedDB.databases())).map(d=>d.name);assert.deepEqual(dbs,['ttt-p00.ttt-beta3']);
  const caches=await page.evaluate(async()=>({c:(await caches.keys()).length,sw:(await navigator.serviceWorker.getRegistrations()).length,ck:document.cookie}));assert.deepEqual(caches,{c:0,sw:0,ck:''});
  await page.getByRole('button',{name:'Apagar carreira e recomeçar'}).click();await page.getByRole('button',{name:'Sim, apagar'}).click();await page.getByRole('heading',{name:'Conferência e país'}).waitFor();

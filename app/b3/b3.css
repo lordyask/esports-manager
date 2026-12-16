@@ -67,3 +67,41 @@ b.b3-tag{font-size:15px;padding:2px 10px}
 @media(max-width:420px){.b3-conf{grid-template-columns:1fr}.b3-footer .b3-muted{text-align:left;flex-basis:100%;order:3}}
 
 .b3-sign{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);text-align:center;font-size:12px;color:var(--muted);letter-spacing:.04em}.b3-sign b{font-family:var(--font-orbitron,system-ui),sans-serif;letter-spacing:.14em;color:var(--silver);font-weight:600}
+
+/* ---- Mercado fundador e elenco (INC-02) ---- */
+.b3-market{padding-bottom:210px}
+.b3-tools{display:flex;flex-direction:column;gap:12px;margin:12px 0 4px}
+.b3-tools .b3-pills button{border-color:var(--line);min-height:40px;padding:0 14px;font-size:14px}
+.b3-tools .b3-pills button.chosen{border-color:var(--action)}
+.b3-sort{font-size:14px;color:var(--silver);display:flex;align-items:center;gap:8px}
+.b3-sort select{min-height:44px;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:0 10px;font:inherit}
+.b3-aths{display:grid;grid-template-columns:1fr;gap:12px;margin-top:8px}
+.b3-ath{display:flex;flex-direction:column;gap:10px;text-align:left;padding:14px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(180deg,#232530,var(--panel));color:var(--text);box-shadow:inset 0 1px 0 #ffffff14;font:inherit;width:100%}
+button.b3-ath:disabled{opacity:.55;cursor:not-allowed}
+.b3-ath.chosen{border-color:var(--action);background:var(--selected);box-shadow:inset 0 0 0 1px var(--action)}
+.b3-ath-head{display:flex;gap:12px;align-items:center}
+.b3-ath-ovr{display:flex;flex-direction:column;align-items:center;justify-content:center;width:54px;height:54px;border-radius:12px;flex:none;background:linear-gradient(135deg,#f2f4f8,#b7bcc8 55%,#7d8393);color:#0b0b10}
+.b3-ath-ovr b{font-family:var(--font-orbitron,system-ui),sans-serif;font-size:20px;line-height:1}.b3-ath-ovr small{font-size:9px;letter-spacing:.1em}
+.b3-ath-id{display:flex;flex-direction:column;min-width:0}.b3-ath-id strong{font-size:17px;display:flex;align-items:center;gap:8px}.b3-ath-id small{color:var(--muted);font-size:13px}
+.b3-igl{font-style:normal;font-size:10px;letter-spacing:.1em;border:1px solid var(--action);color:var(--accent-text);border-radius:5px;padding:1px 6px}
+.b3-ath-meta{display:flex;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--silver)}
+.b3-ath-meta span{border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.b3-ath-meta .b3-role{border-color:var(--line2);color:var(--text)}
+.b3-attrs{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+.b3-attrs>span{display:grid;grid-template-columns:34px 1fr 24px;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.b3-attrs i{font-style:normal}.b3-attrs b{font-weight:600;color:var(--text);text-align:right}
+.b3-bar{height:5px;border-radius:3px;background:var(--line);overflow:hidden;display:block}.b3-bar>span{display:block;height:100%;background:linear-gradient(90deg,#6b40dc,#b79cff)}
+.b3-ath-pick{font-size:13px;font-weight:600;color:var(--accent-text)}
+.b3-tray{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#0b0b10f2;border-top:1px solid var(--line2);backdrop-filter:blur(6px)}
+.b3-tray-info{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.b3-chips{display:flex;gap:6px;flex-wrap:wrap}
+.b3-chip{min-height:36px;padding:0 12px;border-radius:999px;background:var(--selected);border:1px solid var(--action);color:#e6dcff;font-size:13px}
+.b3-tablewrap{overflow-x:auto;margin:12px 0}
+.b3-compare{border-collapse:collapse;min-width:640px;width:100%;font-size:14px}
+.b3-compare caption{text-align:left;padding:0 0 8px}
+.b3-compare th,.b3-compare td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.b3-compare thead th{color:var(--muted);font-weight:600;font-size:12px}.b3-compare tbody th{text-align:left;color:var(--text)}
+.b3-roster{margin-top:18px}.b3-roster h2{font-size:20px}
+.b3-reset{margin-top:28px}
+@media(min-width:700px){.b3-aths{grid-template-columns:repeat(2,1fr)}.b3-tools{flex-direction:row;justify-content:space-between;align-items:center}}
+@media(min-width:1000px){.b3-aths{grid-template-columns:repeat(3,1fr)}.b3-roster .b3-aths{grid-template-columns:repeat(3,1fr)}}
