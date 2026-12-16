@@ -15,5 +15,5 @@ export const metadata:Metadata={
  icons:{icon:[{url:`${base}/favicon.svg`,type:'image/svg+xml'},{url:`${base}/favicon.ico`,sizes:'32x32',type:'image/x-icon'}],apple:[{url:`${base}/apple-touch-icon.png`,sizes:'180x180',type:'image/png'}]},
  appleWebApp:{capable:true,title:experimental?'TTT LAB':'TTT',statusBarStyle:'black-translucent'},
 };
-export const viewport:Viewport={themeColor:'#0B0B0D'};
+export const viewport:Viewport={themeColor:'#0B0B10'};
 export default function Layout({children}:{children:React.ReactNode}){return <html lang="pt-BR" className={`${exo.variable} ${orbitron.variable}`}><body>{experimental&&<div className="lab-banner" role="status"><strong>TTT LAB</strong> · ambiente experimental · build {labBuild} · dados separados da Beta pública e sujeitos a reset</div>}{children}</body></html>;}

@@ -7,7 +7,7 @@ export default function manifest():MetadataRoute.Manifest{
   id:`${base}/`,name:experimental?'TTT LAB — Beta 3.0 First Journey':'Towards The Top — Beta 3.0',short_name:experimental?'TTT LAB':'TTT',lang:'pt-BR',
   description:'Towards The Top: crie sua organização e conduza sua equipe de FPS tático.',
   start_url:`${base}/`,scope:`${base}/`,display:'standalone',
-  background_color:'#0B0B0D',theme_color:'#0B0B0D',
+  background_color:'#0B0B10',theme_color:'#0B0B10',
   icons:[{src:`${base}/brand/icon-192.png`,sizes:'192x192',type:'image/png',purpose:'any'},
    {src:`${base}/brand/icon-512.png`,sizes:'512x512',type:'image/png',purpose:'any'},
    {src:`${base}/brand/icon-maskable-512.png`,sizes:'512x512',type:'image/png',purpose:'maskable'}],
