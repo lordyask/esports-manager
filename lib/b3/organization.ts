@@ -14,7 +14,7 @@ export const replacedSlot=(c:Conference)=>c==='north'?'N-T3-02':'S-T3-01';
 
 export const NAME_MIN=3,NAME_MAX=40,TAG_MIN=2,TAG_MAX=5;
 export const FRAMES=[{id:'shield',label:'Escudo'},{id:'hexagon',label:'Hexágono'},{id:'circle',label:'Circular'}] as const;
-export const SYMBOLS=[{id:'falcon',label:'Falcão'},{id:'crown',label:'Coroa'},{id:'wolf',label:'Lobo'},{id:'crystal',label:'Cristal'},{id:'serpent',label:'Serpente'},{id:'flame',label:'Chama'}] as const;
+export const SYMBOLS=[{id:'falcon',label:'Falcão'},{id:'crown',label:'Coroa'},{id:'wolf',label:'Lobo'},{id:'crystal',label:'Cristal'},{id:'serpent',label:'Serpente'},{id:'flame',label:'Chama'},{id:'bolt',label:'Raio'},{id:'star',label:'Estrela'},{id:'claw',label:'Garra'},{id:'target',label:'Alvo'}] as const;
 export type FrameId=typeof FRAMES[number]['id'];
 export type SymbolId=typeof SYMBOLS[number]['id'];
 export const PALETTE=['#7856cf','#e4c67b','#b9344b','#367abf','#239d83','#d8dee9','#444954','#dc7838'] as const;
