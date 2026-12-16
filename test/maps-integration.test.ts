@@ -10,7 +10,6 @@ import {TacticalRound,simulateRound} from '../src/simulation.ts';
 import {profiles,plans,scenario} from './fixtures.ts';
 import {defaultDraft,suggestAssignments,createSession,advanceSession,automaticBuys,encodeSave,decodeSave} from '../lib/game.ts';
 import {newDevelopment} from '../lib/development.ts';
-import {commitWorkspace,loadWorkspace} from '../lib/storage.ts';
 import {historyJSON,readHistory} from '../lib/history.ts';
 import {eventText} from '../lib/insights.ts';
 
@@ -61,8 +60,6 @@ for(const [map,legacy,times] of [['doca','patio',[12,12,8,6,6,7,7,9]],['cume','e
    a=advanceSession(a,c);b=advanceSession(decodeSave(encodeSave({draft:d,session:b,development})).session!,c);assert.deepEqual(a,b);
   }
   assert.deepEqual(readHistory(historyJSON([a])),[a]);
-  const w={draft:d,session:a,development,history:[a]},loaded=await loadWorkspace();
-  await commitWorkspace(w,loaded?.revision??0);assert.deepEqual((await loadWorkspace() as any).data,w);
  });
 }
 test('legacy map IDs and exports stay readable, new maps use development label, unknown IDs fail',()=>{

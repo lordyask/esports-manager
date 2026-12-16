@@ -1,3 +1,2 @@
-import {ProgressReset} from './progress-reset';
-import Beta from './beta';
-export default function Page(){return <ProgressReset><Beta/></ProgressReset>;}
+import App from './b3/app';
+export default function Page(){return <App/>;}

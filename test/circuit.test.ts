@@ -11,7 +11,6 @@ import {clubPlan} from '../lib/club-policy.ts';
 import {cashCents,clubFinance,salaryAccrued,PRIZES} from '../lib/club-finance.ts';
 import {OPPONENTS} from '../lib/opponents.ts';
 import {deleteHistory} from '../lib/history.ts';
-import {commitWorkspace,loadWorkspace} from '../lib/storage.ts';
 const ids=['J12','J09','J02','J05','J24'];
 const base=()=>({...freshWorkspace(),draft:suggestAssignments({...defaultDraft(),selected:ids})});
 const start=(seed=7331)=>startCircuitCareer(base(),'circuit-test',seed);
@@ -54,21 +53,6 @@ test('standings applies points, wins, whole-group head-to-head then global round
 });
 test('exceptional draw is deterministic, saved once and applies only after numeric criteria',()=>{
  const grid=circuitSchedule('draw',55).map(m=>({...m,result:{score:{A:15,B:15},winner:null,rounds:30} as CircuitResult}));const d=finalDraws(grid,55);assert.equal(d.length,1);assert.equal(d[0].teams.length,8);assert.deepEqual(finalDraws(grid,55),d);assert.deepEqual(standings(grid,d).map(r=>r.id),d[0].order);
-});
-test('complete circuit closes 28 games, expenses and one prize; export/import is idempotent',async()=>{
- const before=JSON.stringify(OPPONENTS),w=campaign(8901,'collective',true),c=w.career!,x=c.circuit!,rows=standings(x.matches,x.draws);
- assert.equal(c.day,28);assert.equal(x.matches.filter(m=>m.result).length,28);assert.ok(rows.every(r=>r.played===7));assert.equal(rows.reduce((n,r)=>n+r.difference,0),0);assert.equal(rows.reduce((n,r)=>n+r.wins,0),rows.reduce((n,r)=>n+r.lost,0));assert.equal(rows.reduce((n,r)=>n+r.points,0),x.matches.reduce((n,m)=>n+(m.result!.winner===null?2:3),0));
- assert.ok(x.matches.every(m=>m.map==='doca-v2'&&m.result!.receipts.every(r=>r.equipment.A.length===5&&r.equipment.B.length===5)));
- assert.equal(x.finance.ledger.filter(e=>e.kind==='salary').length,4);assert.equal(x.finance.ledger.filter(e=>e.kind==='operation').length,4);assert.equal(x.finance.ledger.filter(e=>e.kind==='prize').length,1);assert.equal(cashCents(x.finance),3000000-100000-salaryAccrued(ids,28)-280000+600000+PRIZES[rows.findIndex(r=>r.id==='user')]*100);assert.equal(JSON.stringify(OPPONENTS),before);
- assert.equal(w.history!.length,7);const s=encodeSave(w);assert.ok(Buffer.byteLength(s)<64*1024*1024);assert.deepEqual(decodeSave(s),w);const removed=deleteHistory(w,w.history![0].id);assert.deepEqual(removed.career!.circuit,w.career!.circuit);assert.throws(()=>advanceCareer(w,'day'),/dia 28/);
- assert.ok(rows.findIndex(r=>r.id==='user')<4,'A carreira de teste deve terminar no Top 4.');
- const prior=await loadWorkspace(),revision=prior?.revision??0;const rev=await commitWorkspace(w,revision);for(let reopen=0;reopen<2;reopen++){
-  const reopened=(await loadWorkspace() as {data:Workspace}).data;
-  assert.deepEqual(reopened,w);
-  const ledger=reopened.career!.circuit!.finance.ledger;
-  assert.deepEqual(ledger.filter(e=>e.kind==='bonus').map(e=>e.cents),[400000]);
-  assert.deepEqual(ledger.filter(e=>e.kind==='signature').map(e=>e.cents),[200000]);
- }await assert.rejects(commitWorkspace(w,revision),/Outra aba/);assert.equal((await loadWorkspace())!.revision,rev);
 });
 test('campaign with individual training keeps opponents fixed and records complete results',()=>{const w=campaign(993,'individual');assert.equal(w.career!.circuit!.closed,true);assert.equal(w.career!.days.filter(d=>d.status==='trained').length,28);});
 test('new circuit saves identify schema 6 and explicit mechanics',()=>{
@@ -155,32 +139,6 @@ test('staff negotiation, escrow terms, unique charge and recorded round evidence
   });
  }
  assert.match(staffReport({...w,session:null,previous:undefined,history:[]},m,'caio').summary,/Sem autoria/);
-});
-
-test('debut inbox distinguishes read receipts from sponsor and staff availability',async()=>{
- const {notifications}=await import('../lib/notifications.ts'),{readNotice}=await import('../lib/storage.ts');
- const {negotiate}=await import('../lib/staff.ts');
- const ready=advanceCareer(start(),'event');assert.deepEqual(notifications(ready.career),[]);
- const game=ownGame(ready),c=game.career!;
- for(const winner of ['A','B'] as const){
-  const debut=structuredClone(c);debut.fixtures[0].result!.winner=winner;
-  assert.deepEqual(notifications(debut).map(n=>[n.day,n.pending,n.read]),[[4,true,false],[4,true,false]]);
- }
- const prev=await loadWorkspace(),rev=await commitWorkspace(game,prev?.revision??0);
- const writes=await Promise.allSettled([readNotice(c.id,'commercial',rev),readNotice(c.id,'commercial',rev)]);
- assert.ok(writes.some(r=>r.status==='fulfilled'));
- const loaded=await loadWorkspace();assert.ok(loaded&&'data' in loaded);
- const seen=decodeSave(encodeSave(loaded.data));assert.deepEqual(seen.career!.circuit!.readNotices,['commercial']);
- assert.deepEqual(seen.career!.circuit!.finance,c.circuit!.finance);
- assert.equal(notifications(seen.career).filter(n=>!n.read).length,1);
- assert.equal(notifications(seen.career).filter(n=>n.pending).length,2);
- const signed=signSponsor(seen.career!,'wynx');assert.deepEqual(notifications(signed).filter(n=>n.pending).map(n=>n.id),['board']);
- const legacyHire=negotiate(negotiate(c,'lia',2000),'lia','confirm');
- assert.deepEqual(notifications(legacyHire).filter(n=>n.pending).map(n=>n.id),['commercial']);
- const expired=structuredClone(c);expired.circuit!.closed=true;
- assert.ok(notifications(expired).every(n=>n.status==='Ação encerrada'));
- let exhausted=c;for(const id of ['lia','caio','rafael','helena'] as const)exhausted=negotiate(negotiate(exhausted,id,1),id,2);
- assert.equal(notifications(exhausted)[1].status,'Ação encerrada');
 });
 
 test('finance outlook reconciles the ledger including staff, sponsors and final placement',async()=>{

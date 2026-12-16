@@ -1,6 +1,4 @@
 import {BETA_VERSION} from './release.ts';
-import {archiveFromText,archivesFromText,validateArchives} from './archive.ts';
-import type {Archive} from './archive.ts';
 import {MECHANICS,mechanicsMatch,movementPolicyFor,tacticalPolicyFor} from '../src/content.ts';
 import {validateCareer} from './career-state.ts';
 import type {Career} from './career-state.ts';
@@ -49,7 +47,7 @@ export interface RoundRecord {command:RoundCommand;seed:number;result:Simulation
 export interface Session {mechanics:typeof MECHANICS;metadata?:MatchMetadata;id:string;map:MapId;seed:number;profiles:Profile[];names:Record<string,string>;state:MapState;records:RoundRecord[];}
 export interface RoundCommand {id:string;revision:number;plans:Record<Team,TeamPlan>;buys:BuyPlan;}
 export interface Onboarding {stage:'organization'|'roster'|'registration';path:'balanced'|'economy'|'manual'|null;}
-export interface Workspace {onboarding?:Onboarding;archives?:Archive[];career?:Career;history?:Session[];autoBuy?:boolean;trainingPreparation?:TrainingPreparation;draft:Draft;session:Session|null;development?:Development;buyPreparation?:Record<string,Plan>;previous?:Session;legacyReport?:{engine:string;session:Session};}
+export interface Workspace {onboarding?:Onboarding;career?:Career;history?:Session[];autoBuy?:boolean;trainingPreparation?:TrainingPreparation;draft:Draft;session:Session|null;development?:Development;buyPreparation?:Record<string,Plan>;previous?:Session;legacyReport?:{engine:string;session:Session};}
 export function defaultDraft():Draft{return {org:'Minha organização',tag:'ORG',color:'#62e5ba',crest:0,selected:[],assignments:{},igl:'',map:'doca-v2',opponent:'balanced',seed:20261021,plan:{attack:'fast',defense:'balanced',site:'A'}};}
 export const salary=(d:Draft)=>d.selected.reduce((s,id)=>s+(PLAYERS.find(p=>p.id===id)?.salary??0),0);
 export const familiarity=(p:Player,agent:string)=>agent===p.main?85:agent===p.second?65:agent===p.third?45:10;
@@ -147,7 +145,6 @@ export function decodeSave(text:string):Workspace {
  const w=e.data as Workspace;
  if(w?.onboarding!==undefined&&(!w.onboarding||!['organization','roster','registration'].includes(w.onboarding.stage)||![null,'balanced','economy','manual'].includes(w.onboarding.path)))throw new Error('Etapa de inscrição inválida.');
  if(w.career&&w.career.version!==2)throw new Error('Agenda anterior deve ser aberta pelo acervo legado.');
- validateArchives(w.archives);
  if(!w?.draft||!Array.isArray(w.draft.selected)||w.draft.selected.length>5||new Set(w.draft.selected).size!==w.draft.selected.length||w.draft.selected.some(id=>!PLAYERS.some(p=>p.id===id))||typeof w.draft.org!=='string'||w.draft.org.length>40||typeof w.draft.tag!=='string'||w.draft.tag.length>5||typeof w.draft.igl!=='string'||!w.draft.assignments||typeof w.draft.assignments!=='object'||!/^#[0-9a-f]{6}$/i.test(w.draft.color)||![0,1,2].includes(w.draft.crest)||!isActiveMapId(w.draft.map)||!['development','balanced','experienced'].includes(w.draft.opponent))throw new Error('Configuração salva inválida.');
  integer(w.draft.seed,1,0xffffffff,'seed');validatePlan(w.draft.plan);
  for(const a of Object.values(w.draft.assignments))if(!a||!AGENTS.includes(a.agent)||!ROLES.includes(a.role))throw new Error('Escalação salva inválida.');
@@ -199,7 +196,6 @@ export function nextMatch(w:Workspace):Workspace {
 /** Explicit import; old results remain a read-only snapshot, never simulated by new rules. */
 export function prepareImport(text:string):{data:Workspace;notice:string;archiveOnly?:boolean}{
  let e:any;try{e=JSON.parse(text);}catch{throw new Error('O arquivo não contém um salvamento JSON válido.');}
- if(['0.6.0','0.5.1','0.5.0','0.4.1','0.3.0'].includes(e?.engine)){const archives=archivesFromText(text);return {data:{...freshWorkspace(),archives},archiveOnly:true,notice:'Arquivo antigo validado. Será adicionado ao acervo somente para consulta e exportação; a campanha atual será preservada.'};}
  if(e?.engine===ENGINE_VERSION)return {data:initializeHistory(decodeSave(text)),notice:'Salvamento compatível. O progresso e histórico atuais serão substituídos.'};
  throw new Error('Versão incompatível. Preserve o arquivo original.');
 }

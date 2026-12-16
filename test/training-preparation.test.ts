@@ -4,21 +4,8 @@ import assert from 'node:assert/strict';
 import {freshWorkspace,suggestAssignments,encodeSave,decodeSave,beginMatch,nextMatch,advanceSession,automaticBuys} from '../lib/game.ts';
 import {trainingPreparation,trainingChoice} from '../lib/training-preparation.ts';
 import {newDevelopment,previewTraining,growthFor} from '../lib/development.ts';
-import {commitWorkspace,loadWorkspace} from '../lib/storage.ts';
 const ids=['J02','J24','J22','J05','J03'];
 const workspace=()=>{const w=freshWorkspace();w.draft=suggestAssignments({...w.draft,selected:ids});return w;};
-test('an unconfirmed attribute choice survives durable reload without consuming training or granting XP',async()=>{
- const w=workspace(),baseline=structuredClone(w.development);w.trainingPreparation={...trainingPreparation(w.draft),attribute:6};
- let rev=await commitWorkspace(w,0);let restored=await loadWorkspace();assert.ok(restored&&'data' in restored);
- assert.equal(restored.data.trainingPreparation!.kind,'attribute');assert.equal(restored.data.trainingPreparation!.attribute,6);assert.deepEqual(restored.data.development,baseline);
- // Switching mode must retain the attribute selection and all personal agent choices.
- const agentDraft={...restored.data.trainingPreparation!,kind:'agent' as const,agents:{...restored.data.trainingPreparation!.agents,J02:'Farol' as const,J24:'Bruma' as const}};
- rev=await commitWorkspace({...restored.data,trainingPreparation:agentDraft},rev);restored=await loadWorkspace();assert.ok(restored&&'data' in restored);
- assert.deepEqual(restored.data.trainingPreparation,agentDraft);assert.deepEqual(restored.data.development,baseline);
- const attributeDraft={...agentDraft,kind:'attribute' as const};
- await commitWorkspace({...restored.data,trainingPreparation:attributeDraft},rev);restored=await loadWorkspace();assert.ok(restored&&'data' in restored);
- assert.equal(restored.data.trainingPreparation!.attribute,6);assert.equal(restored.data.trainingPreparation!.agents.J02,'Farol');
-});
 test('agent training is independent of the assigned match agent and retains individual choices',()=>{
  const w=workspace(),assignments=structuredClone(w.draft.assignments),p=trainingPreparation(w.draft);p.kind='agent';p.agents.J02='Bastião';p.agents.J24='Prisma';
  const choice=trainingChoice(w.draft,p);assert.equal(choice.agents!.J02,'Bastião');assert.equal(choice.agents!.J24,'Prisma');

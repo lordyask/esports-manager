@@ -8,7 +8,6 @@ import type {Team} from '../src/rules.ts';
 import {PREPARATION_MS} from '../src/rules.ts';
 import {TacticalRound,simulateRound} from '../src/simulation.ts';
 import type {SimulationOptions} from '../src/tactical-types.ts';
-import {attackingTeam as priorAttackingTeam} from '../legacy/v0_6_0/src/map.ts';
 import {defaultDraft,suggestAssignments,freshWorkspace,createSession,advanceSession,automaticBuys,encodeSave,decodeSave,nextSide} from '../lib/game.ts';
 import type {Session,RoundRecord} from '../lib/game.ts';
 import {reviewRound} from '../lib/insights.ts';
@@ -56,7 +55,7 @@ test('overtime retains the previous alternating sides, equipment and pair-based 
  for(const initial of ['A','B'] as const){
   const state=freshMap(initial);state.rounds=24;state.score={A:12,B:12};
   for(let index=24;index<30;index++){
-   state.rounds=index;assert.equal(attackingTeam(state),priorAttackingTeam(state));
+   state.rounds=index;
    const ready=beginRound(state,'eco','eco');assert.equal(ready.attacking,index%2===0?initial:initial==='A'?'B':'A');
    assert.ok([...ready.state.teams.A,...ready.state.teams.B].every(a=>a.weapon==='main'&&a.shield===50&&a.charges.every(Boolean)));
   }

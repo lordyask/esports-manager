@@ -1,0 +1,175 @@
+'use client';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {COUNTRIES,CONFERENCES,countryById,countriesOf} from '../../lib/b3/countries';
+import type {Conference} from '../../lib/b3/countries';
+import {FRAMES,NAME_MAX,PALETTE,STEPS,SYMBOLS,TAG_MAX,cleanTag,confirmOrganization,defaultEmblem,emptyDraft,nameProblem,replacedSlot,stepProblem,tagProblem,FOUNDERS} from '../../lib/b3/organization';
+import type {Draft,Organization,Step} from '../../lib/b3/organization';
+import {emptyData} from '../../lib/b3/save';
+import {commit,load,openDb,reset} from '../../lib/b3/store';
+import {labBuild,localName} from '../../lib/local-environment';
+import Emblem from './emblem';
+import './b3.css';
+
+const TITLES:Record<Step,string>={conference:'Conferência e país',identity:'Nome e TAG',emblem:'Emblem Studio',review:'Revisão'};
+type Phase={kind:'loading'}|{kind:'error';message:string}|{kind:'ready'};
+
+export default function App(){
+ const [phase,setPhase]=useState<Phase>({kind:'loading'});
+ const [draft,setDraft]=useState<Draft>(emptyDraft());
+ const [org,setOrg]=useState<Organization|null>(null);
+ const [notice,setNotice]=useState('');
+ const [failure,setFailure]=useState('');
+ const [busy,setBusy]=useState(false);
+ const db=useRef<IDBDatabase|null>(null),rev=useRef(0),queue=useRef(Promise.resolve()),ticket=useRef(0),started=useRef(false);
+
+ useEffect(()=>{
+  if(started.current)return;started.current=true;
+  (async()=>{
+   try{
+    const d=await openDb(localName('ttt-beta3'));db.current=d;
+    const l=await load(d);rev.current=l.revision;
+    if(l.status==='reset')setNotice(`Seu salvamento anterior não é compatível com esta versão (${l.reason}) e foi reiniciado. Uma cópia foi preservada no navegador.`);
+    setOrg(l.data.organization);setDraft(l.data.draft??emptyDraft());setPhase({kind:'ready'});
+   }catch(e){setPhase({kind:'error',message:e instanceof Error?e.message:String(e)});}
+  })();
+ },[]);
+
+ // Every edit is saved; writes are serialized so a late write never overwrites a newer one.
+ const edit=useCallback((next:Draft)=>{
+  setDraft(next);setFailure('');const mine=++ticket.current;
+  queue.current=queue.current.then(async()=>{rev.current=await commit(db.current!,{draft:next,organization:null},rev.current,labBuild);})
+   .catch(e=>{if(mine===ticket.current)setFailure(e instanceof Error?e.message:String(e));});
+ },[]);
+
+ async function confirm(){
+  if(busy)return;setBusy(true);setFailure('');
+  try{
+   await queue.current;const o=confirmOrganization(draft);
+   rev.current=await commit(db.current!,{draft:null,organization:o},rev.current,labBuild);setOrg(o);
+  }catch(e){setFailure(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+ }
+ async function wipe(){
+  if(!confirmReset)return;
+  try{await queue.current;await reset(db.current!);rev.current=0;setOrg(null);setDraft(emptyDraft());setNotice('Carreira apagada. Você pode criar uma nova organização.');setConfirmReset(false);}
+  catch(e){setFailure(e instanceof Error?e.message:String(e));}
+ }
+ const [confirmReset,setConfirmReset]=useState(false);
+
+ if(phase.kind==='loading')return <main className="b3"><p className="b3-muted" role="status">Carregando…</p></main>;
+ if(phase.kind==='error')return <main className="b3"><div className="b3-card b3-error" role="alert"><h1>Não foi possível abrir o jogo</h1><p>{phase.message}</p></div></main>;
+
+ return <main className="b3">
+  <header className="b3-top"><span className="b3-brand">TTT <small>Towards The Top · Beta 3.0 First Journey</small></span></header>
+  {notice&&<div className="b3-note" role="status">{notice} <button className="b3-link" onClick={()=>setNotice('')}>Dispensar</button></div>}
+  {org?<Command org={org} wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset} failure={failure}/>:
+   <Wizard draft={draft} edit={edit} confirm={confirm} busy={busy} failure={failure}/>}
+ </main>;
+}
+
+function Command({org,wipe,confirmReset,setConfirmReset,failure}:{org:Organization;wipe:()=>void;confirmReset:boolean;setConfirmReset:(v:boolean)=>void;failure:string}){
+ const c=countryById(org.country)!;
+ return <section className="b3-card b3-command" aria-labelledby="cmd-title">
+  <Emblem emblem={org.emblem} size={120} label={`Emblema de ${org.name}`}/>
+  <div>
+   <p className="b3-eyebrow">Central de Comando</p>
+   <h1 id="cmd-title">{org.name} <span className="b3-tag">{org.tag}</span></h1>
+   <dl className="b3-facts">
+    <div><dt>Conferência</dt><dd>{CONFERENCES[org.conference].name}</dd></div>
+    <div><dt>País</dt><dd>{c.name}</dd></div>
+    <div><dt>Divisão</dt><dd>Tier 3 · Challenger</dd></div>
+    <div><dt>Substitui</dt><dd>NIGHTFALL ({org.replaces})</dd></div>
+   </dl>
+   <p className="b3-muted">Sua organização está criada e salva neste navegador. Elenco, calendário e economia chegam nos próximos incrementos.</p>
+   {failure&&<p className="b3-err" role="alert">{failure}</p>}
+   {!confirmReset?<button className="b3-secondary" onClick={()=>setConfirmReset(true)}>Apagar carreira e recomeçar</button>:
+    <div className="b3-row" role="group" aria-label="Confirmar apagar carreira"><span>Apagar esta organização definitivamente?</span><button className="b3-danger" onClick={wipe}>Sim, apagar</button><button className="b3-secondary" onClick={()=>setConfirmReset(false)}>Cancelar</button></div>}
+  </div>
+ </section>;
+}
+
+function Wizard({draft,edit,confirm,busy,failure}:{draft:Draft;edit:(d:Draft)=>void;confirm:()=>void;busy:boolean;failure:string}){
+ const index=STEPS.indexOf(draft.step),h1=useRef<HTMLHeadingElement>(null),[touched,setTouched]=useState({name:false,tag:false});
+ useEffect(()=>{h1.current?.focus({preventScroll:true});window.scrollTo(0,0);},[draft.step]);
+ const problem=stepProblem(draft,draft.step);
+ const go=(step:Step)=>edit({...draft,step});
+ const next=()=>{if(!problem&&index<3)go(STEPS[index+1]);};
+ return <section className="b3-wizard" aria-labelledby="wiz-title">
+  <ol className="b3-steps" aria-label="Etapas">{STEPS.map((s,i)=><li key={s} aria-current={s===draft.step?'step':undefined} className={i<index?'done':''}><span>{i+1}</span>{TITLES[s]}</li>)}</ol>
+  <h1 id="wiz-title" ref={h1} tabIndex={-1}>{TITLES[draft.step]}</h1>
+  {failure&&<p className="b3-err" role="alert">{failure}</p>}
+  {draft.step==='conference'&&<ConferenceStep draft={draft} edit={edit}/>}
+  {draft.step==='identity'&&<IdentityStep draft={draft} edit={edit} touched={touched} setTouched={setTouched}/>}
+  {draft.step==='emblem'&&<EmblemStep draft={draft} edit={edit}/>}
+  {draft.step==='review'&&<ReviewStep draft={draft}/>}
+  <div className="b3-footer">
+   {index>0&&<button className="b3-secondary" disabled={busy} onClick={()=>go(STEPS[index-1])}>Voltar</button>}
+   <span className="b3-muted" aria-live="polite">{problem&&draft.step!=='identity'?problem:''}</span>
+   {draft.step==='review'?<button className="b3-primary" disabled={busy} onClick={confirm}>{busy?'Confirmando…':'Confirmar organização'}</button>:
+    <button className="b3-primary" disabled={!!problem} onClick={next}>Continuar</button>}
+  </div>
+ </section>;
+}
+
+function ConferenceStep({draft,edit}:{draft:Draft;edit:(d:Draft)=>void}){
+ const pick=(c:Conference)=>edit({...draft,conference:c,country:draft.conference===c?draft.country:null});
+ const slot=draft.conference?FOUNDERS.find(f=>f.slot===replacedSlot(draft.conference!)):null;
+ return <>
+  <div className="b3-conf" role="radiogroup" aria-label="Conferência">{(['north','south'] as const).map(c=>
+   <button key={c} role="radio" aria-checked={draft.conference===c} className={draft.conference===c?'chosen':''} onClick={()=>pick(c)}>
+    <strong>{CONFERENCES[c].name}</strong><span>{CONFERENCES[c].region}</span><small>{countriesOf(c).length} países</small></button>)}</div>
+  {draft.conference&&<fieldset className="b3-countries"><legend>País da organização</legend>
+   <div role="radiogroup" aria-label="País">{countriesOf(draft.conference).map(c=>
+    <button key={c.id} role="radio" aria-checked={draft.country===c.id} className={draft.country===c.id?'chosen':''} onClick={()=>edit({...draft,country:c.id})}><b>{c.iso}</b>{c.name}</button>)}</div></fieldset>}
+  {slot&&<p className="b3-muted">Sua organização entra no lugar da {slot.name} da conferência {CONFERENCES[draft.conference!].name}. O país não concede bônus.</p>}
+ </>;
+}
+
+function IdentityStep({draft,edit,touched,setTouched}:{draft:Draft;edit:(d:Draft)=>void;touched:{name:boolean;tag:boolean};setTouched:(t:{name:boolean;tag:boolean})=>void}){
+ const np=nameProblem(draft.name),tp=tagProblem(draft.tag),showN=(touched.name||draft.name)&&np,showT=(touched.tag||draft.tag)&&tp;
+ return <div className="b3-identity">
+  <div>
+   <label className="b3-field">Nome da organização
+    <input value={draft.name} maxLength={NAME_MAX+10} autoComplete="off" aria-invalid={!!showN} aria-describedby="name-msg"
+     onChange={e=>edit({...draft,name:e.target.value})} onBlur={()=>setTouched({...touched,name:true})}/></label>
+   <p id="name-msg" className={showN?'b3-err':'b3-muted'} role={showN?'alert':undefined}>{showN?np:`De 3 a ${NAME_MAX} caracteres.`}</p>
+   <label className="b3-field">TAG
+    <input value={draft.tag} maxLength={TAG_MAX} autoComplete="off" autoCapitalize="characters" aria-invalid={!!showT} aria-describedby="tag-msg"
+     onChange={e=>edit({...draft,tag:cleanTag(e.target.value)})} onBlur={()=>setTouched({...touched,tag:true})}/></label>
+   <p id="tag-msg" className={showT?'b3-err':'b3-muted'} role={showT?'alert':undefined}>{showT?tp:`De 2 a ${TAG_MAX} letras ou números (A–Z, 0–9).`}</p>
+  </div>
+  <div className="b3-card b3-preview-small"><Emblem emblem={draft.emblem} size={72}/><strong>{draft.name.trim()||'Nome da organização'}</strong><b className="b3-tag">{draft.tag||'TAG'}</b></div>
+ </div>;
+}
+
+function Swatches({label,value,onChange}:{label:string;value:string;onChange:(v:string)=>void}){
+ return <fieldset className="b3-colors"><legend>{label}</legend>
+  <div>{PALETTE.map(c=><button key={c} type="button" aria-label={`${label} ${c}`} aria-pressed={value.toLowerCase()===c} className={value.toLowerCase()===c?'chosen':''} style={{background:c}} onClick={()=>onChange(c)}/>)}
+   <label className="b3-custom">Outra<input type="color" value={value} onChange={e=>onChange(e.target.value.toLowerCase())}/></label></div></fieldset>;
+}
+function EmblemStep({draft,edit}:{draft:Draft;edit:(d:Draft)=>void}){
+ const e=draft.emblem,set=(p:Partial<typeof e>)=>edit({...draft,emblem:{...e,...p}});
+ return <div className="b3-studio">
+  <div className="b3-stage" aria-live="polite"><Emblem emblem={e} size={168} label="Prévia do emblema"/>
+   <b className="b3-tag">{draft.tag||'TAG'}</b><strong>{draft.name.trim()||'Nome da organização'}</strong></div>
+  <div className="b3-controls">
+   <fieldset><legend>Moldura</legend><div role="radiogroup" aria-label="Moldura">{FRAMES.map(f=>
+    <button key={f.id} role="radio" aria-checked={e.frame===f.id} className={e.frame===f.id?'chosen':''} onClick={()=>set({frame:f.id})}><Emblem emblem={{...e,frame:f.id}} size={38}/>{f.label}</button>)}</div></fieldset>
+   <fieldset><legend>Símbolo</legend><div role="radiogroup" aria-label="Símbolo">{SYMBOLS.map(s=>
+    <button key={s.id} role="radio" aria-checked={e.symbol===s.id} className={e.symbol===s.id?'chosen':''} onClick={()=>set({symbol:s.id})}><Emblem emblem={{...e,symbol:s.id}} size={38}/>{s.label}</button>)}</div></fieldset>
+   <Swatches label="Cor primária" value={e.primary} onChange={v=>set({primary:v})}/>
+   <Swatches label="Cor secundária" value={e.secondary} onChange={v=>set({secondary:v})}/>
+   <button className="b3-secondary" onClick={()=>edit({...draft,emblem:defaultEmblem()})}>Restaurar padrão</button>
+  </div>
+ </div>;
+}
+
+function ReviewStep({draft}:{draft:Draft}){
+ const c=countryById(draft.country??'');
+ return <div className="b3-card b3-review">
+  <Emblem emblem={draft.emblem} size={110} label="Emblema"/>
+  <div><h2>{draft.name.trim()} <span className="b3-tag">{draft.tag}</span></h2>
+   <dl className="b3-facts"><div><dt>Conferência</dt><dd>{draft.conference?CONFERENCES[draft.conference].name:'—'}</dd></div><div><dt>País</dt><dd>{c?.name}</dd></div>
+    <div><dt>Divisão inicial</dt><dd>Tier 3 · Challenger</dd></div></dl>
+   <p className="b3-muted">Ao confirmar, a organização é criada com o estado inicial padrão. Elenco, caixa e calendário serão definidos nos próximos incrementos.</p></div>
+ </div>;
+}
