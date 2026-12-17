@@ -7,6 +7,10 @@ O indice de duelo e apenas auxiliar. Nada aqui altera o jogo.
 
 - [referencia-antiga | North] folha dos quintetos: 1160 a 1630 (mediana 1450).
 - [referencia-antiga | North] tetos que nao restringem nenhum quintete (100% cabem): 1800, 2000, 2200, 2500, 3000.
+- [referencia-antiga | North] objetivo 'agora': o melhor quinteto sem teto custa 1630; qualquer teto >= 1630 nao o restringe.
+- [referencia-antiga | North] objetivo 'promessas': o melhor quinteto sem teto custa 1360; qualquer teto >= 1360 nao o restringe.
+- [referencia-antiga | North] objetivo 'emergentes': o melhor quinteto sem teto custa 1580; qualquer teto >= 1580 nao o restringe.
+- [referencia-antiga | North] objetivo 'duelo': o melhor quinteto sem teto custa 1540; qualquer teto >= 1540 nao o restringe.
 - [referencia-antiga | North] com os capitais e tetos testados o capital nunca e a restricao ativa (caixa final >= reserva em todos os quintetos viaveis).
 - [referencia-antiga | North] o salario e quase totalmente explicado por OVR/potencial/idade (R2 1.000): preco previsivel, pouca decisao de custo-beneficio.
 - [referencia-antiga | North] 17 de 30 atletas sao dominados (custo, OVR e potencial) por outro: a escolha e trivial para eles.
@@ -19,6 +23,10 @@ O indice de duelo e apenas auxiliar. Nada aqui altera o jogo.
 - [referencia-antiga | North] categorias com menos de 3 atletas: Veterano consolidado, Jovem promessa, Regular equilibrado.
 - [referencia-antiga | South] folha dos quintetos: 1170 a 1620 (mediana 1460).
 - [referencia-antiga | South] tetos que nao restringem nenhum quintete (100% cabem): 1800, 2000, 2200, 2500, 3000.
+- [referencia-antiga | South] objetivo 'agora': o melhor quinteto sem teto custa 1620; qualquer teto >= 1620 nao o restringe.
+- [referencia-antiga | South] objetivo 'promessas': o melhor quinteto sem teto custa 1420; qualquer teto >= 1420 nao o restringe.
+- [referencia-antiga | South] objetivo 'emergentes': o melhor quinteto sem teto custa 1590; qualquer teto >= 1590 nao o restringe.
+- [referencia-antiga | South] objetivo 'duelo': o melhor quinteto sem teto custa 1550; qualquer teto >= 1550 nao o restringe.
 - [referencia-antiga | South] com os capitais e tetos testados o capital nunca e a restricao ativa (caixa final >= reserva em todos os quintetos viaveis).
 - [referencia-antiga | South] o salario e quase totalmente explicado por OVR/potencial/idade (R2 1.000): preco previsivel, pouca decisao de custo-beneficio.
 - [referencia-antiga | South] 19 de 30 atletas sao dominados (custo, OVR e potencial) por outro: a escolha e trivial para eles.
@@ -33,6 +41,10 @@ O indice de duelo e apenas auxiliar. Nada aqui altera o jogo.
 - [exemplo-ovr-e-potencial | North] folha dos quintetos: 1390 a 2350 (mediana 1950).
 - [exemplo-ovr-e-potencial | North] tetos que nao restringem nenhum quintete (100% cabem): 2500, 3000.
 - [exemplo-ovr-e-potencial | North] tetos que deixam menos de 1% dos quintetos viaveis: 1400 (0.00%), 1600 (0.84%).
+- [exemplo-ovr-e-potencial | North] objetivo 'agora': o melhor quinteto sem teto custa 2310; qualquer teto >= 2310 nao o restringe.
+- [exemplo-ovr-e-potencial | North] objetivo 'promessas': o melhor quinteto sem teto custa 2040; qualquer teto >= 2040 nao o restringe.
+- [exemplo-ovr-e-potencial | North] objetivo 'emergentes': o melhor quinteto sem teto custa 2350; qualquer teto >= 2350 nao o restringe.
+- [exemplo-ovr-e-potencial | North] objetivo 'duelo': o melhor quinteto sem teto custa 2220; qualquer teto >= 2220 nao o restringe.
 - [exemplo-ovr-e-potencial | North] com os capitais e tetos testados o capital nunca e a restricao ativa (caixa final >= reserva em todos os quintetos viaveis).
 - [exemplo-ovr-e-potencial | North] o salario e quase totalmente explicado por OVR/potencial/idade (R2 0.998): preco previsivel, pouca decisao de custo-beneficio.
 - [exemplo-ovr-e-potencial | North] Mirilla aparece em >=80% dos melhores quintetos em 11 cenarios (ex.: agora/livre/1760): possivel escolha obrigatoria.
@@ -44,6 +56,10 @@ O indice de duelo e apenas auxiliar. Nada aqui altera o jogo.
 - [exemplo-ovr-e-potencial | South] folha dos quintetos: 1390 a 2340 (mediana 1940).
 - [exemplo-ovr-e-potencial | South] tetos que nao restringem nenhum quintete (100% cabem): 2500, 3000.
 - [exemplo-ovr-e-potencial | South] tetos que deixam menos de 1% dos quintetos viaveis: 1400 (0.00%), 1600 (0.88%).
+- [exemplo-ovr-e-potencial | South] objetivo 'agora': o melhor quinteto sem teto custa 2270; qualquer teto >= 2270 nao o restringe.
+- [exemplo-ovr-e-potencial | South] objetivo 'promessas': o melhor quinteto sem teto custa 2120; qualquer teto >= 2120 nao o restringe.
+- [exemplo-ovr-e-potencial | South] objetivo 'emergentes': o melhor quinteto sem teto custa 2340; qualquer teto >= 2340 nao o restringe.
+- [exemplo-ovr-e-potencial | South] objetivo 'duelo': o melhor quinteto sem teto custa 2230; qualquer teto >= 2230 nao o restringe.
 - [exemplo-ovr-e-potencial | South] com os capitais e tetos testados o capital nunca e a restricao ativa (caixa final >= reserva em todos os quintetos viaveis).
 - [exemplo-ovr-e-potencial | South] o salario e quase totalmente explicado por OVR/potencial/idade (R2 0.998): preco previsivel, pouca decisao de custo-beneficio.
 - [exemplo-ovr-e-potencial | South] Engranaje aparece em >=80% dos melhores quintetos em 14 cenarios (ex.: agora/livre/1760): possivel escolha obrigatoria.
@@ -239,9 +255,7 @@ Elencos completos: 10.2% dos quintetos; com media de equipe >= 45 em todos os 8 
 Maior diferenca no melhor score: 1.9% (tolerancia 5%); maior diferenca na viabilidade: 4.5 p.p.
 | Teto | % North | % South | dif p.p. |
 |---|---|---|---|
-| 1360 | 12.0 | 11.9 | -0.1 |
 | 1400 | 26.9 | 22.4 | -4.5 |
-| 1450 | 54.0 | 54.8 | +0.8 |
 | 1530 | 91.7 | 90.2 | -1.5 |
 | 1600 | 99.9 | 100.0 | +0.0 |
 | 1800 | 100.0 | 100.0 | +0.0 |
@@ -435,9 +449,7 @@ Maior diferenca no melhor score: 2.5% (tolerancia 5%); maior diferenca na viabil
 | 1600 | 0.8 | 0.9 | +0.0 |
 | 1760 | 10.0 | 11.1 | +1.1 |
 | 1800 | 15.6 | 17.4 | +1.7 |
-| 1950 | 50.5 | 52.0 | +1.5 |
 | 2000 | 64.2 | 68.9 | +4.7 |
-| 2130 | 91.2 | 90.1 | -1.1 |
 | 2200 | 97.6 | 98.7 | +1.0 |
 | 2500 | 100.0 | 100.0 | +0.0 |
 | 3000 | 100.0 | 100.0 | +0.0 |

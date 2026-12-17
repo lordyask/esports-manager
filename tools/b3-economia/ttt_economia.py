@@ -312,6 +312,16 @@ def analyse(cat, cfg, name, model, conf, base_dir):
                 for i in np.flatnonzero(fr >= 0.5):
                     picks.append({'teto': t, 'elenco': line, 'objetivo': obj['id'], 'atleta': m.nick[i], 'freq_top': float(fr[i]), 'amostra': int(len(top))})
     R['composicoes'], R['presenca_no_topo'] = comps, picks
+    # melhor quinteto SEM teto por objetivo: a partir de que teto ele deixa de ser restringido
+    free_best = []
+    for line, lm in (('livre', np.ones(N, dtype=bool)), ('completa', cm)):
+        for obj in cfg['objectives']:
+            order = ranked(score_of(obj, g), g, lm & obj_mask(obj, g))
+            if len(order):
+                b = order[0]
+                free_best.append({'elenco': line, 'objetivo': obj['id'], 'folha': int(g['pay'][b]), 'ovr_medio': float(g['o8'][b] / 40),
+                                  'pot_medio': float(g['pot'][b] / 5), 'atletas': [m.nick[i] for i in c[b]]})
+    R['melhor_sem_teto'] = free_best
     # D. funcoes e atributos
     R['funcoes'] = {'pct_funcoes_distintas': 100 * float(g['distinct'].mean()), 'pct_com_igl': 100 * float((g['igl'] >= 1).mean()),
                     'pct_completos': 100 * float(cm.mean()), 'piso_atributos': cfg['attrFloor'],
@@ -363,13 +373,21 @@ def analyse(cat, cfg, name, model, conf, base_dir):
 
 
 def equity(RN, RS, tol):
+    """Compara North x South SEMPRE pela mesma chave: teto (viabilidade) e (teto, elenco, objetivo) (melhores scores).
+    Tetos que so existem em um lado (ex.: percentis automaticos) ficam em 'sem_par' e nao entram nas diferencas."""
+    key = lambda c: (c['teto'], c['elenco'], c['objetivo'])
+    cn = {key(c): c for c in RN['composicoes']}; cs = {key(c): c for c in RS['composicoes']}
     rows = []
-    for a, b in zip(RN['composicoes'], RS['composicoes']):
+    for k in sorted(set(cn) & set(cs)):
+        a, b = cn[k], cs[k]
         if not (a['viavel'] and b['viavel']): continue
         d = 100 * (b['score'] - a['score']) / abs(a['score']) if a['score'] else 0.0
-        rows.append({'teto': a['teto'], 'elenco': a['elenco'], 'objetivo': a['objetivo'], 'north': a['score'], 'south': b['score'], 'dif_pct': d})
-    feas = [{'teto': a['teto'], 'pct_north': a['pct'], 'pct_south': b['pct'], 'dif_pp': b['pct'] - a['pct']} for a, b in zip(RN['tetos'], RS['tetos'])]
-    return {'melhores': rows, 'viabilidade': feas, 'max_dif_pct': max((abs(r['dif_pct']) for r in rows), default=0.0),
+        rows.append({'teto': k[0], 'elenco': k[1], 'objetivo': k[2], 'north': a['score'], 'south': b['score'], 'dif_pct': d})
+    tn = {t['teto']: t for t in RN['tetos']}; ts = {t['teto']: t for t in RS['tetos']}
+    feas = [{'teto': t, 'pct_north': tn[t]['pct'], 'pct_south': ts[t]['pct'], 'dif_pp': ts[t]['pct'] - tn[t]['pct']} for t in sorted(set(tn) & set(ts))]
+    unpaired = {'tetos_so_north': sorted(set(tn) - set(ts)), 'tetos_so_south': sorted(set(ts) - set(tn)),
+                'composicoes_so_north': len(set(cn) - set(cs)), 'composicoes_so_south': len(set(cs) - set(cn))}
+    return {'melhores': rows, 'viabilidade': feas, 'sem_par': unpaired, 'max_dif_pct': max((abs(r['dif_pct']) for r in rows), default=0.0),
             'max_dif_pp': max((abs(r['dif_pp']) for r in feas), default=0.0), 'tolerancia_pct': tol}
 
 
@@ -383,6 +401,9 @@ def alerts(cfg, RN, RS, eq, name):
         if free_: out.append(f"{tag} tetos que nao restringem nenhum quintete (100% cabem): {', '.join(map(str, free_))}.")
         tight = [f"{t['teto']} ({t['pct']:.2f}%)" for t in R['tetos'] if t['pct'] < 1]
         if tight: out.append(f"{tag} tetos que deixam menos de 1% dos quintetos viaveis: {', '.join(tight)}.")
+        for fb in R['melhor_sem_teto']:
+            if fb['elenco'] == 'livre' and fb['objetivo'] != 'economico':
+                out.append(f"{tag} objetivo '{fb['objetivo']}': o melhor quinteto sem teto custa {fb['folha']}; qualquer teto >= {fb['folha']} nao o restringe.")
         if not any(s['capital_restringe'] for s in R['sustentabilidade']):
             out.append(f"{tag} com os capitais e tetos testados o capital nunca e a restricao ativa (caixa final >= reserva em todos os quintetos viaveis).")
         else:
@@ -524,6 +545,16 @@ def selftest(catalog_path, base_dir):
     best = [c for c in R['composicoes'] if c['elenco'] == 'livre' and c['objetivo'] == 'agora' and c['teto'] == 3000][0]
     top5 = sorted(m.ovr, reverse=True)[:5]
     chk(abs(best['ovr_medio'] - sum(top5) / 5) < 1e-9, 'melhor OVR irrestrito = 5 maiores OVR')
+    # equidade: pareamento por chave mesmo com tetos diferentes entre as conferencias (bug corrigido apos revisao do Nox)
+    RS_ = analyse(cat, cfg, 'teste', DEFAULTS['salaryModels']['referencia-antiga'], 'south', base_dir)
+    chk([t['teto'] for t in R['tetos']] != [t['teto'] for t in RS_['tetos']], 'tetos automaticos diferem entre North e South (premissa do teste)')
+    e = equity(R, RS_, 5)
+    chk(all(r['teto'] in {t['teto'] for t in R['tetos']} & {t['teto'] for t in RS_['tetos']} for r in e['viabilidade']), 'equidade so pareia tetos comuns')
+    chk(len(e['sem_par']['tetos_so_north']) + len(e['sem_par']['tetos_so_south']) > 0, 'tetos sem par ficam explicitos')
+    cn = {(c['teto'], c['elenco'], c['objetivo']): c['score'] for c in R['composicoes'] if c['viavel']}
+    cs = {(c['teto'], c['elenco'], c['objetivo']): c['score'] for c in RS_['composicoes'] if c['viavel']}
+    for r in e['melhores']:
+        k = (r['teto'], r['elenco'], r['objetivo']); chk(r['north'] == cn[k] and r['south'] == cs[k], 'score pareado pela chave certa')
     print(f'autoteste ok: {ok} verificacoes')
 
 
