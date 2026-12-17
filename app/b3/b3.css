@@ -77,7 +77,10 @@ b.b3-tag{font-size:15px;padding:2px 10px}
 .b3-sort select{min-height:44px;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:0 10px;font:inherit}
 .b3-aths{display:grid;grid-template-columns:1fr;gap:12px;margin-top:8px}
 .b3-ath{display:flex;flex-direction:column;gap:10px;text-align:left;padding:14px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(180deg,#232530,var(--panel));color:var(--text);box-shadow:inset 0 1px 0 #ffffff14;font:inherit;width:100%}
-button.b3-ath:disabled{opacity:.55;cursor:not-allowed}
+.b3-ath-main{display:flex;flex-direction:column;gap:10px;background:none;border:0;padding:0;margin:0;width:100%;text-align:left;color:inherit;font:inherit;border-radius:8px}
+button.b3-ath-main{cursor:pointer}
+button.b3-ath-main:disabled{opacity:.55;cursor:not-allowed}
+.b3-ath-detail{align-self:flex-start;min-height:44px;padding:0 16px;border-radius:10px;background:linear-gradient(180deg,#2a2c37,#1c1d25);border:1px solid var(--line2);color:#e4e6ec;font-weight:600}
 .b3-ath.chosen{border-color:var(--action);background:var(--selected);box-shadow:inset 0 0 0 1px var(--action)}
 .b3-ath-head{display:flex;gap:12px;align-items:center}
 .b3-ath-ovr{display:flex;flex-direction:column;align-items:center;justify-content:center;width:54px;height:54px;border-radius:12px;flex:none;background:linear-gradient(135deg,#f2f4f8,#b7bcc8 55%,#7d8393);color:#0b0b10}
@@ -110,3 +113,27 @@ button.b3-ath:disabled{opacity:.55;cursor:not-allowed}
 .b3-agents i{font-style:normal;margin-right:2px}
 .b3-agents span{border:1px solid var(--line);border-radius:6px;padding:1px 8px;color:var(--silver)}
 .b3-agents .main{border-color:var(--line2);color:var(--text)}
+
+/* ---- Folha de detalhe do atleta ---- */
+.b3-small{font-size:13px}
+.b3-sheet{border:1px solid var(--line2);border-radius:16px;background:linear-gradient(180deg,#1e1f27,#14151b);color:var(--text);padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-shadow:0 20px 60px #000c}
+.b3-sheet::backdrop{background:#000b}
+.b3-sheet-body{padding:18px;display:flex;flex-direction:column;gap:6px}
+.b3-sheet h3{margin:14px 0 2px;font-family:var(--font-orbitron,system-ui),sans-serif;font-size:14px;letter-spacing:.06em;color:var(--silver)}
+.b3-preview{margin:0;font-size:15px;line-height:1.55;color:var(--text)}
+.b3-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.b3-stats span{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 4px;background:#ffffff08}
+.b3-stats b{font-family:var(--font-orbitron,system-ui),sans-serif;font-size:20px}.b3-stats small{font-size:11px;color:var(--muted);text-align:center}
+.b3-attr-list{display:flex;flex-direction:column;gap:4px}
+.b3-attr{border:1px solid var(--line);border-radius:10px;background:#ffffff06}
+.b3-attr summary{display:grid;grid-template-columns:minmax(0,120px) 1fr 28px;align-items:center;gap:10px;min-height:44px;padding:0 12px;cursor:pointer;list-style:none}
+.b3-attr summary::-webkit-details-marker{display:none}
+.b3-attr summary b{text-align:right}.b3-attr-name{font-size:14px}
+.b3-attr[open]{border-color:var(--action);background:var(--selected)}
+.b3-bar-lg{height:8px;position:relative;overflow:visible}.b3-bar-lg>span{height:100%;border-radius:4px;display:block;background:linear-gradient(90deg,#6b40dc,#b79cff)}
+.b3-tick{position:absolute;top:-3px;width:2px;height:14px;background:#f5f5f7;border-radius:1px;opacity:.85}
+.b3-attr-more{padding:2px 14px 12px;font-size:14px;line-height:1.5;color:var(--silver)}
+.b3-attr-more p{margin:6px 0}.b3-attr-more ul{margin:4px 0 0;padding-left:18px}
+.b3-imp{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;border:1px solid var(--line2);margin-right:6px}
+.b3-imp.hi{border-color:var(--action);color:#e6dcff}.b3-imp.mid{color:var(--silver)}.b3-imp.lo,.b3-imp.none{color:var(--muted)}
+.b3-sheet-footer{position:sticky;bottom:0;margin-top:12px;padding:10px 0 0;background:linear-gradient(180deg,#14151b00,#14151b 30%)}

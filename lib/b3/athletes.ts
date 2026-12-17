@@ -44,13 +44,13 @@ export function validateCatalog(c:Catalog):void {
 }
 
 /** Attribute groups of the candidate Athlete Profile (TE-03A). Descriptive label only: no bonus, no change to values. */
-const GROUPS:{label:string;idx:number[]}[]=[
+export const PROFILE_GROUPS:{label:string;idx:number[]}[]=[
  {label:'Mecânico',idx:[0,1,2]},{label:'Tático',idx:[2,4,6]},{label:'Estratégico',idx:[2,3,5]},{label:'Comunicador',idx:[5,3,7]},{label:'Competitivo',idx:[6,7]},
 ];
 export function profileOf(attrs:readonly number[]):{label:string;near:string[]} {
  const m=attrs.reduce((x,y)=>x+y,0)/8;
  if(Math.max(...attrs)-Math.min(...attrs)<=12)return {label:'Versátil',near:[]};
- const scores=GROUPS.map(g=>({label:g.label,v:g.idx.reduce((x,i)=>x+attrs[i],0)/g.idx.length-m})).sort((a,b)=>b.v-a.v);
+ const scores=PROFILE_GROUPS.map(g=>({label:g.label,v:g.idx.reduce((x,i)=>x+attrs[i],0)/g.idx.length-m})).sort((a,b)=>b.v-a.v);
  if(scores[0].v-scores[1].v>=2)return {label:scores[0].label,near:[]};
  return {label:'Híbrido',near:scores.filter(s=>scores[0].v-s.v<2).map(s=>s.label)};
 }

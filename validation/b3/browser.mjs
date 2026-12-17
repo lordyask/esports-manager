@@ -43,17 +43,30 @@ async function run(label,viewport){
  await page.getByLabel('Ordenar por').selectOption('potential');
  const ovrs=await page.locator('.b3-ath .b3-ath-ovr b').allInnerTexts();assert.equal(ovrs.length,30);
  assert.ok(await page.getByRole('button',{name:/Faltam 5/}).isDisabled());
- const cards=page.locator('button.b3-ath');
+ // athlete detail sheet: full names, preview, what each attribute affects; picking from it
+ await page.getByRole('button',{name:/^Detalhar /}).first().click();
+ const dlg=page.getByRole('dialog');await dlg.waitFor();
+ assert.equal(await dlg.locator('details.b3-attr').count(),8);
+ for(const n of ['Mira','Movimentação','Posicionamento','Leitura','Utilitários','Comunicação','Disciplina','Emocional'])assert.ok(await dlg.locator('.b3-attr-name',{hasText:n}).count()>=1,n);
+ assert.match(await dlg.locator('.b3-preview').innerText(),/OVR|potencial/);
+ await dlg.locator('details.b3-attr').first().locator('summary').click();assert.match(await dlg.locator('.b3-attr-more').first().innerText(),/Duelo: Alta · 45%/);
+ assert.ok(await dlg.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'sheet overflow');
+ await page.screenshot({path:`validation/b3/${label}-detalhe.png`});
+ await dlg.getByRole('button',{name:'Escolher atleta'}).click();await dlg.waitFor({state:'hidden'});
+ assert.equal(await page.locator('.b3-tray-info strong').innerText(),'1/5');
+ await page.locator('.b3-tray .b3-secondary',{hasText:'Limpar'}).click();assert.equal(await page.locator('.b3-tray-info strong').innerText(),'0/5');
+ await page.getByRole('button',{name:/^Detalhar /}).first().click();await page.getByRole('dialog').getByRole('button',{name:'Fechar'}).click();await page.getByRole('dialog').waitFor({state:'hidden'});
+ const cards=page.locator('button.b3-ath-main');
  for(let i=0;i<5;i++)await cards.nth(i).click();
  assert.equal(await page.locator('.b3-tray-info strong').innerText(),'5/5');
- assert.ok(await page.locator('button.b3-ath:not(.chosen)').first().isDisabled());// full: others are locked
+ assert.ok(await page.locator('.b3-ath:not(.chosen) button.b3-ath-main').first().isDisabled());// full: others are locked
  const names=await page.locator('.b3-chip').allInnerTexts();assert.equal(names.length,5);
  await page.screenshot({path:`validation/b3/${label}-mercado.png`});
  await page.waitForTimeout(300);await page.reload();await page.getByRole('heading',{name:/Escolha seus 5 titulares/}).waitFor();// selection recovery
- assert.equal(await page.locator('.b3-tray-info strong').innerText(),'5/5');assert.equal(await page.locator('button.b3-ath.chosen').count(),5);
+ assert.equal(await page.locator('.b3-tray-info strong').innerText(),'5/5');assert.equal(await page.locator('.b3-ath.chosen').count(),5);
  await page.locator('.b3-chip').first().click();assert.equal(await page.locator('.b3-tray-info strong').innerText(),'4/5');
  assert.ok(await page.getByRole('button',{name:/Faltam 1/}).isDisabled());
- await page.locator('button.b3-ath:not(.chosen)').first().click();
+ await page.locator('.b3-ath:not(.chosen) button.b3-ath-main').first().click();
  await page.getByRole('button',{name:'Revisar elenco'}).click();await page.getByRole('heading',{name:'Revisar elenco'}).waitFor();await overflow();
  assert.equal(await page.locator('.b3-compare tbody tr').count(),5);
  await page.getByRole('button',{name:'Voltar ao mercado'}).click();await page.getByRole('heading',{name:/Escolha seus 5 titulares/}).waitFor();
