@@ -36,7 +36,7 @@ DEFAULTS = {
                    {'id': 'emergentes', 'label': 'Agora + evolucao', 'weights': {'ovr': 2, 'pot': 1}},
                    {'id': 'economico', 'label': 'Menor folha', 'weights': {'payroll': -1}, 'constraints': {'minAvgOvr': 54}},
                    {'id': 'duelo', 'label': 'Indice de duelo (auxiliar)', 'weights': {'duel': 1}}],
-    'complete': {'distinctRoles': True, 'minIgl': 1},
+    'complete': {'distinctRoles': True, 'minIgl': 1}, 'attrFloor': 45,
     'dominance': {'useAge': False, 'clearOvr': 2, 'clearPot': 6},
     'opportunity': {'veterano': {'minOvr': 56, 'maxMargin': 12}, 'promessa': {'maxOvr': 50, 'minPot': 85},
                     'emergente': {'minOvr': 53, 'minMargin': 18},
@@ -136,6 +136,7 @@ class Market:
         self.sal = np.array([sal[i] for i in ids], dtype=np.int64)
         self.ai = {s: [by[i] for i in l] for s, l in cat['clubs'].items() if s != replaced}
         self.sal_by_id = sal
+        self.attrs = np.array([a['attrs'] for a in A], dtype=np.int64)
 
 
 def quintets(m):
@@ -149,7 +150,7 @@ def quintets(m):
     orb = np.bitwise_or.reduce(bits, axis=1)
     g['distinct'] = np.array([bin(int(x)).count('1') for x in orb]) == ROSTER if len(orb) < 5 else \
         (np.unpackbits(orb.astype(np.uint8)[:, None], axis=1).sum(1) == ROSTER)
-    g['attr_min'] = None
+    g['attr_min'] = m.attrs[c].sum(1).min(axis=1) / ROSTER   # pior media de equipe entre os 8 atributos
     return c, g
 
 
@@ -313,7 +314,10 @@ def analyse(cat, cfg, name, model, conf, base_dir):
     R['composicoes'], R['presenca_no_topo'] = comps, picks
     # D. funcoes e atributos
     R['funcoes'] = {'pct_funcoes_distintas': 100 * float(g['distinct'].mean()), 'pct_com_igl': 100 * float((g['igl'] >= 1).mean()),
-                    'pct_completos': 100 * float(cm.mean()),
+                    'pct_completos': 100 * float(cm.mean()), 'piso_atributos': cfg['attrFloor'],
+                    'pct_completos_com_piso': 100 * float((cm & (g['attr_min'] >= cfg['attrFloor'])).sum() / max(1, cm.sum())),
+                    'pct_completos_com_piso_por_teto': {str(t): 100 * float((cm & (g['attr_min'] >= cfg['attrFloor']) & (g['pay'] <= t)).sum() / max(1, (cm & (g['pay'] <= t)).sum())) for t in caps},
+                    'pior_media_de_atributo_minima': float(g['attr_min'].min()), 'pior_media_de_atributo_mediana': float(np.median(g['attr_min'])),
                     'por_funcao': {r: int((m.role == k).sum()) for k, r in enumerate(roles)}, 'igl_no_mercado': int(m.igl.sum())}
     # E. sustentabilidade
     sus = []
@@ -418,6 +422,7 @@ def report(cfg, results, eqs, al):
             P, F, I = R['precos'], R['funcoes'], R['ia']
             L += ['', f"### {CONFS[R['conferencia']]} (substitui {R['replaced']}) - {R['quintetos']:,} quintetos, {R['quintetos_completos']:,} completos (5 funcoes + IGL)".replace(',', '.'), '',
                   f"Salario {P['min']}-{P['max']} (media {P['media']:.0f}); correlacao com OVR {P['corr_ovr']:.2f}, potencial {P['corr_pot']:.2f}, idade {P['corr_idade']:.2f}; R2 do preco explicado por OVR+potencial+idade {P['r2_ovr_pot_idade']:.3f}. Correlacao OVR-potencial {P['corr_ovr_pot']:.2f}.", '',
+                  f"Elencos completos: {F['pct_completos']:.1f}% dos quintetos; com media de equipe >= {F['piso_atributos']} em todos os 8 atributos: {F['pct_completos_com_piso']:.1f}% dos completos (pior media de atributo, mediana dos quintetos: {F['pior_media_de_atributo_mediana']:.1f}).", '',
                   '**Tetos de folha**', '']
             L += md_table(['Teto', 'Quintetos que cabem', '%', 'Completos que cabem', '% dos completos'],
                           [[t['teto'], t['quintetos'], f"{t['pct']:.1f}", t['completos'], f"{t['pct_completos']:.1f}"] for t in R['tetos']])

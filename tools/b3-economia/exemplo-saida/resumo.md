@@ -60,6 +60,8 @@ O indice de duelo e apenas auxiliar. Nada aqui altera o jogo.
 
 Salario 220-330 (media 289); correlacao com OVR 1.00, potencial -0.04, idade -0.04; R2 do preco explicado por OVR+potencial+idade 1.000. Correlacao OVR-potencial -0.04.
 
+Elencos completos: 10.7% dos quintetos; com media de equipe >= 45 em todos os 8 atributos: 79.9% dos completos (pior media de atributo, mediana dos quintetos: 46.4).
+
 **Tetos de folha**
 
 | Teto | Quintetos que cabem | % | Completos que cabem | % dos completos |
@@ -146,6 +148,8 @@ Salario 220-330 (media 289); correlacao com OVR 1.00, potencial -0.04, idade -0.
 ### South (substitui S-T3-01) - 142.506 quintetos. 14.590 completos (5 funcoes + IGL)
 
 Salario 220-330 (media 291); correlacao com OVR 1.00, potencial -0.05, idade -0.04; R2 do preco explicado por OVR+potencial+idade 1.000. Correlacao OVR-potencial -0.05.
+
+Elencos completos: 10.2% dos quintetos; com media de equipe >= 45 em todos os 8 atributos: 83.1% dos completos (pior media de atributo, mediana dos quintetos: 47.0).
 
 **Tetos de folha**
 
@@ -252,6 +256,8 @@ Maior diferenca no melhor score: 1.9% (tolerancia 5%); maior diferenca na viabil
 
 Salario 240-500 (media 390); correlacao com OVR 0.83, potencial 0.52, idade -0.13; R2 do preco explicado por OVR+potencial+idade 0.998. Correlacao OVR-potencial -0.04.
 
+Elencos completos: 10.7% dos quintetos; com media de equipe >= 45 em todos os 8 atributos: 79.9% dos completos (pior media de atributo, mediana dos quintetos: 46.4).
+
 **Tetos de folha**
 
 | Teto | Quintetos que cabem | % | Completos que cabem | % dos completos |
@@ -336,6 +342,8 @@ Salario 240-500 (media 390); correlacao com OVR 0.83, potencial 0.52, idade -0.1
 ### South (substitui S-T3-01) - 142.506 quintetos. 14.590 completos (5 funcoes + IGL)
 
 Salario 240-500 (media 387); correlacao com OVR 0.83, potencial 0.51, idade -0.16; R2 do preco explicado por OVR+potencial+idade 0.998. Correlacao OVR-potencial -0.05.
+
+Elencos completos: 10.2% dos quintetos; com media de equipe >= 45 em todos os 8 atributos: 83.1% dos completos (pior media de atributo, mediana dos quintetos: 47.0).
 
 **Tetos de folha**
 

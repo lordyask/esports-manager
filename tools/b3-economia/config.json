@@ -32,6 +32,7 @@
     {"id": "duelo",       "label": "Indice de duelo (auxiliar)", "weights": {"duel": 1}}
   ],
   "complete": {"distinctRoles": true, "minIgl": 1},
+  "attrFloor": 45,
   "dominance": {"useAge": false, "clearOvr": 2, "clearPot": 6},
   "opportunity": {
     "veterano":   {"minOvr": 56, "maxMargin": 12},
