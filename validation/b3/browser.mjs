@@ -37,7 +37,7 @@ async function run(label,viewport){
  await page.getByRole('button',{name:'Confirmar organização'}).click();await page.getByRole('heading',{name:/Escolha seus 5 titulares/}).waitFor();await overflow();
  // founding market: 30 provisional athletes, filters, sort, pick exactly five, review, confirm
  assert.match(await page.locator('.b3-note').first().innerText(),/não homologado/);
- assert.equal(await page.locator('.b3-ath').count(),30);
+ assert.equal(await page.locator('.b3-ath').count(),30);assert.equal(await page.locator('.b3-ath .b3-agents').count(),30);
  await page.getByRole('button',{name:'Anchor',exact:true}).click();assert.equal(await page.locator('.b3-ath').count(),5);
  await page.getByRole('button',{name:'Todos',exact:true}).click();assert.equal(await page.locator('.b3-ath').count(),30);
  await page.getByLabel('Ordenar por').selectOption('potential');

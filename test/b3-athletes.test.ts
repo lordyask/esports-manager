@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {IDBFactory} from 'fake-indexeddb';
 import {overall} from '../src/career.ts';
-import {ATTRIBUTES,POPULATION,ROLES,ROSTER_SIZE,ovr,profileOf,validateCatalog} from '../lib/b3/athletes.ts';
+import {ATTRIBUTES,POPULATION,ROLES,ROSTER_SIZE,familiarAgents,ovr,profileOf,validateCatalog} from '../lib/b3/athletes.ts';
 import type {Catalog} from '../lib/b3/athletes.ts';
 import {ATHLETES,CATALOG} from '../lib/b3/catalog.ts';
 import {countryById} from '../lib/b3/countries.ts';
@@ -29,12 +29,16 @@ test('validator rejects every broken invariant',()=>{
  mut(c=>{c.athletes[1].nick=c.athletes[0].nick.toUpperCase();},/nick repetido/);
  mut(c=>{c.athletes[1].name=c.athletes[0].name;},/nome repetido/);
  mut(c=>{c.athletes[0].age=17;},/idade/);mut(c=>{c.athletes[0].age=33;},/idade/);
+ mut(c=>{c.athletes[0].second=c.athletes[0].main;},/agentes familiares/);mut(c=>{c.athletes[0].third='Inexistente';},/agentes familiares/);
  mut(c=>{c.athletes[0].attrs=c.athletes[0].attrs.slice(0,7);},/oito atributos/);mut(c=>{c.athletes[0].attrs[0]=101;},/oito atributos/);
  mut(c=>{c.athletes[0].potential=1;},/potencial/);
  mut(c=>{(c.athletes[0] as any).role='Flex';},/função/);
  mut(c=>{c.free.pop();},/25 atletas livres/);
  mut(c=>{c.clubs['N-T3-01'][0]=c.clubs['N-T3-02'][0];},/duas vezes/);
  mut(c=>{delete (c.clubs as any)['S-T3-06'];},/12 organizações/);
+});
+test('agent familiarity: original ordered triple kept for every athlete; no numeric level or rule is added',()=>{
+ for(const a of CATALOG.athletes){assert.equal(familiarAgents(a).length,3);assert.ok(!('familiarity' in a));}
 });
 test('population invariants 60+25, 55+30, 60+25 for both NIGHTFALL alternatives, no duplicates',()=>{
  for(const conf of ['north','south'] as const){

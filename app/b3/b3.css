@@ -105,3 +105,8 @@ button.b3-ath:disabled{opacity:.55;cursor:not-allowed}
 .b3-reset{margin-top:28px}
 @media(min-width:700px){.b3-aths{grid-template-columns:repeat(2,1fr)}.b3-tools{flex-direction:row;justify-content:space-between;align-items:center}}
 @media(min-width:1000px){.b3-aths{grid-template-columns:repeat(3,1fr)}.b3-roster .b3-aths{grid-template-columns:repeat(3,1fr)}}
+
+.b3-agents{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.b3-agents i{font-style:normal;margin-right:2px}
+.b3-agents span{border:1px solid var(--line);border-radius:6px;padding:1px 8px;color:var(--silver)}
+.b3-agents .main{border-color:var(--line2);color:var(--text)}

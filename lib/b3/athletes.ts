@@ -1,11 +1,14 @@
 import {overall} from '../../src/career.ts';
+import {AGENTS} from '../../src/abilities.ts';
 import {FOUNDERS} from './organization.ts';
 
 /** Athlete data contract of Beta 3 (P01.D02): eight attributes, OVR by the existing overall() formula, six preferred roles, IGL as an extra responsibility. */
 export const ROLES=['Entry','Second Entry','Support','Anchor','Lurker','Main OP'] as const;
 export type Role=typeof ROLES[number];
 export const ATTRIBUTES=['Mira','Movimentação','Posicionamento','Leitura','Utilitários','Comunicação','Disciplina','Emocional'] as const;
-export interface Athlete {id:string;nick:string;name:string;country:string;iso:string;age:number;attrs:number[];potential:number;role:Role;igl:boolean;legacy?:string;}
+export interface Athlete {id:string;nick:string;name:string;country:string;iso:string;age:number;attrs:number[];potential:number;role:Role;igl:boolean;main:string;second:string;third:string;legacy?:string;}
+/** Agent familiarity is kept as the original ordered triple (main, second, third), exactly like the Beta 2 data. No numeric level is stored: the engine-side values (lib/game.ts familiarity) stay derived from this order and are not changed here. */
+export const familiarAgents=(a:Pick<Athlete,'main'|'second'|'third'>)=>[a.main,a.second,a.third];
 export interface Catalog {id:string;provisional:boolean;label:string;note?:string;athletes:Athlete[];clubs:Record<string,string[]>;free:string[];}
 
 export const POPULATION=85,CLUBS=12,ROSTER_SIZE=5,FREE_AT_START=25,AGE_MIN=18,AGE_MAX=32;
@@ -30,6 +33,7 @@ export function validateCatalog(c:Catalog):void {
   if(typeof a.potential!=='number'||a.potential>100||a.potential<ovr(a))bad(`potencial deve estar entre o OVR e 100 (${a.id}).`);
   if(!ROLES.includes(a.role))bad(`função preferencial inválida (${a.id}).`);
   if(typeof a.igl!=='boolean')bad(`marca de IGL inválida (${a.id}).`);
+  const ag=familiarAgents(a);if(ag.some(x=>!(AGENTS as readonly string[]).includes(x))||new Set(ag).size!==3)bad(`agentes familiares devem ser três agentes existentes e distintos (${a.id}).`);
  }
  const slots=FOUNDERS.map(f=>f.slot),seen=new Set<string>();
  if(!c.clubs||Object.keys(c.clubs).sort().join()!==[...slots].sort().join())bad('as 12 organizações fundadoras devem ter elenco.');
