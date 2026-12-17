@@ -15,6 +15,9 @@ Organização confirmada → Mercado fundador (02/01): 30 atletas livres → o m
 ## Invariantes (testadas nas duas alternativas NIGHTFALL)
 85 atletas únicos · 60 vinculados + 25 livres · após substituir a NIGHTFALL da conferência 55 + 30 · após contratar cinco 60 + 25 · cinco por função entre os 30 · nenhuma composição imposta.
 
+## Detalhar atleta (aprovado pelo Game Director em 17/12/2026, lab-0007)
+Folha de detalhe por atleta: prévia automática gerada dos dados (campo editorial opcional do Nox no futuro), nomes completos dos oito atributos, índices de duelo e de liderança, importância de cada atributo (qualitativa, com percentual ao expandir), média dos 85 atletas e agentes familiares. As descrições vêm de `lib/b3/attribute-info.ts`, travado ao motor por `test/b3-scout.test.ts`. Sem buffs nem mudança no motor.
+
 ## Persistência
 Save schema 8: `data.market = {catalog, selection[], roster|null}`. Cada escolha é gravada (fila serializada com compare-and-set). A contratação grava o elenco e zera a seleção numa única transação. Saves do schema 7 ou de outro catálogo viram reset informado.
 
