@@ -1,0 +1,45 @@
+﻿modelo;conferencia;slot;clube;ovr_medio;pot_medio;folha;caixa_final
+referencia-antiga;north;N-T3-04;JAGUAR;58.80;83.6;1690;4817
+referencia-antiga;north;S-T3-04;BREAKWATER;58.80;79.8;1690;4817
+referencia-antiga;north;N-T3-01;DEAD SIGNAL;57.60;77.2;1630;4959
+referencia-antiga;north;S-T3-02;RECKON;55.80;82.4;1540;5172
+referencia-antiga;north;S-T3-03;ALTURA;55.40;79.6;1520;5219
+referencia-antiga;north;N-T3-05;SAVAGE FLOW;55.00;82.0;1500;5267
+referencia-antiga;north;S-T3-01;NIGHTFALL;55.00;79.2;1500;5267
+referencia-antiga;north;S-T3-06;VALENCE;54.60;82.0;1480;5314
+referencia-antiga;north;N-T3-03;WHITE RIDGE;53.00;77.6;1400;5503
+referencia-antiga;north;N-T3-06;CROSSWAKE;52.60;83.4;1380;5551
+referencia-antiga;north;S-T3-05;EQUINOX;52.60;80.4;1380;5551
+referencia-antiga;south;N-T3-04;JAGUAR;58.80;83.6;1690;4817
+referencia-antiga;south;S-T3-04;BREAKWATER;58.80;79.8;1690;4817
+referencia-antiga;south;N-T3-01;DEAD SIGNAL;57.60;77.2;1630;4959
+referencia-antiga;south;S-T3-02;RECKON;55.80;82.4;1540;5172
+referencia-antiga;south;S-T3-03;ALTURA;55.40;79.6;1520;5219
+referencia-antiga;south;N-T3-05;SAVAGE FLOW;55.00;82.0;1500;5267
+referencia-antiga;south;S-T3-06;VALENCE;54.60;82.0;1480;5314
+referencia-antiga;south;N-T3-02;NIGHTFALL;54.00;85.4;1450;5385
+referencia-antiga;south;N-T3-03;WHITE RIDGE;53.00;77.6;1400;5503
+referencia-antiga;south;N-T3-06;CROSSWAKE;52.60;83.4;1380;5551
+referencia-antiga;south;S-T3-05;EQUINOX;52.60;80.4;1380;5551
+exemplo-ovr-e-potencial;north;N-T3-04;JAGUAR;58.80;83.6;2440;3042
+exemplo-ovr-e-potencial;north;S-T3-04;BREAKWATER;58.80;79.8;2330;3302
+exemplo-ovr-e-potencial;north;S-T3-02;RECKON;55.80;82.4;2140;3752
+exemplo-ovr-e-potencial;north;N-T3-01;DEAD SIGNAL;57.60;77.2;2130;3776
+exemplo-ovr-e-potencial;north;N-T3-05;SAVAGE FLOW;55.00;82.0;2050;3965
+exemplo-ovr-e-potencial;north;S-T3-03;ALTURA;55.40;79.6;2010;4060
+exemplo-ovr-e-potencial;north;S-T3-06;VALENCE;54.60;82.0;2010;4060
+exemplo-ovr-e-potencial;north;S-T3-01;NIGHTFALL;55.00;79.2;1970;4154
+exemplo-ovr-e-potencial;north;N-T3-06;CROSSWAKE;52.60;83.4;1880;4367
+exemplo-ovr-e-potencial;north;S-T3-05;EQUINOX;52.60;80.4;1780;4604
+exemplo-ovr-e-potencial;north;N-T3-03;WHITE RIDGE;53.00;77.6;1740;4699
+exemplo-ovr-e-potencial;south;N-T3-04;JAGUAR;58.80;83.6;2440;3042
+exemplo-ovr-e-potencial;south;S-T3-04;BREAKWATER;58.80;79.8;2330;3302
+exemplo-ovr-e-potencial;south;S-T3-02;RECKON;55.80;82.4;2140;3752
+exemplo-ovr-e-potencial;south;N-T3-01;DEAD SIGNAL;57.60;77.2;2130;3776
+exemplo-ovr-e-potencial;south;N-T3-02;NIGHTFALL;54.00;85.4;2060;3941
+exemplo-ovr-e-potencial;south;N-T3-05;SAVAGE FLOW;55.00;82.0;2050;3965
+exemplo-ovr-e-potencial;south;S-T3-03;ALTURA;55.40;79.6;2010;4060
+exemplo-ovr-e-potencial;south;S-T3-06;VALENCE;54.60;82.0;2010;4060
+exemplo-ovr-e-potencial;south;N-T3-06;CROSSWAKE;52.60;83.4;1880;4367
+exemplo-ovr-e-potencial;south;S-T3-05;EQUINOX;52.60;80.4;1780;4604
+exemplo-ovr-e-potencial;south;N-T3-03;WHITE RIDGE;53.00;77.6;1740;4699

@@ -1,0 +1,44 @@
+{
+  "_ajuda": "Todos os campos sao opcionais: o que faltar usa o padrao do script. Edite valores e rode de novo.",
+  "replaced": {"north": "N-T3-02", "south": "S-T3-01"},
+  "horizonDays": 71,
+  "paymentDays": [30, 60],
+  "opexMonthly": 500,
+  "incomeMonthly": 0,
+  "minCashReserve": 0,
+  "capitals": [10000, 12500, 15000],
+  "payrollCaps": [1400, 1600, 1800, 2000, 2200, 2500, 3000],
+  "reportCaps": [1600, 2000, 2500],
+  "aiCapital": null,
+  "topShare": 0.01,
+  "equityTolerancePct": 5,
+  "salaryModels": {
+    "referencia-antiga": {
+      "_nota": "Formula anterior (apenas referencia): clamp(200+10*(OVR-45),150,600), inteiro.",
+      "mode": "formula", "base": 200, "ovrRef": 45, "ovrSlope": 10, "potRef": 70, "potSlope": 0,
+      "ageRef": 25, "ageSlope": 0, "min": 150, "max": 600, "round": 1
+    },
+    "exemplo-ovr-e-potencial": {
+      "_nota": "ILUSTRATIVO, nao e proposta: preco depende de OVR e potencial, multiplos de 10.",
+      "mode": "formula", "base": 380, "ovrRef": 54, "ovrSlope": 18, "potRef": 80, "potSlope": 6,
+      "ageRef": 25, "ageSlope": 0, "min": 200, "max": 700, "round": 10
+    }
+  },
+  "objectives": [
+    {"id": "agora",       "label": "Competitividade imediata", "weights": {"ovr": 1}},
+    {"id": "promessas",   "label": "Maior potencial",          "weights": {"pot": 1}},
+    {"id": "emergentes",  "label": "Agora + evolucao",         "weights": {"ovr": 2, "pot": 1}},
+    {"id": "economico",   "label": "Menor folha (OVR medio minimo)", "weights": {"payroll": -1}, "constraints": {"minAvgOvr": 54}},
+    {"id": "duelo",       "label": "Indice de duelo (auxiliar)", "weights": {"duel": 1}}
+  ],
+  "complete": {"distinctRoles": true, "minIgl": 1},
+  "dominance": {"useAge": false, "clearOvr": 2, "clearPot": 6},
+  "opportunity": {
+    "veterano":   {"minOvr": 56, "maxMargin": 12},
+    "promessa":   {"maxOvr": 50, "minPot": 85},
+    "emergente":  {"minOvr": 53, "minMargin": 18},
+    "economico":  {"maxSalaryPercentile": 35, "minDuelOverOvr": 2},
+    "regular":    {"ovrBand": 3, "minMargin": 10, "maxMargin": 25},
+    "minPerCategory": 3
+  }
+}
