@@ -1,0 +1,152 @@
+{
+ "_ajuda": "Todos os campos sao opcionais: o que faltar usa o padrao do script. Edite valores e rode de novo.",
+ "replaced": {
+  "north": "N-T3-02",
+  "south": "S-T3-01"
+ },
+ "horizonDays": 71,
+ "paymentDays": [
+  30,
+  60
+ ],
+ "opexMonthly": 500,
+ "incomeMonthly": 0,
+ "minCashReserve": 1500,
+ "capitals": [
+  10000,
+  12500,
+  15000
+ ],
+ "payrollCaps": [
+  1900,
+  1925,
+  1950,
+  1975,
+  2000,
+  2025,
+  2050,
+  2100,
+  2200,
+  2500
+ ],
+ "reportCaps": [
+  1950,
+  2000,
+  2025,
+  2100
+ ],
+ "aiCapital": 10000,
+ "topShare": 0.01,
+ "equityTolerancePct": 5,
+ "salaryModels": {
+  "nox-v02": {
+   "mode": "table",
+   "file": "salarios-v0.2.csv"
+  },
+  "linear-16-5": {
+   "mode": "formula",
+   "base": 360,
+   "ovrRef": 54,
+   "ovrSlope": 16,
+   "potRef": 80,
+   "potSlope": 5,
+   "min": 200,
+   "max": 700,
+   "round": 5
+  },
+  "linear-12-5": {
+   "mode": "formula",
+   "base": 360,
+   "ovrRef": 54,
+   "ovrSlope": 12,
+   "potRef": 80,
+   "potSlope": 5,
+   "min": 200,
+   "max": 700,
+   "round": 5
+  }
+ },
+ "objectives": [
+  {
+   "id": "agora",
+   "label": "Competitividade imediata",
+   "weights": {
+    "ovr": 1
+   }
+  },
+  {
+   "id": "promessas",
+   "label": "Maior potencial",
+   "weights": {
+    "pot": 1
+   }
+  },
+  {
+   "id": "emergentes",
+   "label": "Agora + evolucao",
+   "weights": {
+    "ovr": 2,
+    "pot": 1
+   }
+  },
+  {
+   "id": "economico",
+   "label": "Menor folha (OVR medio minimo)",
+   "weights": {
+    "payroll": -1
+   },
+   "constraints": {
+    "minAvgOvr": 54
+   }
+  },
+  {
+   "id": "duelo",
+   "label": "Indice de duelo (auxiliar)",
+   "weights": {
+    "duel": 1
+   }
+  },
+  {
+   "id": "complementar",
+   "label": "Complementaridade (usar recorte 5 fun\u00e7\u00f5es + IGL)",
+   "weights": {
+    "ovr": 1,
+    "pot": 0.35
+   }
+  }
+ ],
+ "complete": {
+  "distinctRoles": true,
+  "minIgl": 1
+ },
+ "attrFloor": 45,
+ "dominance": {
+  "useAge": false,
+  "clearOvr": 2,
+  "clearPot": 6
+ },
+ "opportunity": {
+  "veterano": {
+   "minOvr": 56,
+   "maxMargin": 12
+  },
+  "promessa": {
+   "maxOvr": 50,
+   "minPot": 85
+  },
+  "emergente": {
+   "minOvr": 53,
+   "minMargin": 18
+  },
+  "economico": {
+   "maxSalaryPercentile": 35,
+   "minDuelOverOvr": 2
+  },
+  "regular": {
+   "ovrBand": 3,
+   "minMargin": 10,
+   "maxMargin": 25
+  },
+  "minPerCategory": 3
+ }
+}
