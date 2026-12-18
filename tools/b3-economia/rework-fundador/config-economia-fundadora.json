@@ -1,0 +1,117 @@
+{
+ "_aviso": "CANDIDATA, NAO INTEGRADA AO JOGO. Depende de aprovacao da Direcao.",
+ "capital": 40000,
+ "salario": {
+  "formula": "clamp(round50(3150 + 15.5*(12*(OVR-54) + 5*(potencial-80))), 2000, 5000)",
+  "offset": 3150,
+  "k": 15.5,
+  "ovrPeso": 12,
+  "potPeso": 5,
+  "ovrRef": 54,
+  "potRef": 80,
+  "arredondamento": 50,
+  "min": 2000,
+  "max": 5000,
+  "tabela": "salarios-fundador-v0.2.csv"
+ },
+ "calendarioPagamento": {
+  "_nota": "HIPOTESE exploratoria: dia 1 = 01/01/2027, dia 71 = 12/03/2027; fracao do salario mensal em cada data",
+  "pagamentos": [
+   {
+    "dia": 31,
+    "data": "31/01",
+    "fracao": 1.0
+   },
+   {
+    "dia": 59,
+    "data": "28/02",
+    "fracao": 1.0
+   },
+   {
+    "dia": 71,
+    "data": "12/03",
+    "fracao": 0.387097
+   }
+  ],
+  "fatorTotal": 2.387097
+ },
+ "perfis": {
+  "direcao": [
+   [
+    "A",
+    "All-in Competitivo",
+    1.1
+   ],
+   [
+    "B",
+    "Ambicioso",
+    0.9
+   ],
+   [
+    "C",
+    "Equilibrado",
+    0.7
+   ],
+   [
+    "D",
+    "Economico",
+    0.0
+   ]
+  ],
+  "recalibrado": [
+   [
+    "A",
+    "All-in Competitivo",
+    1.0
+   ],
+   [
+    "B",
+    "Ambicioso",
+    0.9
+   ],
+   [
+    "C",
+    "Equilibrado",
+    0.85
+   ],
+   [
+    "D",
+    "Economico",
+    0.0
+   ]
+  ],
+  "_nota": "comprometimento = folha mensal x fatorTotal / capital"
+ },
+ "faixas": [
+  [
+   2000,
+   "Economico",
+   0.15
+  ],
+  [
+   2500,
+   "Regular",
+   0.25
+  ],
+  [
+   3000,
+   "Valorizado",
+   0.3
+  ],
+  [
+   3800,
+   "Destaque",
+   0.2
+  ],
+  [
+   4500,
+   "Elite do Tier 3",
+   0.1
+  ]
+ ],
+ "hipoteses": {
+  "_nota": "NAO sao despesas definidas",
+  "operacaoMensal": 2000
+ },
+ "modelo": "B: deficit projetado nao impede formar o elenco; insuficiencia efetiva restringe compromissos voluntarios"
+}

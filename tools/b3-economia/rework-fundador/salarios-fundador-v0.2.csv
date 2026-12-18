@@ -1,0 +1,86 @@
+﻿id;nick;funcao;igl;idade;ovr;potencial;salary;faixa
+ATH-020;Cauce;Main OP;;25;61.000;89;5000;Elite do Tier 3
+ATH-050;Chronos;Main OP;IGL;31;63.000;84;5000;Elite do Tier 3
+ATH-005;Kestrel;Main OP;;19;62.000;86;5000;Elite do Tier 3
+ATH-016;Kyng;Entry;;25;62.000;88;5000;Elite do Tier 3
+ATH-046;Regata;Entry;;29;62.000;83;4850;Elite do Tier 3
+ATH-058;Aurora;Support;;23;57.000;90;4500;Elite do Tier 3
+ATH-038;Cobalto;Support;IGL;24;60.000;83;4500;Elite do Tier 3
+ATH-055;Zênite;Main OP;;22;57.000;90;4500;Elite do Tier 3
+ATH-039;Forja;Anchor;;29;58.000;86;4350;Destaque
+ATH-041;Kalyx;Second Entry;;18;58.000;86;4350;Destaque
+ATH-043;Trilho;Anchor;;28;60.000;81;4350;Destaque
+ATH-049;Fenda;Lurker;;32;59.000;82;4250;Destaque
+ATH-056;Marea;Entry;;20;58.000;84;4200;Destaque
+ATH-009;Warden;Anchor;;22;58.000;83;4150;Destaque
+ATH-004;Canga;Lurker;;25;59.000;80;4100;Destaque
+ATH-071;Quasar;Support;IGL;26;55.000;90;4100;Destaque
+ATH-008;Âmbar;Support;IGL;23;55.000;90;4100;Destaque
+ATH-069;Norte;Support;IGL;29;57.000;84;4000;Destaque
+ATH-062;Risco;Entry;;29;57.000;84;4000;Destaque
+ATH-019;Tenjin;Lurker;IGL;29;59.000;79;4000;Destaque
+ATH-017;Tora;Second Entry;;19;57.000;84;4000;Destaque
+ATH-026;Reckless;Entry;;28;55.000;88;3950;Destaque
+ATH-059;Vael;Lurker;;22;54.000;90;3950;Destaque
+ATH-032;Ignite;Second Entry;;21;56.000;85;3900;Destaque
+ATH-080;Nyrox;Lurker;;20;55.000;87;3900;Destaque
+ATH-025;Aether;Main OP;;27;53.000;90;3750;Valorizado
+ATH-003;Dique;Anchor;IGL;29;61.000;71;3750;Valorizado
+ATH-044;Sutileza;Lurker;IGL;28;53.000;90;3750;Valorizado
+ATH-070;Kaelis;Support;IGL;18;56.000;82;3700;Valorizado
+ATH-027;Ritmo;Second Entry;;27;56.000;82;3700;Valorizado
+ATH-021;Vext;Entry;;29;54.000;87;3700;Valorizado
+ATH-037;Zev;Second Entry;;21;55.000;85;3700;Valorizado
+ATH-034;Mural;Anchor;;25;57.000;79;3650;Valorizado
+ATH-006;Surge;Entry;;24;55.000;84;3650;Valorizado
+ATH-064;Impact;Entry;;23;56.000;81;3600;Valorizado
+ATH-023;Valen;Support;IGL;21;55.000;83;3550;Valorizado
+ATH-022;Cadência;Second Entry;;32;55.000;82;3500;Valorizado
+ATH-073;Mureta;Anchor;IGL;22;56.000;80;3500;Valorizado
+ATH-010;Sora;Lurker;;32;52.000;89;3500;Valorizado
+ATH-083;Meridiano;Main OP;;30;54.000;83;3400;Valorizado
+ATH-047;Nobre;Support;IGL;20;57.000;76;3400;Valorizado
+ATH-051;Raio Seco;Entry;;18;52.000;88;3400;Valorizado
+ATH-075;Cedro;Anchor;;28;51.000;90;3350;Valorizado
+ATH-033;Vértice;Support;;18;55.000;80;3350;Valorizado
+ATH-067;Splice;Second Entry;;19;56.000;77;3300;Valorizado
+ATH-036;Cria;Entry;;32;52.000;86;3250;Valorizado
+ATH-074;Lastro;Anchor;;18;57.000;74;3250;Valorizado
+ATH-018;Kynt;Anchor;;32;55.000;78;3200;Valorizado
+ATH-077;Reef;Lurker;;31;52.000;85;3150;Valorizado
+ATH-078;Mimbre;Lurker;IGL;30;58.000;70;3100;Valorizado
+ATH-085;Vigia;Main OP;;30;58.000;70;3100;Valorizado
+ATH-052;Dueto;Second Entry;IGL;21;54.000;78;3000;Valorizado
+ATH-011;Quicio;Entry;;24;57.000;71;3000;Valorizado
+ATH-076;Noxis;Anchor;;19;53.000;80;2950;Regular
+ATH-012;Rival;Support;IGL;29;53.000;80;2950;Regular
+ATH-028;Sonda;Support;IGL;26;53.000;80;2950;Regular
+ATH-024;Umbral;Lurker;;32;58.000;68;2950;Regular
+ATH-015;Aguja;Main OP;;32;56.000;72;2900;Regular
+ATH-001;Aresta;Second Entry;;27;58.000;67;2900;Regular
+ATH-013;Jorik;Anchor;;21;54.000;77;2900;Regular
+ATH-031;Drift;Entry;;26;55.000;74;2850;Regular
+ATH-060;Istmo;Main OP;IGL;31;55.000;74;2850;Regular
+ATH-029;Volk;Anchor;;22;52.000;80;2800;Regular
+ATH-066;Finger;Second Entry;;20;49.000;87;2750;Regular
+ATH-081;Lente;Main OP;;18;48.000;89;2750;Regular
+ATH-084;Orion;Main OP;;25;55.000;72;2700;Regular
+ATH-061;Ráfaga;Entry;;27;55.000;71;2650;Regular
+ATH-035;Borde;Lurker;IGL;27;52.000;78;2600;Regular
+ATH-082;Mirilla;Main OP;IGL;31;56.000;68;2600;Regular
+ATH-040;Kite;Lurker;;28;54.000;72;2550;Regular
+ATH-007;Kaze;Second Entry;;23;50.000;81;2500;Regular
+ATH-048;Paint;Anchor;;31;53.000;74;2500;Regular
+ATH-053;Stark;Anchor;;21;52.000;76;2450;Economico
+ATH-030;Raito;Main OP;;23;47.000;87;2400;Economico
+ATH-042;Nimbo;Support;;20;51.000;76;2300;Economico
+ATH-063;Bruto;Entry;;27;47.000;85;2250;Economico
+ATH-002;Kairu;Support;IGL;20;48.000;82;2200;Economico
+ATH-079;Slipstream;Lurker;;32;54.000;68;2200;Economico
+ATH-045;Glint;Main OP;IGL;19;55.000;65;2150;Economico
+ATH-014;Gyz;Lurker;;19;45.000;88;2100;Economico
+ATH-054;Dobra;Lurker;;21;48.000;70;2000;Economico
+ATH-068;Engranaje;Second Entry;;28;54.000;65;2000;Economico
+ATH-065;Fry;Second Entry;;32;47.000;67;2000;Economico
+ATH-072;Lume;Support;;27;51.000;70;2000;Economico
+ATH-057;Pingo;Second Entry;;29;49.000;72;2000;Economico
