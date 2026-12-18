@@ -26,3 +26,10 @@ Save schema 8: `data.market = {catalog, selection[], roster|null}`. Cada escolha
 
 ## Fora de escopo
 Reservas/Academy, liberações sazonais, renovação/rescisão, treino/estamina/evolução, salários e economia definitivos, calendário, competições, IA contratando.
+
+## Economia fundadora (18/12/2026, LAB)
+Decisões da Direção: capital 40.000 cr, fórmula salarial M2 (`clamp(round50(3150 + 15,5·(12·(OVR−54) + 5·(pot−80))), 2000, 5000)`), sem teto salarial, sem taxas ou luvas, salários fixos no contrato, catálogo v0.2 corrigido (`ttt-fj-catalogo-fundador-candidato-v0.2`, não homologado). Contratos do jogador de 02/01 a 12/03/2027, pagos em 31/01 (30/31), 28/02 (integral) e 12/03 (12/31): compromisso 73/31. IAs contam desde 01/01 (74/31).
+- `lib/b3/economy.ts`: configuração única (`ECONOMY`), salário, contratos, projeção e perfis A–D (≥100 / 90–<100 / 85–<90 / <85% do capital, comparação inteira). Arredondamento monetário único: meio para cima em aritmética inteira; as parcelas somam exatamente o custo do contrato.
+- `lib/b3/finance.ts`: estado financeiro (saldo, contratos, extrato), pagamentos idempotentes por data, `canCommit` (Modelo B). O calendário jogável ainda não processa pagamentos; a lógica é testada isoladamente.
+- Save schema 9 (`finance`). Carreiras de schemas anteriores são reiniciadas com aviso (cópia preservada no navegador).
+- Déficit projetado não bloqueia o elenco. Perfis são informativos. Sem falência, demissão automática ou perda compulsória.

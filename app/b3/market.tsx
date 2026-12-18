@@ -49,10 +49,10 @@ function Summary({p,compact}:{p:Projection;compact?:boolean}){
  return <div className="b3-fin" role="group" aria-label="Projeção financeira do elenco">
   <span className={`b3-profile ${SIGN[p.profile.id]}`} title="Perfil financeiro informativo: não concede vantagens nem penalidades">{p.profile.id} · {p.profile.label}</span>
   <span>Folha <b>{cr(p.payroll)}</b>/mês</span>
-  <span>Custo contratual <b>{cr(p.cost)}</b> ({p.percent.toLocaleString('pt-BR')}% do capital)</span>
-  {!compact&&<><span>Capital inicial <b>{cr(ECONOMY.capital)}</b></span></>}
-  <span className={p.balance<0?'b3-neg':''}>Saldo projetado sem receitas <b>{cr(p.balance)}</b></span>
-  {p.extraRevenue>0&&<span className="b3-neg">Receita adicional necessária <b>{cr(p.extraRevenue)}</b></span>}
+  {compact?<span><b>{p.percent.toLocaleString('pt-BR')}%</b> do capital</span>:<span>Custo contratual <b>{cr(p.cost)}</b> ({p.percent.toLocaleString('pt-BR')}% do capital)</span>}
+  {!compact&&<span>Capital inicial <b>{cr(ECONOMY.capital)}</b></span>}
+  <span className={p.balance<0?'b3-neg':''}>Saldo projetado{compact?'':' sem receitas'} <b>{cr(p.balance)}</b></span>
+  {!compact&&p.extraRevenue>0&&<span className="b3-neg">Receita adicional necessária <b>{cr(p.extraRevenue)}</b></span>}
  </div>;
 }
 const Alerts=({p}:{p:Projection})=>p.alerts.length?<ul className="b3-alerts" role="status">{p.alerts.map(t=><li key={t}>{t}</li>)}</ul>:null;
