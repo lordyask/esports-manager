@@ -1,8 +1,8 @@
 {
- "id": "ttt-fj-catalogo-fundador-candidato-v0.1",
+ "id": "ttt-fj-catalogo-fundador-candidato-v0.2",
  "provisional": true,
- "label": "Catálogo fundador candidato v0.1 — não homologado",
- "note": "Candidato independente para revisão; não substitui o catálogo do LAB. Familiaridade de agentes (main, second, third; ordem de preferência, sem nível numérico) incorporada em 17/12/2026 a partir do CSV do Nox, sem outras alterações.",
+ "label": "Catálogo fundador candidato v0.2 — não homologado",
+ "note": "Revisão econômica: dez ajustes pontuais de potencial; atributos, funções e vínculos preservados. Salários em tabela externa. Familiaridade de agentes (main, second, third) preservada do catalogo v0.1 do LAB, sem alteracao.",
  "athletes": [
   {
    "id": "ATH-001",
@@ -1504,7 +1504,7 @@
     51,
     58
    ],
-   "potential": 73,
+   "potential": 71,
    "role": "Entry",
    "igl": false,
    "main": "Estalo",
@@ -1553,7 +1553,7 @@
     53,
     48
    ],
-   "potential": 78,
+   "potential": 85,
    "role": "Entry",
    "igl": false,
    "main": "Estalo",
@@ -1603,7 +1603,7 @@
     43,
     46
    ],
-   "potential": 79,
+   "potential": 67,
    "role": "Second Entry",
    "igl": false,
    "main": "Ímpeto",
@@ -1628,7 +1628,7 @@
     55,
     44
    ],
-   "potential": 81,
+   "potential": 87,
    "role": "Second Entry",
    "igl": false,
    "main": "Pulso",
@@ -1776,7 +1776,7 @@
     45,
     49
    ],
-   "potential": 78,
+   "potential": 70,
    "role": "Support",
    "igl": false,
    "main": "Farol",
@@ -1825,7 +1825,7 @@
     69,
     57
    ],
-   "potential": 85,
+   "potential": 74,
    "role": "Anchor",
    "igl": false,
    "main": "Bastião",
@@ -1924,7 +1924,7 @@
     55,
     68
    ],
-   "potential": 74,
+   "potential": 70,
    "role": "Lurker",
    "igl": true,
    "main": "Bruma",
@@ -1948,7 +1948,7 @@
     50,
     46
    ],
-   "potential": 81,
+   "potential": 68,
    "role": "Lurker",
    "igl": false,
    "main": "Prisma",
@@ -2069,7 +2069,7 @@
     71,
     62
    ],
-   "potential": 86,
+   "potential": 72,
    "role": "Main OP",
    "igl": false,
    "main": "Trava",
@@ -2094,7 +2094,7 @@
     70,
     60
    ],
-   "potential": 88,
+   "potential": 70,
    "role": "Main OP",
    "igl": false,
    "main": "Trava",

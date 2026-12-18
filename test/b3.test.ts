@@ -42,19 +42,19 @@ test('confirm builds a Tier 3 organization replacing the NIGHTFALL slot of the c
  assert.deepEqual(Object.keys(o).sort(),['conference','country','emblem','name','replaces','tag','tier']);// no invented economy or roster
 });
 test('save digest, schema and tampering',()=>{
- const text=encodeSave({draft:good(),organization:null,market:null},'t');
+ const text=encodeSave({draft:good(),organization:null,market:null,finance:null},'t');
  assert.equal(decodeSave(text).data.draft?.name,'Black Lynx');
  assert.throws(()=>decodeSave(text.replace('Black Lynx','Black Lynz')),/modificado/);
- assert.throws(()=>decodeSave(text.replace('"schema":8','"schema":6')),/anterior/);
+ assert.throws(()=>decodeSave(text.replace('"schema":9','"schema":6')),/anterior/);
  assert.throws(()=>decodeSave('{'),/ilegível/);
 });
 test('persistence: draft survives reopen, confirm is atomic, stale revision refused',async()=>{
  const idb=new IDBFactory();let db=await openDb('t',idb);
  let l=await load(db);assert.equal(l.status,'empty');
- let rev=await commit(db,{draft:good(),organization:null,market:null},0,'b');db.close();
+ let rev=await commit(db,{draft:good(),organization:null,market:null,finance:null},0,'b');db.close();
  db=await openDb('t',idb);l=await load(db);assert.equal(l.status,'ok');assert.equal(l.data.draft?.tag,'blx');assert.equal(l.revision,rev);
  await assert.rejects(commit(db,emptyData(),0,'b'),/Outra aba/);
- rev=await commit(db,{draft:null,organization:confirmOrganization(good()),market:newMarket()},rev,'b');
+ rev=await commit(db,{draft:null,organization:confirmOrganization(good()),market:newMarket(),finance:null},rev,'b');
  l=await load(db);assert.equal(l.data.draft,null);assert.equal(l.data.organization?.name,'Black Lynx');
  await reset(db);assert.equal((await load(db)).status,'empty');
 });

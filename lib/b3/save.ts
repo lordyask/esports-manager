@@ -4,12 +4,14 @@ import type {Draft,Organization} from './organization.ts';
 import {CATALOG} from './catalog.ts';
 import {marketFor,rosterProblem} from './market.ts';
 import {ROSTER_SIZE} from './athletes.ts';
+import {financeProblem} from './finance.ts';
+import type {Finance} from './finance.ts';
 
-export const SAVE_FORMAT='ttt-save',SAVE_SCHEMA=8;
+export const SAVE_FORMAT='ttt-save',SAVE_SCHEMA=9;
 /** Everything the player owns in Beta 3. Later increments add fields and bump the schema. */
 export interface Market {catalog:string;selection:string[];roster:string[]|null;}
-export interface Data {draft:Draft|null;organization:Organization|null;market:Market|null;}
-export const emptyData=():Data=>({draft:null,organization:null,market:null});
+export interface Data {draft:Draft|null;organization:Organization|null;market:Market|null;finance:Finance|null;}
+export const emptyData=():Data=>({draft:null,organization:null,market:null,finance:null});
 export const newMarket=():Market=>({catalog:CATALOG.id,selection:[],roster:null});
 
 /** A market is valid for an organization when it points at the active catalog and every id is free in that conference's founding market. */
@@ -35,5 +37,7 @@ export function decodeSave(text:string):{data:Data;build:string} {
  if(!d||typeof d!=='object'||(d.draft!==null&&!validDraft(d.draft))||(d.organization!==null&&!validOrganization(d.organization)))throw new Error('Dados do salvamento inválidos.');
  if(d.organization&&d.draft)throw new Error('Dados do salvamento inconsistentes.');
  if(d.organization===null?d.market!==null:!validMarket(d.market,d.organization))throw new Error('Mercado de atletas inválido ou de outro catálogo.');
- return {data:{draft:d.draft,organization:d.organization,market:d.market},build:String(e.build??'')};
+ const roster:string[]|null=d.market?.roster??null;
+ if(roster===null?d.finance!==null:financeProblem(d.finance,roster)!==null)throw new Error('Estado financeiro inválido ou ausente.');
+ return {data:{draft:d.draft,organization:d.organization,market:d.market,finance:d.finance},build:String(e.build??'')};
 }

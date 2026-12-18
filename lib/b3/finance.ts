@@ -1,0 +1,65 @@
+import {ECONOMY,contractCost,contractPayments} from './economy.ts';
+import type {EconomyConfig} from './economy.ts';
+
+/** Persistent financial state (Modelo B). Pure functions: nothing here reads a clock or mutates its input. */
+export interface InstallmentRef {date:string;label:string;amount:number;}
+export interface Contract {athlete:string;salary:number;start:string;end:string;installments:InstallmentRef[];}
+export interface LedgerEntry {id:string;date:string;kind:'capital'|'salary';amount:number;athlete?:string;memo:string;}
+export interface Finance {capital:number;balance:number;contracts:Contract[];ledger:LedgerEntry[];}
+
+const CAPITAL_ENTRY='capital:initial';
+/** Opens the organization's books at signing: the initial capital is the first ledger entry and every salary is fixed for the whole contract. */
+export function openFinance(contracts:readonly {athlete:string;salary:number}[],cfg:EconomyConfig=ECONOMY):Finance{
+ const cs:Contract[]=contracts.map(c=>({athlete:c.athlete,salary:c.salary,start:cfg.player.start,end:cfg.player.end,installments:contractPayments(c.salary,cfg.player)}));
+ return {capital:cfg.capital,balance:cfg.capital,contracts:cs,ledger:[{id:CAPITAL_ENTRY,date:'2027-01-01',kind:'capital',amount:cfg.capital,memo:'Capital inicial da organização'}]};
+}
+const entryId=(c:Contract,i:number)=>`salary:${c.athlete}:${c.installments[i].date}`;
+/** Pays every installment due on or before asOf (ISO date) that is not yet in the ledger. Idempotent: running it twice, or out of order, never duplicates a payment. */
+export function processPayments(f:Finance,asOf:string):{finance:Finance;paid:number}{
+ const seen=new Set(f.ledger.map(e=>e.id)),add:LedgerEntry[]=[];
+ for(const c of f.contracts)c.installments.forEach((p,i)=>{
+  const id=entryId(c,i);
+  if(p.date<=asOf&&!seen.has(id)){seen.add(id);add.push({id,date:p.date,kind:'salary',amount:-p.amount,athlete:c.athlete,memo:`Salário ${p.label}`});}
+ });
+ if(!add.length)return {finance:f,paid:0};
+ const ledger=[...f.ledger,...add].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+ return {finance:{...f,ledger,balance:ledger.reduce((n,e)=>n+e.amount,0)},paid:add.length};
+}
+export interface Status {balance:number;due:number;available:number;insufficient:boolean;}
+/** Balance, payments still due on existing contracts, and what is left after them. Insufficient = the balance cannot cover what is already contracted. */
+export function status(f:Finance,cfg:EconomyConfig=ECONOMY):Status{
+ const ids=new Set(f.ledger.map(e=>e.id));
+ const due=f.contracts.reduce((n,c)=>n+c.installments.reduce((m,p,i)=>m+(ids.has(entryId(c,i))?0:p.amount),0),0);
+ const available=f.balance-due,basis=cfg.restriction==='cash'?f.balance:available;
+ return {balance:f.balance,due,available,insufficient:basis<0};
+}
+/** Rule for new commitments. Mandatory participations and existing contracts are always preserved; a voluntary one (hiring, investment, optional registration) needs the base to cover its cost. No bankruptcy, no automatic dismissal. */
+export function canCommit(f:Finance,cost:number,kind:'voluntary'|'mandatory',cfg:EconomyConfig=ECONOMY):{allowed:boolean;reason:string|null}{
+ if(kind==='mandatory')return {allowed:true,reason:null};
+ const s=status(f,cfg),base=cfg.restriction==='cash'?s.balance:s.available;
+ if(base<cost)return {allowed:false,reason:s.insufficient?'Saldo insuficiente para os contratos já assumidos: novos compromissos voluntários estão suspensos.':'Saldo insuficiente para este compromisso voluntário.'};
+ return {allowed:true,reason:null};
+}
+/** Full consistency check used when a save is loaded. Returns a reason or null. */
+export function financeProblem(f:any,roster:readonly string[]):string|null{
+ if(!f||typeof f!=='object'||!Number.isInteger(f.capital)||!Number.isInteger(f.balance)||!Array.isArray(f.contracts)||!Array.isArray(f.ledger))return 'Estado financeiro ilegível.';
+ if(f.contracts.length!==roster.length||roster.some(id=>f.contracts.filter((c:Contract)=>c.athlete===id).length!==1))return 'Contratos não correspondem ao elenco.';
+ const ids=new Set<string>();
+ for(const e of f.ledger){
+  if(!e||typeof e.id!=='string'||ids.has(e.id)||!Number.isInteger(e.amount)||typeof e.date!=='string')return 'Extrato inválido ou duplicado.';
+  ids.add(e.id);
+ }
+ if(f.ledger.reduce((n:number,e:LedgerEntry)=>n+e.amount,0)!==f.balance)return 'Saldo não confere com o extrato.';
+ if(!ids.has(CAPITAL_ENTRY)||f.ledger.find((e:LedgerEntry)=>e.id===CAPITAL_ENTRY)?.amount!==f.capital)return 'Capital inicial ausente do extrato.';
+ for(const c of f.contracts as Contract[]){
+  if(!Number.isInteger(c.salary)||c.salary<=0||!Array.isArray(c.installments)||!c.installments.length||c.installments.some(p=>!Number.isInteger(p.amount)||p.amount<0))return 'Contrato inválido.';
+  for(let i=0;i<c.installments.length;i++){const e=f.ledger.find((x:LedgerEntry)=>x.id===entryId(c,i));if(e&&e.amount!==-c.installments[i].amount)return 'Pagamento do extrato difere do contrato.';}
+ }
+ for(const e of f.ledger as LedgerEntry[])if(e.kind==='salary'&&!ids.has(e.id))return 'Extrato inválido.';
+ for(const e of f.ledger as LedgerEntry[])if(e.kind==='salary'){
+  const c=f.contracts.find((x:Contract)=>x.athlete===e.athlete);if(!c||!c.installments.some((_:InstallmentRef,i:number)=>entryId(c,i)===e.id))return 'Pagamento sem contrato correspondente.';
+ }
+ return null;
+}
+export const totalCost=(f:Finance)=>f.contracts.reduce((n,c)=>n+c.installments.reduce((m,p)=>m+p.amount,0),0);
+export {contractCost};

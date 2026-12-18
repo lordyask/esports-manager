@@ -8,6 +8,8 @@ import {ATHLETES,CATALOG} from '../lib/b3/catalog.ts';
 import {countryById} from '../lib/b3/countries.ts';
 import {coverage,marketFor,population,rosterProblem} from '../lib/b3/market.ts';
 import {ECONOMY,economyProblem} from '../lib/b3/economy.ts';
+import {openFinance} from '../lib/b3/finance.ts';
+import {salaryOf} from '../lib/b3/economy.ts';
 import {confirmOrganization,emptyDraft,FOUNDERS} from '../lib/b3/organization.ts';
 import type {Draft} from '../lib/b3/organization.ts';
 import {decodeSave,encodeSave,newMarket} from '../lib/b3/save.ts';
@@ -71,8 +73,8 @@ test('roster rules: exactly five, free athletes only, no repeats; no composition
  const sameRole=free.filter(id=>ATHLETES.get(id)!.role==='Entry').slice(0,5);assert.equal(sameRole.length,5);assert.equal(rosterProblem(sameRole,free),null);
  assert.deepEqual(coverage(sameRole.map(id=>ATHLETES.get(id)!)).missing,['Second Entry','Support','Anchor','Lurker','Main OP']);
 });
-test('economy: free mode has no extra rule; budget is reserved and refuses until implemented',()=>{
- assert.equal(ECONOMY.mode,'free');assert.equal(economyProblem(['x']),null);assert.match(economyProblem(['x'],'budget')!,/ainda não/);
+test('economy: a projected deficit never blocks a roster in either mode; salaries live outside the catalog',()=>{
+ assert.equal(ECONOMY.mode,'budget');assert.equal(economyProblem(['x']),null);assert.equal(economyProblem(['x'],'free'),null);
  for(const a of CATALOG.athletes)assert.ok(!('salary' in a)&&!('price' in a));
 });
 test('athlete profile (candidate TE-03A): documented examples',()=>{
@@ -80,9 +82,10 @@ test('athlete profile (candidate TE-03A): documented examples',()=>{
  for(const [a,l] of t)assert.equal(profileOf(a).label,l);
  const labels=new Set(CATALOG.athletes.map(a=>profileOf(a.attrs).label));assert.ok(labels.size>=2);
 });
-test('save schema 8: market round trip and every inconsistent market is refused',()=>{
+test('save schema 9: market round trip and every inconsistent market is refused',()=>{
  const o=orgOf('south'),free=marketFor(CATALOG,'south').free,pick=free.slice(0,5);
- const ok=(m:any)=>decodeSave(encodeSave({draft:null,organization:o,market:m},'t'));
+ const fin=openFinance(pick.map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)})));
+ const ok=(m:any)=>decodeSave(encodeSave({draft:null,organization:o,market:m,finance:m&&m.roster?fin:null},'t'));
  assert.deepEqual(ok(newMarket()).data.market,newMarket());
  assert.deepEqual(ok({...newMarket(),selection:pick.slice(0,2)}).data.market!.selection,pick.slice(0,2));
  assert.deepEqual(ok({catalog:CATALOG.id,selection:[],roster:pick}).data.market!.roster,pick);
@@ -91,19 +94,19 @@ test('save schema 8: market round trip and every inconsistent market is refused'
  refuse({...newMarket(),selection:[free[0],free[0]]});refuse({catalog:CATALOG.id,selection:[],roster:pick.slice(0,4)});
  refuse({catalog:CATALOG.id,selection:[free[5]],roster:pick});                              // selection must be empty once hired
  refuse({catalog:CATALOG.id,selection:[],roster:[Object.values(marketFor(CATALOG,'south').clubs)[0][0],...pick.slice(1)]});
- assert.throws(()=>decodeSave(encodeSave({draft:null,organization:null,market:newMarket()},'t')),/Mercado/);
- assert.throws(()=>decodeSave(encodeSave({draft:null,organization:o,market:null},'t')),/Mercado/);
+ assert.throws(()=>decodeSave(encodeSave({draft:null,organization:null,market:newMarket(),finance:null},'t')),/Mercado/);
+ assert.throws(()=>decodeSave(encodeSave({draft:null,organization:o,market:null,finance:null},'t')),/Mercado/);
  // the replaced club's athletes are free in that conference only
  const north=marketFor(CATALOG,'north').free;assert.ok(!north.includes(CATALOG.clubs['S-T3-01'][0])&&free.includes(CATALOG.clubs['S-T3-01'][0]));
 });
 test('persistence: selection survives reopen, hiring is atomic, old schema 7 save becomes an informed reset',async()=>{
  const idb=new IDBFactory();let db=await openDb('t',idb);const o=orgOf('north'),free=marketFor(CATALOG,'north').free,pick=free.slice(3,8);
- let rev=await commit(db,{draft:null,organization:o,market:newMarket()},0,'b');
- rev=await commit(db,{draft:null,organization:o,market:{...newMarket(),selection:pick.slice(0,3)}},rev,'b');db.close();
+ let rev=await commit(db,{draft:null,organization:o,market:newMarket(),finance:null},0,'b');
+ rev=await commit(db,{draft:null,organization:o,market:{...newMarket(),selection:pick.slice(0,3)},finance:null},rev,'b');db.close();
  db=await openDb('t',idb);let l=await load(db);assert.equal(l.status,'ok');assert.deepEqual(l.data.market!.selection,pick.slice(0,3));
- await assert.rejects(commit(db,{draft:null,organization:o,market:{catalog:CATALOG.id,selection:[],roster:pick}},rev-1,'b'),/Outra aba/);
+ await assert.rejects(commit(db,{draft:null,organization:o,market:{catalog:CATALOG.id,selection:[],roster:pick},finance:openFinance(pick.map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)})))},rev-1,'b'),/Outra aba/);
  l=await load(db);assert.equal(l.data.market!.roster,null);
- rev=await commit(db,{draft:null,organization:o,market:{catalog:CATALOG.id,selection:[],roster:pick}},rev,'b');
+ rev=await commit(db,{draft:null,organization:o,market:{catalog:CATALOG.id,selection:[],roster:pick},finance:openFinance(pick.map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)})))},rev,'b');
  l=await load(db);assert.deepEqual(l.data.market!.roster,pick);assert.deepEqual(l.data.market!.selection,[]);
  const t=db.transaction('save','readwrite');t.objectStore('save').put({revision:9,text:'{"format":"ttt-save","schema":7,"build":"x","digest":"0","data":{}}'},'active');await new Promise(r=>t.oncomplete=r);
  l=await load(db);assert.equal(l.status,'reset');assert.match((l as any).reason,/anterior/);

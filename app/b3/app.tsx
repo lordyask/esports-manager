@@ -7,9 +7,12 @@ import type {Draft,Organization,Step} from '../../lib/b3/organization';
 import {emptyData,newMarket} from '../../lib/b3/save';
 import type {Data,Market} from '../../lib/b3/save';
 import {rosterProblem} from '../../lib/b3/market';
-import {CATALOG} from '../../lib/b3/catalog';
+import {CATALOG,athleteById} from '../../lib/b3/catalog';
 import {marketFor} from '../../lib/b3/market';
-import {Market as MarketScreen,Roster} from './market';
+import {Market as MarketScreen,Roster,FinancePanel} from './market';
+import {openFinance} from '../../lib/b3/finance';
+import type {Finance} from '../../lib/b3/finance';
+import {salaryOf} from '../../lib/b3/economy';
 import {commit,load,openDb,reset} from '../../lib/b3/store';
 import {labBuild,localName} from '../../lib/local-environment';
 import Emblem,{metal} from './emblem';
@@ -23,6 +26,7 @@ export default function App(){
  const [draft,setDraft]=useState<Draft>(emptyDraft());
  const [org,setOrg]=useState<Organization|null>(null);
  const [market,setMarket]=useState<Market|null>(null);
+ const [finance,setFinance]=useState<Finance|null>(null);
  const [notice,setNotice]=useState('');
  const [failure,setFailure]=useState('');
  const [busy,setBusy]=useState(false);
@@ -34,8 +38,8 @@ export default function App(){
    try{
     const d=await openDb(localName('ttt-beta3'));db.current=d;
     const l=await load(d);rev.current=l.revision;
-    if(l.status==='reset')setNotice(`Seu salvamento anterior não é compatível com esta versão (${l.reason}) e foi reiniciado. Uma cópia foi preservada no navegador.`);
-    setOrg(l.data.organization);setMarket(l.data.market);setDraft(l.data.draft??emptyDraft());setPhase({kind:'ready'});
+    if(l.status==='reset')setNotice(`Esta versão inclui a economia fundadora e usa um novo formato de salvamento (${l.reason}). A carreira experimental anterior foi reiniciada; uma cópia foi preservada no navegador. Recrie sua organização e monte o elenco novamente.`);
+    setOrg(l.data.organization);setMarket(l.data.market);setFinance(l.data.finance);setDraft(l.data.draft??emptyDraft());setPhase({kind:'ready'});
    }catch(e){setPhase({kind:'error',message:e instanceof Error?e.message:String(e)});}
   })();
  },[]);
@@ -43,7 +47,7 @@ export default function App(){
  // Every edit is saved; writes are serialized so a late write never overwrites a newer one.
  const edit=useCallback((next:Draft)=>{
   setDraft(next);setFailure('');const mine=++ticket.current;
-  queue.current=queue.current.then(async()=>{rev.current=await commit(db.current!,{draft:next,organization:null,market:null},rev.current,labBuild);})
+  queue.current=queue.current.then(async()=>{rev.current=await commit(db.current!,{draft:next,organization:null,market:null,finance:null},rev.current,labBuild);})
    .catch(e=>{if(mine===ticket.current)setFailure(e instanceof Error?e.message:String(e));});
  },[]);
 
@@ -51,12 +55,12 @@ export default function App(){
   if(busy)return;setBusy(true);setFailure('');
   try{
    await queue.current;const o=confirmOrganization(draft),m=newMarket();
-   rev.current=await commit(db.current!,{draft:null,organization:o,market:m},rev.current,labBuild);setOrg(o);setMarket(m);
+   rev.current=await commit(db.current!,{draft:null,organization:o,market:m,finance:null},rev.current,labBuild);setOrg(o);setMarket(m);
   }catch(e){setFailure(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  }
- async function saveMarket(next:Market,rethrow=false){
+ async function saveMarket(next:Market,rethrow=false,fin:Finance|null=null){
   if(!org)return;const mine=++ticket.current;setMarket(next);setFailure('');
-  const job=queue.current.then(async()=>{rev.current=await commit(db.current!,{draft:null,organization:org,market:next},rev.current,labBuild);});
+  const job=queue.current.then(async()=>{rev.current=await commit(db.current!,{draft:null,organization:org,market:next,finance:fin},rev.current,labBuild);if(fin)setFinance(fin);});
   queue.current=job.catch(e=>{if(mine===ticket.current)setFailure(e instanceof Error?e.message:String(e));});
   if(rethrow)await job;
  }
@@ -65,12 +69,12 @@ export default function App(){
   if(!org||!market||busy)return;const free=marketFor(CATALOG,org.conference).free,picks=market.selection;
   const problem=rosterProblem(picks,free);if(problem){setFailure(problem);return;}
   setBusy(true);setFailure('');
-  try{await queue.current;await saveMarket({catalog:market.catalog,selection:[],roster:[...picks]},true);}
+  try{await queue.current;const fin=openFinance(picks.map(id=>({athlete:id,salary:salaryOf(athleteById(id)!)})));await saveMarket({catalog:market.catalog,selection:[],roster:[...picks]},true,fin);}
   catch(e){setFailure(e instanceof Error?e.message:String(e));setMarket(market);}finally{setBusy(false);}
  }
  async function wipe(){
   if(!confirmReset)return;
-  try{await queue.current;await reset(db.current!);rev.current=0;setOrg(null);setMarket(null);setDraft(emptyDraft());setNotice('Carreira apagada. Você pode criar uma nova organização.');setConfirmReset(false);}
+  try{await queue.current;await reset(db.current!);rev.current=0;setOrg(null);setMarket(null);setFinance(null);setDraft(emptyDraft());setNotice('Carreira apagada. Você pode criar uma nova organização.');setConfirmReset(false);}
   catch(e){setFailure(e instanceof Error?e.message:String(e));}
  }
  const [confirmReset,setConfirmReset]=useState(false);
@@ -81,7 +85,7 @@ export default function App(){
  return <main className="b3">
   <header className="b3-top"><span className="b3-brand">TTT <small>Towards The Top · Beta 3.0 First Journey</small></span></header>
   {notice&&<div className="b3-note" role="status">{notice} <button className="b3-link" onClick={()=>setNotice('')}>Dispensar</button></div>}
-  {org&&market&&!market.roster?<><MarketScreen org={org} selection={market.selection} onChange={select} onConfirm={hire} busy={busy} failure={failure}/><div className="b3-row b3-reset"><ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/></div></>:org&&market?.roster?<Command org={org} roster={market.roster} wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset} failure={failure}/>:
+  {org&&market&&!market.roster?<><MarketScreen org={org} selection={market.selection} onChange={select} onConfirm={hire} busy={busy} failure={failure}/><div className="b3-row b3-reset"><ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/></div></>:org&&market?.roster?<Command org={org} roster={market.roster} finance={finance} wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset} failure={failure}/>:
    <Wizard draft={draft} edit={edit} confirm={confirm} busy={busy} failure={failure}/>}
   <footer className="b3-sign"><b>MYXEN STUDIOS</b> · Beyond Worlds. Beyond Imagination.</footer>
  </main>;
@@ -94,7 +98,7 @@ function ResetBox({wipe,confirmReset,setConfirmReset}:{wipe:()=>void;confirmRese
  </>;
 }
 
-function Command({org,roster,wipe,confirmReset,setConfirmReset,failure}:{org:Organization;roster:string[];wipe:()=>void;confirmReset:boolean;setConfirmReset:(v:boolean)=>void;failure:string}){
+function Command({org,roster,finance,wipe,confirmReset,setConfirmReset,failure}:{org:Organization;roster:string[];finance:Finance|null;wipe:()=>void;confirmReset:boolean;setConfirmReset:(v:boolean)=>void;failure:string}){
  const c=countryById(org.country)!;
  return <><section className="b3-card b3-command" aria-labelledby="cmd-title">
   <Emblem emblem={org.emblem} size={120} label={`Emblema de ${org.name}`}/>
@@ -107,11 +111,12 @@ function Command({org,roster,wipe,confirmReset,setConfirmReset,failure}:{org:Org
     <div><dt>Divisão</dt><dd>Tier 3 · Challenger</dd></div>
     <div><dt>Substitui</dt><dd>NIGHTFALL ({org.replaces})</dd></div>
    </dl>
-   <p className="b3-muted">Sua organização está criada e salva neste navegador. Calendário, economia e competições chegam nos próximos incrementos.</p>
+   <p className="b3-muted">Sua organização está criada e salva neste navegador. Calendário e competições chegam nos próximos incrementos.</p>
    {failure&&<p className="b3-err" role="alert">{failure}</p>}
    <ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/>
   </div>
  </section>
+ {finance&&<FinancePanel finance={finance}/>}
  <Roster ids={roster}/></>;
 }
 
