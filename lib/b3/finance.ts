@@ -26,18 +26,18 @@ export function processPayments(f:Finance,asOf:string):{finance:Finance;paid:num
  return {finance:{...f,ledger,balance:ledger.reduce((n,e)=>n+e.amount,0)},paid:add.length};
 }
 export interface Status {balance:number;due:number;available:number;insufficient:boolean;}
-/** Balance, payments still due on existing contracts, and what is left after them. Insufficient = the balance cannot cover what is already contracted. */
+/** Balance, payments still due on existing contracts, and what is left after them. Insufficient = the configured basis is negative: effective cash by default, or cash minus payments still due in the alternative mode. */
 export function status(f:Finance,cfg:EconomyConfig=ECONOMY):Status{
  const ids=new Set(f.ledger.map(e=>e.id));
  const due=f.contracts.reduce((n,c)=>n+c.installments.reduce((m,p,i)=>m+(ids.has(entryId(c,i))?0:p.amount),0),0);
  const available=f.balance-due,basis=cfg.restriction==='cash'?f.balance:available;
  return {balance:f.balance,due,available,insufficient:basis<0};
 }
-/** Rule for new commitments. Mandatory participations and existing contracts are always preserved; a voluntary one (hiring, investment, optional registration) needs the base to cover its cost. No bankruptcy, no automatic dismissal. */
+/** Rule for new commitments. Mandatory participations and existing contracts are always preserved; a voluntary one (hiring, investment, optional registration) is allowed while the configured base (effective cash by default) covers its cost. A projected deficit alone never blocks. No bankruptcy, no automatic dismissal. */
 export function canCommit(f:Finance,cost:number,kind:'voluntary'|'mandatory',cfg:EconomyConfig=ECONOMY):{allowed:boolean;reason:string|null}{
  if(kind==='mandatory')return {allowed:true,reason:null};
  const s=status(f,cfg),base=cfg.restriction==='cash'?s.balance:s.available;
- if(base<cost)return {allowed:false,reason:s.insufficient?'Saldo insuficiente para os contratos já assumidos: novos compromissos voluntários estão suspensos.':'Saldo insuficiente para este compromisso voluntário.'};
+ if(base<cost)return {allowed:false,reason:s.insufficient?'Caixa insuficiente: novos compromissos voluntários estão bloqueados. Contratos existentes e participações obrigatórias são preservados.':'Caixa insuficiente para esta operação voluntária.'};
  return {allowed:true,reason:null};
 }
 /** Full consistency check used when a save is loaded. Returns a reason or null. */

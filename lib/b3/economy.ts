@@ -18,7 +18,7 @@ export interface EconomyConfig {
  bands:Band[];
  /** Informative management profiles by percentage of the initial capital committed over the whole contract. First rule whose minPercent is reached wins. */
  profiles:ProfileRule[];
- /** Which measure restricts new VOLUNTARY commitments: 'available' = balance minus payments still due; 'cash' = balance only. */
+ /** Which measure restricts new VOLUNTARY commitments. Default 'cash' (Direction 18/12): effective cash on hand, future salaries are NOT reserved in advance; the projected deficit only raises alerts. 'available' (balance minus payments still due) is kept as an alternative for tests. */
  restriction:'available'|'cash';
 }
 const month:Payment[]=[
@@ -33,7 +33,7 @@ export const ECONOMY:EconomyConfig={
  profiles:[
   {id:'A',label:'All-in Competitivo',minPercent:100},{id:'B',label:'Ambicioso',minPercent:90},{id:'C',label:'Equilibrado',minPercent:85},{id:'D',label:'Econômico',minPercent:0},
  ],
- restriction:'available',
+ restriction:'cash',
 };
 
 /** Integer division rounded half up (positive operands). The only monetary rounding of the game. */

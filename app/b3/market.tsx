@@ -137,7 +137,8 @@ export function FinancePanel({finance}:{finance:Finance}){
   <h2 id="fin-title">Finanças</h2>
   <div className="b3-fin"><span>Capital inicial <b>{cr(finance.capital)}</b></span><span>Saldo <b>{cr(st.balance)}</b></span><span>Folha <b>{cr(payroll)}</b>/mês</span>
    <span>Custo contratual <b>{cr(cost)}</b> ({pct.toLocaleString('pt-BR')}%)</span><span>A pagar <b>{cr(st.due)}</b></span><span className={st.available<0?'b3-neg':''}>Disponível após contratos <b>{cr(st.available)}</b></span></div>
-  {st.insufficient&&<p className="b3-err" role="status">Saldo insuficiente para os contratos já assumidos: novos compromissos voluntários ficam suspensos. Contratos existentes são preservados.</p>}
+  {st.insufficient?<p className="b3-err" role="status">Caixa insuficiente: novos compromissos voluntários estão bloqueados. Contratos existentes e participações obrigatórias são preservados.</p>
+   :st.available<0&&<p className="b3-alerts" role="status">Alerta: os salários futuros superam o caixa atual (déficit projetado sem receitas). Operações voluntárias que o caixa disponível paga continuam permitidas.</p>}
   <p className="b3-muted b3-small">Pagamentos de 31/01, 28/02 e 12/03. O calendário jogável ainda não processa pagamentos nesta versão; a lógica está testada isoladamente.</p>
   <details className="b3-ai"><summary>Extrato ({finance.ledger.length} movimentações)</summary><ul>{finance.ledger.map(e=><li key={e.id}>{dayMonth(e.date)} · {e.memo}{e.athlete?` · ${athleteById(e.athlete)?.nick??e.athlete}`:''}: <b>{cr(e.amount)}</b></li>)}</ul></details>
  </section>;

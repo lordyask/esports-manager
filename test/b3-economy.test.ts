@@ -96,16 +96,22 @@ test('payments are processed on their dates, never twice, in any order',()=>{
  assert.equal(new Set(direct.ledger.map(e=>e.id)).size,direct.ledger.length);
  assert.equal(f.balance,f.capital);assert.equal(f.ledger.length,1);// input untouched
 });
-test('Modelo B: voluntary commitments restricted on insufficiency; mandatory ones and contracts preserved',()=>{
+test('Modelo B: default is effective cash; a projected deficit alerts but does not block; mandatory and existing obligations preserved',()=>{
+ assert.equal(ECONOMY.restriction,'cash');
  const free=marketFor(CATALOG,'north').free,top=[...free].sort((a,b)=>sal(b)-sal(a)).slice(0,5),f=fin(top),s=status(f);
- assert.ok(s.insufficient&&s.available<0&&s.balance===ECONOMY.capital);
- assert.equal(canCommit(f,1,'voluntary').allowed,false);assert.match(canCommit(f,1,'voluntary').reason!,/suspensos/);
- assert.equal(canCommit(f,10**9,'mandatory').allowed,true);
- assert.equal(f.contracts.length,5);// nothing is dismissed or removed
- const cheap=[...free].sort((a,b)=>sal(a)-sal(b)).slice(0,5),g=fin(cheap),sg=status(g);
- assert.ok(!sg.insufficient&&sg.available>0);assert.equal(canCommit(g,sg.available,'voluntary').allowed,true);assert.equal(canCommit(g,sg.available+1,'voluntary').allowed,false);
- assert.equal(canCommit(g,0,'voluntary',{...ECONOMY,restriction:'cash'}).allowed,true);
- // payments reduce what is available only through the ledger, never twice
+ assert.ok(s.available<0&&s.balance===ECONOMY.capital&&!s.insufficient);// deficit projected, cash intact
+ assert.equal(canCommit(f,1000,'voluntary').allowed,true);assert.equal(canCommit(f,ECONOMY.capital,'voluntary').allowed,true);
+ assert.equal(canCommit(f,ECONOMY.capital+1,'voluntary').allowed,false);assert.match(canCommit(f,ECONOMY.capital+1,'voluntary').reason!,/Caixa insuficiente/);
+ assert.equal(canCommit(f,10**9,'mandatory').allowed,true);assert.equal(f.contracts.length,5);
+ // alternative configuration (not the default): future salaries are reserved
+ const alt={...ECONOMY,restriction:'available' as const},sa=status(f,alt);
+ assert.ok(sa.insufficient);assert.equal(canCommit(f,1,'voluntary',alt).allowed,false);assert.match(canCommit(f,1,'voluntary',alt).reason!,/bloqueados/);assert.equal(canCommit(f,1e9,'mandatory',alt).allowed,true);
+ const cheap=[...free].sort((a,b)=>sal(a)-sal(b)).slice(0,5),g=fin(cheap),sg=status(g,alt);
+ assert.equal(canCommit(g,sg.available,'voluntary',alt).allowed,true);assert.equal(canCommit(g,sg.available+1,'voluntary',alt).allowed,false);
+ // effective cash insufficiency: payments really debited exceed the cash
+ const broke=processPayments(fin(top),'2027-03-12').finance,sb=status(broke);
+ assert.ok(broke.balance<0&&sb.insufficient);assert.equal(canCommit(broke,1,'voluntary').allowed,false);assert.equal(canCommit(broke,1,'mandatory').allowed,true);
+ assert.equal(broke.contracts.length,5);assert.equal(financeProblem(broke,top),null);
  const paid=processPayments(g,'2027-03-12').finance,sp=status(paid);assert.equal(sp.due,0);assert.equal(sp.available,sg.available);
 });
 test('save: finance persists and is recovered; tampering and missing finance are refused',async()=>{
