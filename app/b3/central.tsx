@@ -11,6 +11,7 @@ import {status,totalCost} from '../../lib/b3/finance';
 import type {Finance} from '../../lib/b3/finance';
 import {marketFor} from '../../lib/b3/market';
 import Emblem from './emblem';
+import Training from './training';
 import {FinancePanel,Roster} from './market';
 import './central.css';
 
@@ -95,7 +96,7 @@ export default function Central({org,roster,finance,failure,reset}:{org:Organiza
     <section className="u-glass u-train" aria-labelledby="u-tr-t">
      <div className="u-rowb"><h2 id="u-tr-t" className="u-h">Treinamento</h2><Soon/></div>
      <div className="u-ring" aria-hidden="true"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="#221C38" strokeWidth="8"/></svg><b>0</b></div>
-     <div className="u-sub u-center">Treinamento diário da equipe chega em um próximo incremento</div>
+     <div className="u-sub u-center">Planeje descanso, agentes e atributos. Sem efeito nos atletas nesta versão.</div>
      <button className="u-btn u-primary" onClick={()=>setTab('treinamento')}>Ver Centro de treinamento →</button>
     </section>
 
@@ -111,7 +112,7 @@ export default function Central({org,roster,finance,failure,reset}:{org:Organiza
    {tab==='elenco'&&<><div className="u-glass u-bar-info"><h1 className="u-h1">Meu elenco</h1><span>5 atletas · Folha mensal <b>{fmt(payroll)} cr</b> · Idade média <b>{(ath.reduce((n,a)=>n+a.age,0)/(ath.length||1)).toFixed(0)} anos</b></span></div><Roster ids={roster}/></>}
    {tab==='financas'&&<Finance finance={finance} org={org}/>}
    {tab==='calendario'&&<Calendar finance={finance}/>}
-   {tab==='treinamento'&&<Locked title="Centro de treinamento" tag="Em desenvolvimento" lead="Ranked, treinamento de agentes, scrim, amistoso, atributos e descanso." items={['Ranked','Treinamento de agentes','Scrim','Amistoso','Treinamento de atributos','Descanso da equipe']}/>}
+   {tab==='treinamento'&&<Training ath={ath} rivals={rivals.map(r=>r.name)}/>}
    {tab==='mercado'&&<Locked title="Mercado de atletas" tag="Em breve" lead="Janela de transferências fechada na Beta 3.0." items={['Atletas livres','Lista de interesse','Negociações']}/>}
    {tab==='staff'&&<Locked title="Staffing Hub" tag="Em breve" lead="Sistema de staff indisponível na Beta 3.0." items={['Comissão técnica','Análise de desempenho','Contratações']}/>}
    <div className="u-foot">{reset}</div>

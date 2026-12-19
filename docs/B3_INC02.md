@@ -40,3 +40,8 @@ Decisões da Direção: capital 40.000 cr, fórmula salarial M2 (`clamp(round50(
 - Dados reais: organização, emblema, elenco, saldo, folha, perfil, classificação por OVR médio dos 6 clubes da conferência, folha salarial e pagamentos agendados.
 - Sem sistema ainda (marcados "Em desenvolvimento"/"Em breve"): partidas, competição oficial, treinamento, avançar dia, notificações, Mercado e Staff.
 - Mockups dizem "NEXUS"; a interface usa "TTT".
+
+## INC-03 Treinamento, estrutura (19/12/2026, lab-0011)
+- Hub com 6 modos (Ranked, Agentes, Scrim, Amistoso, Atributos, Descanso) em `app/b3/training.tsx` e regras em `lib/b3/training.ts`.
+- Decisão do Game Director: só estrutura, sem efeito. Nada altera atributos, OVR, estamina ou finanças.
+- Registram plano (só na sessão, sem salvar): Agentes, Atributos e Descanso. Ranked, Scrim e Amistoso dependem das partidas e ficam desativados.
