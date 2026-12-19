@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import type {ReactNode} from 'react';
 import {CONFERENCES,countryById,flag} from '../../lib/b3/countries';
-import {FOUNDERS} from '../../lib/b3/organization';
+import {FOUNDERS,replacedSlot} from '../../lib/b3/organization';
 import type {Organization} from '../../lib/b3/organization';
 import {ATHLETES,CATALOG,athleteById} from '../../lib/b3/catalog';
 import {ovr,ovrShown} from '../../lib/b3/athletes';
@@ -15,6 +15,8 @@ import Training from './training';
 import {CalendarView,Inbox} from './calendar-view';
 import {Competitions} from './competitions';
 import {DAYS,dm,nextOfficial} from '../../lib/b3/calendar';
+import {fixtures,fixturesOnDay,standings} from '../../lib/b3/standings';
+import type {Competition} from '../../lib/b3/standings';
 import {blocker,unread} from '../../lib/b3/clock';
 import type {Clock,Message} from '../../lib/b3/clock';
 import {FinancePanel,Roster} from './market';
@@ -37,12 +39,17 @@ const fmt=(n:number)=>n.toLocaleString('pt-BR');
 const Icon=({d,size=22}:{d:string;size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
 const Soon=({children='Em desenvolvimento'}:{children?:string})=><span className="u-soon">{children}</span>;
 
-export default function Central({org,roster,finance,clock,inbox,onAdvance,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];onAdvance:()=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
+export default function Central({org,roster,finance,clock,inbox,competition,onSimulate,progress,onAdvance,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;onSimulate:()=>void;progress:string;onAdvance:()=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
  const [tab,setTab]=useState<Tab>('central');
  const [inboxOpen,setInboxOpen]=useState(false);
  const [compOpen,setCompOpen]=useState(false);
  const TODAY=clock.day,block=blocker(clock),ended=TODAY>=SEASON_DAYS,upcoming=nextOfficial(TODAY),n=unread(inbox);
  const go=(t:Tab)=>{setInboxOpen(false);setCompOpen(false);setTab(t);};
+ const myId=replacedSlot(org.conference),nameOf=(id:string)=>id===myId?org.name:FOUNDERS.find(f=>f.slot===id)?.name??id;
+ const playedIds=new Set(competition.results.map(r=>r.id)),nextFx=fixtures(org.conference).find(f=>(f.a===myId||f.b===myId)&&!playedIds.has(f.id));
+ const opponent=nextFx?(nextFx.a===myId?nextFx.b:nextFx.a):null,simPending=!!block&&fixturesOnDay(TODAY).length>0;
+ const recent=competition.results.filter(r=>r.human).slice(-5).map(r=>r.winner===myId);
+ const sport=competition.results.some(r=>r.conf===org.conference)?standings(org.conference,competition.results):null;
  const ath=roster.map(id=>athleteById(id)).filter((a):a is NonNullable<typeof a>=>!!a);
  const payroll=finance?finance.contracts.reduce((n,c)=>n+c.salary,0):ath.reduce((n,a)=>n+salaryOf(a),0);
  const balance=finance?finance.balance:ECONOMY.capital;
@@ -68,15 +75,16 @@ export default function Central({org,roster,finance,clock,inbox,onAdvance,onRead
 
   <div className="u-main" id="conteudo">
    {failure&&<p className="b3-err" role="alert">{failure}</p>}
-   {block&&<div className="u-glass u-block" role="status"><b>Partida oficial pendente</b><span>{block.title} · {dm(block.day)}. A simulação de partidas chega no próximo incremento; até lá o relógio fica parado aqui.</span></div>}
-   {compOpen&&<Competitions org={org} roster={roster} clock={clock} onClose={()=>setCompOpen(false)}/>}
+   {block&&<div className="u-glass u-block" role="status"><b>Partida oficial pendente</b><span>{block.title} · {dm(block.day)}. {simPending?'Use "Simular rodada (provisório)" no cartão Próxima partida. A partida jogada pelo manager chega no INC-06.':'O relógio fica parado aqui até o próximo incremento.'}</span></div>}
+   {progress&&<p className="u-sub" role="status">{progress}</p>}
+   {compOpen&&<Competitions org={org} roster={roster} clock={clock} competition={competition} onClose={()=>setCompOpen(false)}/>}
    {inboxOpen&&<Inbox inbox={inbox} onReadAll={onReadAll} onClose={()=>setInboxOpen(false)}/>}
    {tab==='central'&&!compOpen&&<div className="u-grid">
     <section className="u-glass u-org" aria-labelledby="u-org-t">
      <h2 id="u-org-t" className="u-h">Sua organização</h2>
      <div className="u-emblem"><span aria-hidden="true" className="u-aura"/><Emblem emblem={org.emblem} size={120} label={`Emblema de ${org.name}`}/></div>
      <div><div className="u-name">{org.name} <span className="b3-tag">{org.tag}</span></div><div className="u-sub">{flag(c.iso)} {c.name} · Conferência {conf.name}</div><div className="u-sub">Tier 3 · Substitui NIGHTFALL ({org.replaces})</div></div>
-     <div className="u-recent"><div className="u-sub">Desempenho recente</div><div className="u-form" aria-label="Sem partidas disputadas">{[0,1,2,3,4].map(i=><span key={i}>–</span>)}</div><div className="u-sub">Nenhuma partida disputada ainda</div></div>
+     <div className="u-recent"><div className="u-sub">Desempenho recente</div><div className="u-form" aria-label={recent.length?`Últimas séries: ${recent.map(w=>w?'vitória':'derrota').join(', ')}`:'Sem partidas disputadas'}>{[0,1,2,3,4].map(i=>{const w=recent[i];return <span key={i} className={w===undefined?'':w?'w':'l'}>{w===undefined?'–':w?'V':'D'}</span>;})}</div><div className="u-sub">{recent.length?`${recent.filter(Boolean).length} vitória(s) em ${recent.length} série(s)`:'Nenhuma partida disputada ainda'}</div></div>
      <button className="u-link" onClick={()=>go('elenco')}>Ver elenco →</button>
     </section>
 
@@ -87,17 +95,19 @@ export default function Central({org,roster,finance,clock,inbox,onAdvance,onRead
      <div className="u-vs">
       <div className="u-team"><Emblem emblem={org.emblem} size={104} label={`Emblema de ${org.name}`}/><span>{org.name}</span></div>
       <span className="u-vs-t" aria-hidden="true">VS</span>
-      <div className="u-team u-rival"><svg width="104" height="104" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4L92 50 50 96 8 50Z" fill="#191529" stroke="#5B8CFF" strokeWidth="2"/><path d="M50 18L78 50 50 82 22 50Z" fill="#1E2A5E"/></svg><span>Adversário a definir</span></div>
+      <div className="u-team u-rival"><svg width="104" height="104" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4L92 50 50 96 8 50Z" fill="#191529" stroke="#5B8CFF" strokeWidth="2"/><path d="M50 18L78 50 50 82 22 50Z" fill="#1E2A5E"/></svg><span>{opponent&&nextFx&&nextFx.day===upcoming?.day?nameOf(opponent):'Adversário a definir'}</span></div>
      </div>
-     <div className="u-sub u-center">O adversário é definido quando as séries forem geradas</div>
-     <div className="u-actions"><button className="u-btn" disabled>Analisar adversário</button><button className="u-btn u-primary" disabled>Preparar partida</button></div>
+     <div className="u-sub u-center">{opponent&&nextFx&&nextFx.day===upcoming?.day?'Confronto definido pelo calendário da Challenger League':'Sem confronto agendado'}</div>
+     <div className="u-actions"><button className="u-btn" disabled>Analisar adversário</button><button className="u-btn" disabled>Preparar partida</button><button className="u-btn u-primary" disabled={!simPending||busy} aria-disabled={!simPending||busy} onClick={onSimulate}>{busy&&progress?'Simulando…':'Simular rodada (provisório)'}</button></div>
+     {simPending&&<div className="u-sub u-center">Simulação automática com o repertório provisório. Não é a experiência estratégica definitiva.</div>}
     </section>
 
     <section className="u-glass u-comp" aria-labelledby="u-comp-t">
      <h2 id="u-comp-t" className="u-h">Competição atual</h2>
      <div className="u-lav">Conferência {conf.name}</div>
-     <ol className="u-table" aria-label="Organizações da conferência por OVR médio do elenco">{table.map((r,i)=><li key={r.tag} className={r.me?'me':''}><span>{i+1}</span><b>{r.name}</b><em>OVR {r.ovr.toFixed(1).replace('.',',')}</em></li>)}</ol>
-     <div className="u-sub">Ordenado pelo OVR médio do elenco. Classificação oficial em desenvolvimento.</div>
+     {sport?<ol className="u-table" aria-label="Classificação esportiva da conferência">{sport.map(r=><li key={r.id} className={r.id===myId?'me':''}><span>{r.tied?`${r.rank}*`:r.rank}</span><b>{nameOf(r.id)}</b><em>{r.wins}V {r.losses}D</em></li>)}</ol>
+     :<ol className="u-table" aria-label="Ranking de força por OVR médio do elenco">{table.map((r,i)=><li key={r.tag} className={r.me?'me':''}><span>{i+1}</span><b>{r.name}</b><em>OVR {r.ovr.toFixed(1).replace('.',',')}</em></li>)}</ol>}
+     <div className="u-sub">{sport?'Classificação esportiva (Challenger League). * posição compartilhada.':'Ranking de força por OVR médio. Ainda não é classificação esportiva: não há séries disputadas.'}</div>
      <button className="u-link" onClick={()=>setCompOpen(true)}>Ver competições e rankings →</button>
     </section>
 

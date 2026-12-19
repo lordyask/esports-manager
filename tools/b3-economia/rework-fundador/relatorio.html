@@ -1,0 +1,46 @@
+<html><body>
+<h1>TTT — Rework Econômico Fundador: relatório de validação técnica</h1>
+<p>Status: pesquisa em ambiente isolado (commit 7eff804, branch beta-3.0). Nada integrado ao jogo, LAB, LIVE ou main (main continua b80d12e). Catálogo v0.2 corrigido preservado integralmente (85 atletas). Capital 40.000 cr. Despesas definidas e hipóteses exploratórias separadas; cenários sem receita.</p>
+<h2>1. Fórmula recomendada (M2 afim ajustada)</h2>
+<p>escore = 12·(OVR−54) + 5·(potencial−80); salário = clamp(arredondar50(3150 + 15,5·escore), 2.000, 5.000). Usa só OVR e potencial com constantes fixas, então não muda se o catálogo mudar. Mantém a relação 12/5 pedida.</p>
+<h2>2. Tabela dos 85 atletas</h2>
+<p>Arquivo salarios-fundador-v0.2.csv. Faixas resultantes: Econômico 13, Regular 19, Valorizado 28, Destaque 17, Elite do Tier 3 8. Média 3.352; 5 atletas no piso 2.000 e 4 no teto 5.000.</p>
+<h2>3. Modelos comparados (85 atletas; alvo 15/25/30/20/10%)</h2>
+<table border="1" cellpadding="3">
+<tr><th>Modelo</th><th>Faixas obtidas %</th><th>Erro total</th><th>Observação</th></tr>
+<tr><td>M1 afim bruto (reescala 2000–5000)</td><td>2/9/42/39/7</td><td>62 p.p.</td><td>Rejeitado: concentra em Valorizado/Destaque</td></tr>
+<tr><td>M2 afim ajustado (RECOMENDADO)</td><td>15/22/33/20/9</td><td>6 p.p.</td><td>Recomendado; 0 inversões; correlação OVR 0,58 / pot 0,65</td></tr>
+<tr><td>M3 curva (γ=1,5)</td><td>7/26/41/20/6</td><td>24 p.p.</td><td>Rejeitado</td></tr>
+<tr><td>M4 quantil</td><td>14/25/31/20/11</td><td>2 p.p.</td><td>Melhor encaixe, mas depende da população e gera empates/dominados; só referência</td></tr>
+</table>
+<h2>4. Perfis A/B/C/D (comprometimento = folha mensal × 2,3871 ÷ 40.000)</h2>
+<p>Com os limites propostos (110/90/70%), a distribuição NÃO é significativa: A e D são caudas raras. Todos os 142.506 quintetos de cada alternativa, % A/B/C/D: Norte 2,0 / 65,3 / 32,5 / 0,1; Sul 0,7 / 60,5 / 38,6 / 0,1. Quintetos completos (papéis distintos + IGL): Norte 1,2/74,9/23,9/0,0; Sul 0,8/64,6/34,5/0,1. Motivo: o mercado livre não tem atletas da faixa Elite (salário máximo 4.150 Norte / 4.100 Sul) e a folha dos quintetos se concentra (mediana de comprometimento 0,92–0,94).</p>
+<p><b>Alternativa recalibrada (A &gt;=100%, B 90 a &lt;100%, C 85 a &lt;90%, D &lt;85%):</b> todos os quintetos Norte 22,5 / 44,9 / 17,9 / 14,7; Sul 15,6 / 45,6 / 20,9 / 17,8. Completos Norte 24,8/51,2/14,9/9,1; Sul 18,1/47,3/19,7/14,9. Menor perfil &gt;= 9%. Os limites 100/95/90 também foram avaliados (cerca de 22/22/23/33), mas aproximam demais os perfis e afastam Norte e Sul em até 10,6 p.p.</p>
+<p><b>Sensibilidade ao calendário de pagamento</b> (muito alta, limite estrutural): com 2 pagamentos (F=2) quase tudo cai em C/D (limites da Direção: 84% C); com 3 pagamentos cheios (F=3) 72–77% caem em A. Calendário-base (31/01, 28/02, 12/03 proporcional 12/31, F=2,3871) é HIPÓTESE minha: duração do contrato e datas de pagamento ainda não estão definidas.</p>
+<h2>5. Exemplos reais de quintetos (Norte, limites da Direção; todos os exemplos em exemplos-quintetos.csv)</h2>
+<table border="1" cellpadding="3">
+<tr><th>Perfil</th><th>Foco</th><th>OVR / pot médios</th><th>Folha mensal</th><th>Compr.</th><th>Saldo final (sem receita)</th><th>Receita necessária</th></tr>
+<tr><td>A</td><td>OVR</td><td>57,2 / 79,4</td><td>18.450</td><td>110%</td><td>−4.041</td><td>4.041</td></tr>
+<tr><td>B</td><td>OVR</td><td>57,6 / 78,2</td><td>18.350</td><td>110%</td><td>−3.803</td><td>3.803</td></tr>
+<tr><td>B</td><td>potencial</td><td>51,0 / 89,0</td><td>16.450</td><td>98%</td><td>732</td><td>0</td></tr>
+<tr><td>C</td><td>OVR</td><td>56,6 / 71,8</td><td>15.000</td><td>90%</td><td>4.193</td><td>0</td></tr>
+<tr><td>D</td><td>OVR</td><td>54,0 / 68,4</td><td>11.450</td><td>68%</td><td>12.667</td><td>0</td></tr>
+</table>
+<p>Caixa por data (A, Norte): 31/01 21.550; 28/02 3.100; 12/03 −4.042 — o saldo fica negativo só na última data. Se existir uma operação mensal de 2.000 (HIPÓTESE, não é despesa definida), a necessidade de receita sobe para 8.816 (A) e C passa a precisar de 580. Elenco e nomes completos por perfil estão no CSV.</p>
+<h2>6. Sustentabilidade jogador e IA (sem receita, capital 40.000)</h2>
+<p>7 de 11 clubes de IA no Norte (8 de 11 no Sul) fecham com saldo negativo. Maiores: JAGUAR 127% (−10.606, negativo já em 28/02), BREAKWATER 119% (−7.741), RECKON 110%, DEAD SIGNAL 107%. Só WHITE RIDGE (83%), EQUINOX e CROSSWAKE fecham confortáveis. Os atletas de topo estão nas IAs, não no mercado livre. Para o jogador, 22% (Norte) / 16% (Sul) dos quintetos entram em déficit sem receita.</p>
+<h2>7. Riscos, inconsistências e ajustes recomendados</h2>
+<ul>
+<li>Limites 70/90/110% não produzem perfis significativos: adotar 85/90/100 (ou calibrar após definir calendário). Os perfis são informativos, então o ajuste é seguro.</li>
+<li>Calendário de pagamentos e duração do contrato precisam ser definidos antes de qualquer implementação (muda os perfis de forma radical).</li>
+<li>Mercado livre sem faixa Elite: a faixa 4.500–5.000 existe só nas IAs; decidir se é intencional.</li>
+<li>7–8 de 11 IAs deficitárias: definir receita/capital das IAs ou tratá-las fora do mesmo ciclo de caixa (sem alterar o capital do jogador).</li>
+<li>"Alto gasto não garante resultado" só vale fracamente: apenas aprox. 1% dos quintetos A têm OVR&lt;54 (correlação folha–OVR médio 0,58). Gastar mais quase sempre compra mais OVR.</li>
+<li>Equidade Norte/Sul: diferença de até 4,8–6,1 p.p. nos perfis B/C (10,3–10,6 p.p. nos completos); folha mediana difere 250.</li>
+<li>Atletas vantajosos (índice de duelo × salário): Slipstream 2.200, Orion 2.700, Vigia 3.100, Lente 2.750, Ráfaga 2.650. Desvantajosos: Quasar e Âmbar (Support OVR 55/pot 90, 4.100), Kaelis, Warden, Norte.</li>
+<li>2 empates por arredondamento geram 1 par dominado em M2 (aceitável).</li>
+</ul>
+<h2>8. Parecer: viabilidade dos 40.000 cr e do Modelo B</h2>
+<p>40.000 cr é viável para o jogador: a mediana dos quintetos usa aprox. 94% do capital, 78% dos quintetos fecham sem receita extra, e há alternativas de todos os perfis. Torna-se estrutural para as IAs, que precisam de receita ou capital próprio. O Modelo B é tecnicamente viável: exige estado financeiro (saldo, extrato, contratos com salário e prazo), regra pura canCommit(estado, custo) para compromissos voluntários, projeção contratual na seleção e novo schema de save. Nenhuma dessas peças foi implementada.</p>
+<p>Decisões necessárias da Direção: (1) fórmula M2; (2) limites dos perfis; (3) calendário/duração do contrato; (4) tratamento financeiro das IAs.</p>
+</body></html>

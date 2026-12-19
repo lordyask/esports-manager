@@ -75,3 +75,5 @@
 .u-tbl tr.u-me th,.u-tbl tr.u-me td{background:rgb(139 92 246 / .22)}.u-tbl caption{text-align:left;padding:6px 0}
 .u-classes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}.u-classes li{border:1px solid #221c38;background:#120f1f;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}.u-classes b{font:600 13px var(--font-sora),sans-serif}.u-classes small{color:var(--muted);font-size:11px}
 .u-select{margin-left:8px;min-height:40px;border-radius:10px;border:1px solid #2a2342;background:#120f1f;color:var(--text);padding:0 10px}
+.u-form span.w{border:1px solid #6ccba0;color:#6ccba0;background:rgb(108 203 160 / .12)}.u-form span.l{border:1px solid #f0929b;color:#f0929b;background:rgb(240 146 155 / .12)}
+.u-note-ok{color:var(--ok)}
