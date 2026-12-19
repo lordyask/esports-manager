@@ -4,7 +4,7 @@ import {IDBFactory} from 'fake-indexeddb';
 import {COUNTRIES,countriesOf,countryById,flag} from '../lib/b3/countries.ts';
 import {FOUNDERS,confirmOrganization,emptyDraft,nameProblem,tagProblem,cleanTag,validOrganization,stepProblem} from '../lib/b3/organization.ts';
 import type {Draft} from '../lib/b3/organization.ts';
-import {decodeSave,emptyData,encodeSave,newMarket} from '../lib/b3/save.ts';
+import {decodeSave,emptyData,encodeSave,newMarket,newProgress} from '../lib/b3/save.ts';
 import {commit,load,openDb,reset} from '../lib/b3/store.ts';
 
 const FOUNDER_COUNTRY:Record<string,string>={'N-T3-01':'us','N-T3-02':'us','N-T3-03':'ca','N-T3-04':'mx','N-T3-05':'mx','N-T3-06':'pa','S-T3-01':'br','S-T3-02':'ar','S-T3-03':'co','S-T3-04':'uy','S-T3-05':'ec','S-T3-06':'py'};
@@ -42,19 +42,19 @@ test('confirm builds a Tier 3 organization replacing the NIGHTFALL slot of the c
  assert.deepEqual(Object.keys(o).sort(),['conference','country','emblem','name','replaces','tag','tier']);// no invented economy or roster
 });
 test('save digest, schema and tampering',()=>{
- const text=encodeSave({draft:good(),organization:null,market:null,finance:null},'t');
+ const text=encodeSave({...emptyData(),draft:good()},'t');
  assert.equal(decodeSave(text).data.draft?.name,'Black Lynx');
  assert.throws(()=>decodeSave(text.replace('Black Lynx','Black Lynz')),/modificado/);
- assert.throws(()=>decodeSave(text.replace('"schema":9','"schema":6')),/anterior/);
+ assert.throws(()=>decodeSave(text.replace('"schema":10','"schema":6')),/anterior/);
  assert.throws(()=>decodeSave('{'),/ilegível/);
 });
 test('persistence: draft survives reopen, confirm is atomic, stale revision refused',async()=>{
  const idb=new IDBFactory();let db=await openDb('t',idb);
  let l=await load(db);assert.equal(l.status,'empty');
- let rev=await commit(db,{draft:good(),organization:null,market:null,finance:null},0,'b');db.close();
+ let rev=await commit(db,{...emptyData(),draft:good()},0,'b');db.close();
  db=await openDb('t',idb);l=await load(db);assert.equal(l.status,'ok');assert.equal(l.data.draft?.tag,'blx');assert.equal(l.revision,rev);
  await assert.rejects(commit(db,emptyData(),0,'b'),/Outra aba/);
- rev=await commit(db,{draft:null,organization:confirmOrganization(good()),market:newMarket(),finance:null},rev,'b');
+ rev=await commit(db,{...emptyData(),organization:confirmOrganization(good()),market:newMarket(),...newProgress(confirmOrganization(good()))},rev,'b');
  l=await load(db);assert.equal(l.data.draft,null);assert.equal(l.data.organization?.name,'Black Lynx');
  await reset(db);assert.equal((await load(db)).status,'empty');
 });

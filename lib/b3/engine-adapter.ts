@@ -1,0 +1,44 @@
+import {MECHANICS} from '../../src/content.ts';
+import {AGENTS} from '../../src/abilities.ts';
+import type {Agent} from '../../src/abilities.ts';
+import type {Attributes} from '../../src/rules.ts';
+import type {Profile,TeamPlan} from '../../src/tactical-types.ts';
+import {createMap} from '../../src/map.ts';
+import {advanceSession,automaticBuys} from '../game.ts';
+import type {Session} from '../game.ts';
+import type {Athlete} from './athletes.ts';
+
+/**
+ * INC-04 technical proof. Connects the founding catalog (v0.2) to the existing Beta 2 engine WITHOUT changing the engine.
+ * Extension points used: `Profile` (input), `createMap`, `advanceSession` with a `RoundCommand` carrying a `TeamPlan` per side.
+ * Strategy selection is intentionally external (`plans`), because the strategy system is being redesigned.
+ */
+const ROLE:Record<Athlete['role'],NonNullable<Profile['role']>>={Entry:'Entry','Second Entry':'Second',Support:'Support',Anchor:'Anchor',Lurker:'Lurker','Main OP':'Main OP'};
+const FAMILIARITY=[85,65,45];
+const known=(a:string):a is Agent=>(AGENTS as readonly string[]).includes(a);
+
+/** One agent per athlete, never repeated inside a team: main, then second, then third; first free wins. Familiarity follows the order picked. */
+export function pickAgents(team:readonly Athlete[]):{agent:Agent;familiarity:number}[]{
+ const used=new Set<string>();
+ return team.map(a=>{
+  const order=[a.main,a.second,a.third];
+  const i=order.findIndex(x=>known(x)&&!used.has(x));
+  if(i<0)throw new Error(`Sem agente livre para ${a.nick}.`);
+  used.add(order[i]);return {agent:order[i] as Agent,familiarity:FAMILIARITY[i]};
+ });
+}
+export function toProfiles(team:readonly Athlete[],side:'A'|'B'):Profile[]{
+ const picks=pickAgents(team);
+ return team.map((a,i)=>({id:`${side}:${a.id}`,team:side,agent:picks[i].agent,role:ROLE[a.role],igl:a.igl,attrs:[...a.attrs] as Attributes,agentFamiliarity:picks[i].familiarity,mapFamiliarity:50,morale:70,fatigue:10,weapon:a.role==='Main OP'?'precision' as const:'basic' as const,shield:0,charges:[false,false,false] as [boolean,boolean,boolean],ult:0}));
+}
+export interface MapOutcome {session:Session;scoreA:number;scoreB:number;winner:'A'|'B';rounds:number;}
+/** Plays one full map between two athlete lists. Deterministic for the same inputs. `plan` is called each round for each side. */
+export function simulateMap(a:readonly Athlete[],b:readonly Athlete[],o:{id:string;seed:number;initialAttack?:'A'|'B';plan:(side:'A'|'B',round:number)=>TeamPlan}):MapOutcome{
+ const profiles=[...toProfiles(a,'A'),...toProfiles(b,'B')];
+ const names=Object.fromEntries([...a.map(x=>[`A:${x.id}`,x.nick]),...b.map(x=>[`B:${x.id}`,x.nick])]);
+ const accounts=(t:'A'|'B')=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
+ let s:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(accounts('A'),accounts('B'),o.initialAttack??'A'),records:[]};
+ while(s.state.phase!=='finished')s=advanceSession(s,{id:`${o.id}:round:${s.state.rounds}`,revision:s.state.rounds,buys:automaticBuys(s),plans:{A:o.plan('A',s.state.rounds),B:o.plan('B',s.state.rounds)}});
+ const sc=s.state.score as unknown as Record<'A'|'B',number>;
+ return {session:s,scoreA:sc.A,scoreB:sc.B,winner:s.state.winner as 'A'|'B',rounds:s.state.rounds};
+}

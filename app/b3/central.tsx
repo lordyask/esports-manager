@@ -12,6 +12,10 @@ import type {Finance} from '../../lib/b3/finance';
 import {marketFor} from '../../lib/b3/market';
 import Emblem from './emblem';
 import Training from './training';
+import {CalendarView,Inbox} from './calendar-view';
+import {DAYS,dm,nextOfficial} from '../../lib/b3/calendar';
+import {blocker,unread} from '../../lib/b3/clock';
+import type {Clock,Message} from '../../lib/b3/clock';
 import {FinancePanel,Roster} from './market';
 import './central.css';
 
@@ -27,13 +31,16 @@ const ICON:Record<Tab,string>={
  calendario:'M4 5h16v16H4zM4 10h16M9 3v4M15 3v4',
 };
 const TABS:{id:Tab;label:string}[]=[{id:'central',label:'Central'},{id:'elenco',label:'Elenco'},{id:'treinamento',label:'Treinamento'},{id:'mercado',label:'Mercado'},{id:'staff',label:'Staff'},{id:'financas',label:'Finanças'},{id:'calendario',label:'Calendário'}];
-const SEASON_DAYS=71,TODAY=1;
+const SEASON_DAYS=DAYS;
 const fmt=(n:number)=>n.toLocaleString('pt-BR');
 const Icon=({d,size=22}:{d:string;size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
 const Soon=({children='Em desenvolvimento'}:{children?:string})=><span className="u-soon">{children}</span>;
 
-export default function Central({org,roster,finance,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;failure:string;reset:ReactNode}){
+export default function Central({org,roster,finance,clock,inbox,onAdvance,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];onAdvance:()=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
  const [tab,setTab]=useState<Tab>('central');
+ const [inboxOpen,setInboxOpen]=useState(false);
+ const TODAY=clock.day,block=blocker(clock),ended=TODAY>=SEASON_DAYS,upcoming=nextOfficial(TODAY),n=unread(inbox);
+ const go=(t:Tab)=>{setInboxOpen(false);setTab(t);};
  const ath=roster.map(id=>athleteById(id)).filter((a):a is NonNullable<typeof a>=>!!a);
  const payroll=finance?finance.contracts.reduce((n,c)=>n+c.salary,0):ath.reduce((n,a)=>n+salaryOf(a),0);
  const balance=finance?finance.balance:ECONOMY.capital;
@@ -44,39 +51,42 @@ export default function Central({org,roster,finance,failure,reset}:{org:Organiza
  });
  const myOvr=ath.reduce((n,a)=>n+ovr(a),0)/(ath.length||1);
  const table=[{name:org.name,tag:org.tag,ovr:myOvr,payroll,me:true},...rivals.map(r=>({...r,me:false}))].sort((a,b)=>b.ovr-a.ovr);
- const ticker=[`First Journey · 01/01/2027 a 12/03/2027 · ${SEASON_DAYS} dias`,`Conferência ${conf.name} · ${table.length} organizações`,`Capital inicial ${fmt(ECONOMY.capital)} cr · folha ${fmt(payroll)} cr/mês`,'Calendário, partidas e competições chegam nos próximos incrementos'];
+ const ticker=[`First Journey · 01/01/2027 a 12/03/2027 · ${SEASON_DAYS} dias`,`Conferência ${conf.name} · ${table.length} organizações`,`Capital inicial ${fmt(ECONOMY.capital)} cr · folha ${fmt(payroll)} cr/mês`,'Partidas e competições chegam nos próximos incrementos'];
  const pf=finance?profileOf(totalCost(finance)):null;
  return <div className="u-app">
   <header className="u-glass u-head">
    <div className="u-brand"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 10-9 10-9-10z" fill="none" stroke="#C4B5FD" strokeWidth="1.6"/><path d="M12 7l4.5 5-4.5 5-4.5-5z" fill="#8B5CF6"/></svg><span>TTT</span></div>
-   <div className="u-season"><span className="u-hide-s">First Journey</span><b>Dia {TODAY} <i>/ {SEASON_DAYS}</i></b><div className="u-bar" role="progressbar" aria-label="Progresso da First Journey" aria-valuemin={0} aria-valuemax={SEASON_DAYS} aria-valuenow={TODAY}><div style={{width:`${TODAY/SEASON_DAYS*100}%`}}/></div></div>
+   <div className="u-season"><span className="u-hide-s">First Journey</span><b>Dia {TODAY} <i>/ {SEASON_DAYS} · {dm(TODAY)}/2027</i></b><div className="u-bar" role="progressbar" aria-label="Progresso da First Journey" aria-valuemin={0} aria-valuemax={SEASON_DAYS} aria-valuenow={TODAY}><div style={{width:`${TODAY/SEASON_DAYS*100}%`}}/></div></div>
    <div className="u-tools">
     <div className="u-chip" aria-label={`Saldo ${fmt(balance)} créditos`}><Icon d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 8v8M9 10.5h6" size={20}/><b>{fmt(balance)} <small>cr</small></b></div>
-    <button className="u-icon-btn" disabled aria-label="Notificações: em desenvolvimento" title="Central de notificações em desenvolvimento"><Icon d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" size={21}/></button>
-    <button className="u-btn u-primary u-hide-s" disabled title="O calendário jogável ainda está em desenvolvimento">Avançar dia</button>
+    <button className={`u-icon-btn u-bell${n?' has':''}`} aria-label={n?`Caixa de entrada: ${n} não lidas`:'Caixa de entrada'} aria-pressed={inboxOpen} onClick={()=>setInboxOpen(o=>!o)}><Icon d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" size={21}/>{n>0&&<i className="u-badge" aria-hidden="true">{n}</i>}</button>
+    <button className="u-btn u-primary" disabled={!!block||ended||busy} aria-disabled={!!block||ended||busy} onClick={onAdvance}>{ended?'Fim da jornada':'Avançar dia'}</button>
    </div>
   </header>
 
   <div className="u-main" id="conteudo">
    {failure&&<p className="b3-err" role="alert">{failure}</p>}
+   {block&&<div className="u-glass u-block" role="status"><b>Partida oficial pendente</b><span>{block.title} · {dm(block.day)}. A simulação de partidas chega no próximo incremento; até lá o relógio fica parado aqui.</span></div>}
+   {inboxOpen&&<Inbox inbox={inbox} onReadAll={onReadAll} onClose={()=>setInboxOpen(false)}/>}
    {tab==='central'&&<div className="u-grid">
     <section className="u-glass u-org" aria-labelledby="u-org-t">
      <h2 id="u-org-t" className="u-h">Sua organização</h2>
      <div className="u-emblem"><span aria-hidden="true" className="u-aura"/><Emblem emblem={org.emblem} size={120} label={`Emblema de ${org.name}`}/></div>
      <div><div className="u-name">{org.name} <span className="b3-tag">{org.tag}</span></div><div className="u-sub">{flag(c.iso)} {c.name} · Conferência {conf.name}</div><div className="u-sub">Tier 3 · Substitui NIGHTFALL ({org.replaces})</div></div>
      <div className="u-recent"><div className="u-sub">Desempenho recente</div><div className="u-form" aria-label="Sem partidas disputadas">{[0,1,2,3,4].map(i=><span key={i}>–</span>)}</div><div className="u-sub">Nenhuma partida disputada ainda</div></div>
-     <button className="u-link" onClick={()=>setTab('elenco')}>Ver elenco →</button>
+     <button className="u-link" onClick={()=>go('elenco')}>Ver elenco →</button>
     </section>
 
     <section className="u-glass u-next" aria-labelledby="u-next-t">
-     <div className="u-rowb"><h2 id="u-next-t" className="u-h">Próxima partida</h2><Soon/></div>
-     <div className="u-bigtitle">Primeira Jornada</div>
+     <div className="u-rowb"><h2 id="u-next-t" className="u-h">Próxima partida</h2><Soon>Simulação em desenvolvimento</Soon></div>
+     <div className="u-bigtitle">{upcoming?upcoming.title:'Sem partida oficial'}</div>
+     {upcoming&&<div className="u-sub u-center">{dm(upcoming.day)}/2027 · {upcoming.day===TODAY?'hoje':`em ${upcoming.day-TODAY} dia${upcoming.day-TODAY>1?'s':''}`}</div>}
      <div className="u-vs">
       <div className="u-team"><Emblem emblem={org.emblem} size={104} label={`Emblema de ${org.name}`}/><span>{org.name}</span></div>
       <span className="u-vs-t" aria-hidden="true">VS</span>
       <div className="u-team u-rival"><svg width="104" height="104" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4L92 50 50 96 8 50Z" fill="#191529" stroke="#5B8CFF" strokeWidth="2"/><path d="M50 18L78 50 50 82 22 50Z" fill="#1E2A5E"/></svg><span>Adversário a definir</span></div>
      </div>
-     <div className="u-sub u-center">As partidas chegam com o calendário jogável</div>
+     <div className="u-sub u-center">O adversário é definido quando as séries forem geradas</div>
      <div className="u-actions"><button className="u-btn" disabled>Analisar adversário</button><button className="u-btn u-primary" disabled>Preparar partida</button></div>
     </section>
 
@@ -90,14 +100,14 @@ export default function Central({org,roster,finance,failure,reset}:{org:Organiza
     <section className="u-glass u-squad" aria-labelledby="u-sq-t">
      <h2 id="u-sq-t" className="u-h">Meu elenco</h2>
      <ul className="u-orbs">{ath.map(a=><li key={a.id}><span className="u-orb" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="38" r="20" fill="#4A3F6B"/><path d="M10 100C10 76 28 64 50 64S90 76 90 100Z" fill="#4A3F6B"/></svg><i>{ovrShown(a)}</i></span><b>{a.nick}</b><small>{a.role}{a.igl?' · IGL':''}</small></li>)}</ul>
-     <button className="u-link" onClick={()=>setTab('elenco')}>Gerenciar elenco →</button>
+     <button className="u-link" onClick={()=>go('elenco')}>Gerenciar elenco →</button>
     </section>
 
     <section className="u-glass u-train" aria-labelledby="u-tr-t">
      <div className="u-rowb"><h2 id="u-tr-t" className="u-h">Treinamento</h2><Soon/></div>
      <div className="u-ring" aria-hidden="true"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="#221C38" strokeWidth="8"/></svg><b>0</b></div>
      <div className="u-sub u-center">Planeje descanso, agentes e atributos. Sem efeito nos atletas nesta versão.</div>
-     <button className="u-btn u-primary" onClick={()=>setTab('treinamento')}>Ver Centro de treinamento →</button>
+     <button className="u-btn u-primary" onClick={()=>go('treinamento')}>Ver Centro de treinamento →</button>
     </section>
 
     <section className="u-glass u-fin" aria-labelledby="u-fin-t">
@@ -105,13 +115,13 @@ export default function Central({org,roster,finance,failure,reset}:{org:Organiza
      <div className="u-money">{fmt(balance)}<small>cr</small></div>
      <div className="u-sub">Saldo disponível{pf?` · Perfil ${pf.id} · ${pf.label}`:''}</div>
      <div className="u-sub">Folha mensal {fmt(payroll)} cr</div>
-     <button className="u-link" onClick={()=>setTab('financas')}>Consultar orçamento →</button>
+     <button className="u-link" onClick={()=>go('financas')}>Consultar orçamento →</button>
     </section>
    </div>}
 
    {tab==='elenco'&&<><div className="u-glass u-bar-info"><h1 className="u-h1">Meu elenco</h1><span>5 atletas · Folha mensal <b>{fmt(payroll)} cr</b> · Idade média <b>{(ath.reduce((n,a)=>n+a.age,0)/(ath.length||1)).toFixed(0)} anos</b></span></div><Roster ids={roster}/></>}
    {tab==='financas'&&<Finance finance={finance} org={org}/>}
-   {tab==='calendario'&&<Calendar finance={finance}/>}
+   {tab==='calendario'&&<CalendarView clock={clock} finance={finance}/>}
    {tab==='treinamento'&&<Training ath={ath} rivals={rivals.map(r=>r.name)}/>}
    {tab==='mercado'&&<Locked title="Mercado de atletas" tag="Em breve" lead="Janela de transferências fechada na Beta 3.0." items={['Atletas livres','Lista de interesse','Negociações']}/>}
    {tab==='staff'&&<Locked title="Staffing Hub" tag="Em breve" lead="Sistema de staff indisponível na Beta 3.0." items={['Comissão técnica','Análise de desempenho','Contratações']}/>}
@@ -120,7 +130,7 @@ export default function Central({org,roster,finance,failure,reset}:{org:Organiza
 
   <div className="u-glass u-live"><span className="u-live-t"><i aria-hidden="true"/>TTT LIVE</span><div className="u-ticker" aria-label="Informações da temporada"><div className="u-track">{[...ticker,...ticker].map((t,i)=><span key={i}>{t}<em aria-hidden="true"> ◆ </em></span>)}</div></div></div>
 
-  <nav aria-label="Navegação principal" className="u-glass u-nav">{TABS.map(t=><button key={t.id} className={`u-tab${tab===t.id?' on':''}`} aria-current={tab===t.id?'page':undefined} onClick={()=>setTab(t.id)}><Icon d={ICON[t.id]}/><span>{t.label}</span></button>)}</nav>
+  <nav aria-label="Navegação principal" className="u-glass u-nav">{TABS.map(t=><button key={t.id} className={`u-tab${tab===t.id?' on':''}`} aria-current={tab===t.id?'page':undefined} onClick={()=>go(t.id)}><Icon d={ICON[t.id]}/><span>{t.label}</span></button>)}</nav>
  </div>;
 }
 
@@ -150,13 +160,4 @@ function Finance({finance,org}:{finance:Finance|null;org:Organization}){
   </section>
   <FinancePanel finance={finance}/>
  </>;
-}
-
-function Calendar({finance}:{finance:Finance|null}){
- const pays=finance?finance.contracts[0]?.installments.map(p=>({date:p.date,label:p.label,total:finance.contracts.reduce((n,c)=>n+(c.installments.find(q=>q.date===p.date)?.amount??0),0)}))??[]:[];
- return <section className="u-glass u-locked" aria-labelledby="u-cal"><div className="u-rowb"><h1 id="u-cal" className="u-h1">Calendar Hub</h1><Soon>Competições em desenvolvimento</Soon></div>
-  <div className="u-kpis"><div><small>First Journey</small><b>01/01/2027 a 12/03/2027</b></div><div><small>Dia atual</small><b>{TODAY} / {SEASON_DAYS}</b></div></div>
-  <h2 className="u-h">Próximos compromissos</h2>
-  {pays.length?<ul className="u-events">{pays.map(p=><li key={p.date}><b>{p.label}</b><span>Pagamento de salários</span><em>{fmt(p.total)} cr</em></li>)}</ul>:<p className="u-sub">Nenhum compromisso agendado.</p>}
-  <p className="u-sub">Partidas, treinos e demais eventos aparecem aqui quando o calendário jogável chegar.</p></section>;
 }

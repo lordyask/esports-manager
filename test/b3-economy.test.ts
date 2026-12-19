@@ -9,7 +9,7 @@ import {ECONOMY,bandOf,contractCost,contractPayments,divRound,profileOf,project,
 import type {EconomyConfig} from '../lib/b3/economy.ts';
 import {canCommit,financeProblem,openFinance,processPayments,status,totalCost} from '../lib/b3/finance.ts';
 import {confirmOrganization,emptyDraft,FOUNDERS} from '../lib/b3/organization.ts';
-import {decodeSave,encodeSave,newMarket} from '../lib/b3/save.ts';
+import {decodeSave,emptyData,encodeSave,newMarket,newProgress} from '../lib/b3/save.ts';
 import {commit,load,openDb} from '../lib/b3/store.ts';
 
 const sal=(id:string)=>salaryOf(ATHLETES.get(id)!);
@@ -116,7 +116,7 @@ test('Modelo B: default is effective cash; a projected deficit alerts but does n
 });
 test('save: finance persists and is recovered; tampering and missing finance are refused',async()=>{
  const o=org('north'),pick=marketFor(CATALOG,'north').free.slice(3,8),f=processPayments(fin(pick),'2027-01-31').finance;
- const data={draft:null,organization:o,market:{catalog:CATALOG.id,selection:[],roster:pick},finance:f};
+ const data={...emptyData(),organization:o,market:{catalog:CATALOG.id,selection:[],roster:pick},finance:f,...newProgress(o)};
  const back=decodeSave(encodeSave(data,'t')).data;assert.deepEqual(back.finance,f);
  assert.throws(()=>decodeSave(encodeSave({...data,finance:null},'t')),/financeiro/);
  assert.throws(()=>decodeSave(encodeSave({...data,market:newMarket(),finance:f},'t')),/financeiro/);
