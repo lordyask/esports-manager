@@ -16,6 +16,7 @@ import {salaryOf} from '../../lib/b3/economy';
 import {commit,load,openDb,reset} from '../../lib/b3/store';
 import {labBuild,localName} from '../../lib/local-environment';
 import Emblem,{metal} from './emblem';
+import Central from './central';
 import './b3.css';
 
 const TITLES:Record<Step,string>={conference:'Conferência e país',identity:'Nome e TAG',emblem:'Emblem Studio',review:'Revisão'};
@@ -82,8 +83,9 @@ export default function App(){
  if(phase.kind==='loading')return <main className="b3"><p className="b3-muted" role="status">Carregando…</p></main>;
  if(phase.kind==='error')return <main className="b3"><div className="b3-card b3-error" role="alert"><h1>Não foi possível abrir o jogo</h1><p>{phase.message}</p></div></main>;
 
- return <main className="b3">
-  <header className="b3-top"><span className="b3-brand">TTT <small>Towards The Top · Beta 3.0 First Journey</small></span></header>
+ const inGame=!!(org&&market?.roster);
+ return <main className={inGame?'b3 b3-wide':'b3'}>
+  {!inGame&&<header className="b3-top"><span className="b3-brand">TTT <small>Towards The Top · Beta 3.0 First Journey</small></span></header>}
   {notice&&<div className="b3-note" role="status">{notice} <button className="b3-link" onClick={()=>setNotice('')}>Dispensar</button></div>}
   {org&&market&&!market.roster?<><MarketScreen org={org} selection={market.selection} onChange={select} onConfirm={hire} busy={busy} failure={failure}/><div className="b3-row b3-reset"><ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/></div></>:org&&market?.roster?<Command org={org} roster={market.roster} finance={finance} wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset} failure={failure}/>:
    <Wizard draft={draft} edit={edit} confirm={confirm} busy={busy} failure={failure}/>}
@@ -99,25 +101,7 @@ function ResetBox({wipe,confirmReset,setConfirmReset}:{wipe:()=>void;confirmRese
 }
 
 function Command({org,roster,finance,wipe,confirmReset,setConfirmReset,failure}:{org:Organization;roster:string[];finance:Finance|null;wipe:()=>void;confirmReset:boolean;setConfirmReset:(v:boolean)=>void;failure:string}){
- const c=countryById(org.country)!;
- return <><section className="b3-card b3-command" aria-labelledby="cmd-title">
-  <Emblem emblem={org.emblem} size={120} label={`Emblema de ${org.name}`}/>
-  <div>
-   <p className="b3-eyebrow">Central de Comando</p>
-   <h1 id="cmd-title">{org.name} <span className="b3-tag">{org.tag}</span></h1>
-   <dl className="b3-facts">
-    <div><dt>Conferência</dt><dd>{CONFERENCES[org.conference].name}</dd></div>
-    <div><dt>País</dt><dd>{flag(c.iso)} {c.name}</dd></div>
-    <div><dt>Divisão</dt><dd>Tier 3 · Challenger</dd></div>
-    <div><dt>Substitui</dt><dd>NIGHTFALL ({org.replaces})</dd></div>
-   </dl>
-   <p className="b3-muted">Sua organização está criada e salva neste navegador. Calendário e competições chegam nos próximos incrementos.</p>
-   {failure&&<p className="b3-err" role="alert">{failure}</p>}
-   <ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/>
-  </div>
- </section>
- {finance&&<FinancePanel finance={finance}/>}
- <Roster ids={roster}/></>;
+ return <Central org={org} roster={roster} finance={finance} failure={failure} reset={<ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/>}/>;
 }
 
 function Wizard({draft,edit,confirm,busy,failure}:{draft:Draft;edit:(d:Draft)=>void;confirm:()=>void;busy:boolean;failure:string}){

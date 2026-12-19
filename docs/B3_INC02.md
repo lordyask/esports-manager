@@ -33,3 +33,10 @@ Decisões da Direção: capital 40.000 cr, fórmula salarial M2 (`clamp(round50(
 - `lib/b3/finance.ts`: estado financeiro (saldo, contratos, extrato), pagamentos idempotentes por data, `canCommit` (Modelo B). Padrão (Direção, 18/12): compromissos voluntários dependem do caixa efetivo, sem reservar salários futuros; o déficit projetado só gera alertas. A configuração alternativa `restriction:'available'` (caixa menos pagamentos a vencer) permanece disponível para testes. O calendário jogável ainda não processa pagamentos; a lógica é testada isoladamente.
 - Save schema 9 (`finance`). Carreiras de schemas anteriores são reiniciadas com aviso (cópia preservada no navegador).
 - Déficit projetado não bloqueia o elenco. Perfis são informativos. Sem falência, demissão automática ou perda compulsória.
+
+## Central de Comando Umbra (19/12/2026, lab-0010)
+- Direção artística oficial Umbra substitui o Modelo C: tokens em `app/globals.css`, fontes Sora e Inter (OFL) hospedadas em `app/fonts`, Exo 2 e Orbitron removidas.
+- `app/b3/central.tsx` + `central.css`: Central com 7 abas (Central, Elenco, Treinamento, Mercado, Staff, Finanças, Calendário), responsiva (390 px a desktop).
+- Dados reais: organização, emblema, elenco, saldo, folha, perfil, classificação por OVR médio dos 6 clubes da conferência, folha salarial e pagamentos agendados.
+- Sem sistema ainda (marcados "Em desenvolvimento"/"Em breve"): partidas, competição oficial, treinamento, avançar dia, notificações, Mercado e Staff.
+- Mockups dizem "NEXUS"; a interface usa "TTT".

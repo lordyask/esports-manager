@@ -3,8 +3,8 @@ import {experimental,labBuild,labTitle} from '../lib/local-environment';
 import './lab-banner.css';
 import './globals.css';
 import localFont from 'next/font/local';
-const exo=localFont({src:[{path:'./fonts/exo-2-400.ttf',weight:'400'},{path:'./fonts/exo-2-500.ttf',weight:'500'},{path:'./fonts/exo-2-600.ttf',weight:'600'},{path:'./fonts/exo-2-700.ttf',weight:'700'}],variable:'--font-exo',display:'swap'});
-const orbitron=localFont({src:[{path:'./fonts/orbitron-500.ttf',weight:'500'},{path:'./fonts/orbitron-600.ttf',weight:'600'},{path:'./fonts/orbitron-700.ttf',weight:'700'}],variable:'--font-orbitron',display:'swap'});
+const inter=localFont({src:[{path:'./fonts/inter-400.woff2',weight:'400'},{path:'./fonts/inter-500.woff2',weight:'500'},{path:'./fonts/inter-600.woff2',weight:'600'}],variable:'--font-inter',display:'swap'});
+const sora=localFont({src:[{path:'./fonts/sora-400.woff2',weight:'400'},{path:'./fonts/sora-500.woff2',weight:'500'},{path:'./fonts/sora-600.woff2',weight:'600'},{path:'./fonts/sora-700.woff2',weight:'700'},{path:'./fonts/sora-800.woff2',weight:'800'}],variable:'--font-sora',display:'swap'});
 const base=process.env.PAGES_BASE_PATH??'';
 export const metadata:Metadata={
  title:labTitle('Towards The Top — Beta 3.0 First Journey'),
@@ -15,5 +15,5 @@ export const metadata:Metadata={
  icons:{icon:[{url:`${base}/favicon.svg`,type:'image/svg+xml'},{url:`${base}/favicon.ico`,sizes:'32x32',type:'image/x-icon'}],apple:[{url:`${base}/apple-touch-icon.png`,sizes:'180x180',type:'image/png'}]},
  appleWebApp:{capable:true,title:experimental?'TTT LAB':'TTT',statusBarStyle:'black-translucent'},
 };
-export const viewport:Viewport={themeColor:'#0B0B10'};
-export default function Layout({children}:{children:React.ReactNode}){return <html lang="pt-BR" className={`${exo.variable} ${orbitron.variable}`}><body>{experimental&&<div className="lab-banner" role="status"><strong>TTT LAB</strong> · ambiente experimental · build {labBuild} · dados separados da Beta pública e sujeitos a reset</div>}{children}</body></html>;}
+export const viewport:Viewport={themeColor:'#07060D'};
+export default function Layout({children}:{children:React.ReactNode}){return <html lang="pt-BR" className={`${inter.variable} ${sora.variable}`}><body>{experimental&&<div className="lab-banner" role="status"><strong>TTT LAB</strong> · ambiente experimental · build {labBuild} · dados separados da Beta pública e sujeitos a reset</div>}{children}</body></html>;}
