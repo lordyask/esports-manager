@@ -13,6 +13,7 @@ import {marketFor} from '../../lib/b3/market';
 import Emblem from './emblem';
 import Training from './training';
 import {CalendarView,Inbox} from './calendar-view';
+import {Competitions} from './competitions';
 import {DAYS,dm,nextOfficial} from '../../lib/b3/calendar';
 import {blocker,unread} from '../../lib/b3/clock';
 import type {Clock,Message} from '../../lib/b3/clock';
@@ -39,8 +40,9 @@ const Soon=({children='Em desenvolvimento'}:{children?:string})=><span className
 export default function Central({org,roster,finance,clock,inbox,onAdvance,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];onAdvance:()=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
  const [tab,setTab]=useState<Tab>('central');
  const [inboxOpen,setInboxOpen]=useState(false);
+ const [compOpen,setCompOpen]=useState(false);
  const TODAY=clock.day,block=blocker(clock),ended=TODAY>=SEASON_DAYS,upcoming=nextOfficial(TODAY),n=unread(inbox);
- const go=(t:Tab)=>{setInboxOpen(false);setTab(t);};
+ const go=(t:Tab)=>{setInboxOpen(false);setCompOpen(false);setTab(t);};
  const ath=roster.map(id=>athleteById(id)).filter((a):a is NonNullable<typeof a>=>!!a);
  const payroll=finance?finance.contracts.reduce((n,c)=>n+c.salary,0):ath.reduce((n,a)=>n+salaryOf(a),0);
  const balance=finance?finance.balance:ECONOMY.capital;
@@ -67,8 +69,9 @@ export default function Central({org,roster,finance,clock,inbox,onAdvance,onRead
   <div className="u-main" id="conteudo">
    {failure&&<p className="b3-err" role="alert">{failure}</p>}
    {block&&<div className="u-glass u-block" role="status"><b>Partida oficial pendente</b><span>{block.title} · {dm(block.day)}. A simulação de partidas chega no próximo incremento; até lá o relógio fica parado aqui.</span></div>}
+   {compOpen&&<Competitions org={org} roster={roster} clock={clock} onClose={()=>setCompOpen(false)}/>}
    {inboxOpen&&<Inbox inbox={inbox} onReadAll={onReadAll} onClose={()=>setInboxOpen(false)}/>}
-   {tab==='central'&&<div className="u-grid">
+   {tab==='central'&&!compOpen&&<div className="u-grid">
     <section className="u-glass u-org" aria-labelledby="u-org-t">
      <h2 id="u-org-t" className="u-h">Sua organização</h2>
      <div className="u-emblem"><span aria-hidden="true" className="u-aura"/><Emblem emblem={org.emblem} size={120} label={`Emblema de ${org.name}`}/></div>
@@ -95,6 +98,7 @@ export default function Central({org,roster,finance,clock,inbox,onAdvance,onRead
      <div className="u-lav">Conferência {conf.name}</div>
      <ol className="u-table" aria-label="Organizações da conferência por OVR médio do elenco">{table.map((r,i)=><li key={r.tag} className={r.me?'me':''}><span>{i+1}</span><b>{r.name}</b><em>OVR {r.ovr.toFixed(1).replace('.',',')}</em></li>)}</ol>
      <div className="u-sub">Ordenado pelo OVR médio do elenco. Classificação oficial em desenvolvimento.</div>
+     <button className="u-link" onClick={()=>setCompOpen(true)}>Ver competições e rankings →</button>
     </section>
 
     <section className="u-glass u-squad" aria-labelledby="u-sq-t">

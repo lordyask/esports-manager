@@ -19,3 +19,7 @@
 3. `SimulationOptions.teamwork` (modificador por time) e `initial` (posição e vida iniciais) são ganchos para identidade competitiva e preparação.
 4. `Profile.morale` e `Profile.fatigue` são entradas do motor: ponto de ligação da energia (INC-08).
 5. `clubPlan(id, seed, round)` é fixo para 7 clubes da Beta 2; os 12 clubes da Beta 3.0 precisarão de um provedor equivalente.
+
+## Competições e rankings (consulta, lab-0013)
+- Tela "Competições" (Central, cartão "Competição atual"): Challenger League (tabela das duas conferências), Masters e Rivals (formato, cruzamentos e datas), torneios opcionais, Ranked/Ascensão Nexus (21 classes e NP de entrada; sem NP antes do Placement) e ranking de atletas por OVR (60 atletas, filtro por função).
+- Só dados reais: nenhum resultado, ponto, NP ou estatística de partida é exibido, porque eles ainda não existem.
