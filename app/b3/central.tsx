@@ -21,6 +21,7 @@ import {blocker,unread} from '../../lib/b3/clock';
 import type {Clock,Message} from '../../lib/b3/clock';
 import {FinancePanel,Roster} from './market';
 import {MarketHub,StaffHub} from './hubs';
+import MatchExperience from './match';
 import './central.css';
 
 /** Central de Comando, direção artística oficial Umbra (19/12/2026). Everything shown is real game data except what is explicitly marked "Em desenvolvimento". */
@@ -44,11 +45,13 @@ export default function Central({org,roster,finance,clock,inbox,competition,onSi
  const [tab,setTab]=useState<Tab>('central');
  const [inboxOpen,setInboxOpen]=useState(false);
  const [compOpen,setCompOpen]=useState(false);
+ const [match,setMatch]=useState<'dossier'|'locker'|null>(null);
  const TODAY=clock.day,block=blocker(clock),ended=TODAY>=SEASON_DAYS,upcoming=nextOfficial(TODAY),n=unread(inbox);
  const go=(t:Tab)=>{setInboxOpen(false);setCompOpen(false);setTab(t);};
  const myId=replacedSlot(org.conference),nameOf=(id:string)=>id===myId?org.name:FOUNDERS.find(f=>f.slot===id)?.name??id;
  const playedIds=new Set(competition.results.map(r=>r.id)),nextFx=fixtures(org.conference).find(f=>(f.a===myId||f.b===myId)&&!playedIds.has(f.id));
  const opponent=nextFx?(nextFx.a===myId?nextFx.b:nextFx.a):null,simPending=!!block&&fixturesOnDay(TODAY).length>0;
+ const hasOpp=!!(opponent&&nextFx&&nextFx.day===upcoming?.day);
  const recent=competition.results.filter(r=>r.human).slice(-5).map(r=>r.winner===myId);
  const sport=competition.results.some(r=>r.conf===org.conference)?standings(org.conference,competition.results):null;
  const ath=roster.map(id=>athleteById(id)).filter((a):a is NonNullable<typeof a>=>!!a);
@@ -63,6 +66,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,onSi
  const table=[{name:org.name,tag:org.tag,ovr:myOvr,payroll,me:true},...rivals.map(r=>({...r,me:false}))].sort((a,b)=>b.ovr-a.ovr);
  const ticker=[`First Journey · 01/01/2027 a 12/03/2027 · ${SEASON_DAYS} dias`,`Conferência ${conf.name} · ${table.length} organizações`,`Capital inicial ${fmt(ECONOMY.capital)} cr · folha ${fmt(payroll)} cr/mês`,'Partidas e competições chegam nos próximos incrementos'];
  const pf=finance?profileOf(totalCost(finance)):null;
+ if(match&&opponent)return <MatchExperience org={org} roster={roster} oppId={opponent} competition={competition} start={match} day={TODAY} onExit={()=>setMatch(null)}/>;
  return <div className="u-app">
   <header className="u-glass u-head">
    <div className="u-brand"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 10-9 10-9-10z" fill="none" stroke="#C4B5FD" strokeWidth="1.6"/><path d="M12 7l4.5 5-4.5 5-4.5-5z" fill="#8B5CF6"/></svg><span>TTT</span></div>
@@ -99,7 +103,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,onSi
       <div className="u-team u-rival"><svg width="104" height="104" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4L92 50 50 96 8 50Z" fill="#191529" stroke="#5B8CFF" strokeWidth="2"/><path d="M50 18L78 50 50 82 22 50Z" fill="#1E2A5E"/></svg><span>{opponent&&nextFx&&nextFx.day===upcoming?.day?nameOf(opponent):'Adversário a definir'}</span></div>
      </div>
      <div className="u-sub u-center">{opponent&&nextFx&&nextFx.day===upcoming?.day?'Confronto definido pelo calendário da Challenger League':'Sem confronto agendado'}</div>
-     <div className="u-actions"><button className="u-btn" disabled>Analisar adversário</button><button className="u-btn" disabled>Preparar partida</button><button className="u-btn u-primary" disabled={!simPending||busy} aria-disabled={!simPending||busy} onClick={onSimulate}>{busy&&progress?'Simulando…':'Simular rodada (provisório)'}</button></div>
+     <div className="u-actions"><button className="u-btn" disabled={!hasOpp} aria-disabled={!hasOpp} onClick={()=>setMatch('dossier')}>Analisar adversário</button><button className="u-btn" disabled={!hasOpp} aria-disabled={!hasOpp} onClick={()=>setMatch('locker')}>Preparar partida</button><button className="u-btn u-primary" disabled={!simPending||busy} aria-disabled={!simPending||busy} onClick={onSimulate}>{busy&&progress?'Simulando…':'Simular rodada (provisório)'}</button></div>
      {simPending&&<div className="u-sub u-center">Simulação automática com o repertório provisório. Não é a experiência estratégica definitiva.</div>}
     </section>
 

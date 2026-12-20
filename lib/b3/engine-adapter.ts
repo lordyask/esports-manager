@@ -13,7 +13,7 @@ import type {Athlete} from './athletes.ts';
  * Extension points used: `Profile` (input), `createMap`, `advanceSession` with a `RoundCommand` carrying a `TeamPlan` per side.
  * Strategy selection is intentionally external (`plans`), because the strategy system is being redesigned.
  */
-const ROLE:Record<Athlete['role'],NonNullable<Profile['role']>>={Entry:'Entry','Second Entry':'Second',Support:'Support',Anchor:'Anchor',Lurker:'Lurker','Main OP':'Main OP'};
+export const ROLE:Record<Athlete['role'],NonNullable<Profile['role']>>={Entry:'Entry','Second Entry':'Second',Support:'Support',Anchor:'Anchor',Lurker:'Lurker','Main OP':'Main OP'};
 const FAMILIARITY=[85,65,45];
 const known=(a:string):a is Agent=>(AGENTS as readonly string[]).includes(a);
 
