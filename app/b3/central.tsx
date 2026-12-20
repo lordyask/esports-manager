@@ -20,6 +20,7 @@ import type {Competition} from '../../lib/b3/standings';
 import {blocker,unread} from '../../lib/b3/clock';
 import type {Clock,Message} from '../../lib/b3/clock';
 import {FinancePanel,Roster} from './market';
+import {MarketHub,StaffHub} from './hubs';
 import './central.css';
 
 /** Central de Comando, direção artística oficial Umbra (19/12/2026). Everything shown is real game data except what is explicitly marked "Em desenvolvimento". */
@@ -33,7 +34,7 @@ const ICON:Record<Tab,string>={
  financas:'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-4v4M17 14h.01',
  calendario:'M4 5h16v16H4zM4 10h16M9 3v4M15 3v4',
 };
-const TABS:{id:Tab;label:string}[]=[{id:'central',label:'Central'},{id:'elenco',label:'Elenco'},{id:'treinamento',label:'Treinamento'},{id:'mercado',label:'Mercado'},{id:'staff',label:'Staff'},{id:'financas',label:'Finanças'},{id:'calendario',label:'Calendário'}];
+const TABS:{id:Tab;label:string;short:string}[]=[{id:'central',label:'Central',short:'Central'},{id:'elenco',label:'Elenco',short:'Elenco'},{id:'treinamento',label:'Treinamento',short:'Treino'},{id:'mercado',label:'Mercado',short:'Mercado'},{id:'staff',label:'Staff',short:'Staff'},{id:'financas',label:'Finanças',short:'Finanças'},{id:'calendario',label:'Calendário',short:'Agenda'}];
 const SEASON_DAYS=DAYS;
 const fmt=(n:number)=>n.toLocaleString('pt-BR');
 const Icon=({d,size=22}:{d:string;size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
@@ -137,14 +138,14 @@ export default function Central({org,roster,finance,clock,inbox,competition,onSi
    {tab==='financas'&&<Finance finance={finance} org={org}/>}
    {tab==='calendario'&&<CalendarView clock={clock} finance={finance}/>}
    {tab==='treinamento'&&<Training ath={ath} rivals={rivals.map(r=>r.name)}/>}
-   {tab==='mercado'&&<Locked title="Mercado de atletas" tag="Em breve" lead="Janela de transferências fechada na Beta 3.0." items={['Atletas livres','Lista de interesse','Negociações']}/>}
-   {tab==='staff'&&<Locked title="Staffing Hub" tag="Em breve" lead="Sistema de staff indisponível na Beta 3.0." items={['Comissão técnica','Análise de desempenho','Contratações']}/>}
+   {tab==='mercado'&&<MarketHub/>}
+   {tab==='staff'&&<StaffHub/>}
    <div className="u-foot">{reset}</div>
   </div>
 
   <div className="u-glass u-live"><span className="u-live-t"><i aria-hidden="true"/>TTT LIVE</span><div className="u-ticker" aria-label="Informações da temporada"><div className="u-track">{[...ticker,...ticker].map((t,i)=><span key={i}>{t}<em aria-hidden="true"> ◆ </em></span>)}</div></div></div>
 
-  <nav aria-label="Navegação principal" className="u-glass u-nav">{TABS.map(t=><button key={t.id} className={`u-tab${tab===t.id?' on':''}`} aria-current={tab===t.id?'page':undefined} onClick={()=>go(t.id)}><Icon d={ICON[t.id]}/><span>{t.label}</span></button>)}</nav>
+  <nav aria-label="Navegação principal" className="u-glass u-nav">{TABS.map(t=><button key={t.id} aria-label={t.label} className={`u-tab${tab===t.id?' on':''}`} aria-current={tab===t.id?'page':undefined} onClick={()=>go(t.id)}><Icon d={ICON[t.id]} size={24}/><span className="u-t-full">{t.label}</span><span className="u-t-short" aria-hidden="true">{t.short}</span></button>)}</nav>
  </div>;
 }
 
