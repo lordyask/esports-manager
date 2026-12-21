@@ -122,19 +122,20 @@ export function buildReplay(run:Run,events:readonly SimEvent[],end:number,winner
  const names=run.session.names,nick=(id?:string)=>id?names[id]??id:'';
  const frames:Frame[]=[],life:Replay['life']={},where:Replay['where']={},down:Record<string,number>={},hurt:Record<string,number>={},tally:Tally[]=[],plants:Replay['plants']=[],contacts:Replay['contacts']=[],shooters:Record<string,Set<string>>={};
  const mineId=(id?:string)=>!!id&&id.startsWith('A:');
- for(const s of run.mine){const id=`A:${s.athlete.id}`;life[id]=[{at:0,pct:100}];where[id]=[];}
+ for(const id of [...run.mine.map(s=>`A:${s.athlete.id}`),...run.opp.map(a=>`B:${a.id}`)]){life[id]=[{at:0,pct:100}];where[id]=[];}
  frames.push({at:0,title:'Round iniciado',sub:'Estratégia em execução'});
  let contact=false;
  for(const e of events){
   if((e.kind==='move_start'||e.kind==='arrived')&&e.actor&&where[e.actor]){const a=AREA(e);if(a)where[e.actor].push({at:e.at,area:a,kind:e.kind==='move_start'?'go':'at'});}
   if(e.kind==='weapon_damage'&&e.actor&&e.target)(shooters[e.target]??=new Set()).add(e.actor);
-  if(e.kind==='weapon_damage'&&e.target&&life[e.target]&&down[e.target]===undefined){hurt[e.target]=(hurt[e.target]??0)+(e.amount??0);const pct=Math.max(1,Math.round(100*(1-hurt[e.target]/LIFE)));life[e.target].push({at:e.at,pct});frames.push({at:e.at,title:`${nick(e.target)} sofreu dano`,sub:'Atualização de condição',mine:true});}
+  if(e.kind==='weapon_damage'&&e.target&&life[e.target]&&down[e.target]===undefined){hurt[e.target]=(hurt[e.target]??0)+(e.amount??0);const pct=Math.max(1,Math.round(100*(1-hurt[e.target]/LIFE)));life[e.target].push({at:e.at,pct});if(mineId(e.target))frames.push({at:e.at,title:`${nick(e.target)} sofreu dano`,sub:'Atualização de condição',mine:true});}
   if(e.kind==='first_contact'){contacts.push({at:e.at,area:AREA(e)});}
   if(e.kind==='first_contact'&&!contact){contact=true;frames.push({at:e.at,title:'Contato detectado',sub:'Informação da equipe'});}
   if(e.kind==='eliminated'&&e.actor){
    const victim=e.actor,killer=e.target??'';
    tally.push({at:e.at,killer,victim,assists:[...(shooters[victim]??[])].filter(x=>x!==killer&&x[0]===killer[0])});
-   if(life[victim]){down[victim]=e.at;life[victim].push({at:e.at,pct:0});frames.push({at:e.at,title:`${nick(victim)} eliminado`,sub:`Abatido por ${nick(killer)}`,mine:true});}
+   down[victim]=e.at;life[victim].push({at:e.at,pct:0});
+   if(mineId(victim))frames.push({at:e.at,title:`${nick(victim)} eliminado`,sub:`Abatido por ${nick(killer)}`,mine:true});
    else frames.push({at:e.at,title:'Adversário eliminado',sub:`${nick(victim)} abatido por ${nick(killer)}`});
   }
   if(e.kind==='planted')plants.push({at:e.at,site:e.sector??''});

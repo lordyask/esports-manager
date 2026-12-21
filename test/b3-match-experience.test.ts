@@ -62,3 +62,9 @@ test('positions are interpolated inside the Doca V2 graph bounds',()=>{
  const {replays}=play();const r=replays[0];const id=Object.keys(r.where)[0];
  for(let t=0;t<=r.end;t+=1500){const p=posAt(r,id,t,true);assert.ok(p.x>=0&&p.x<=100&&p.y>=0&&p.y<=100,`${t}`);}
 });
+test('replay tracks both teams (position, life, deaths) so the full-vision map can show the opponent',()=>{
+ const {replays}=play();const r=replays[0];
+ assert.equal(Object.keys(r.life).filter(k=>k.startsWith('B:')).length,5);assert.equal(Object.keys(r.where).filter(k=>k.startsWith('B:')).length,5);
+ assert.ok(Object.keys(r.where).some(k=>k.startsWith('B:')&&r.where[k].length>0));
+ assert.ok(r.frames.every(f=>!/sofreu dano/.test(f.title)||f.mine),'no damage frames for opponent');
+});

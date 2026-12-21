@@ -4,13 +4,13 @@ import type {DocaArea} from '../../src/doca-v2.ts';
 import {posAt} from '../../lib/b3/match-experience';
 import type {Replay} from '../../lib/b3/match-experience';
 
-/** Doca V2 tactical map: drawn from the engine's real area graph (DOCA_V2_AREAS + DOCA_V2_MOVEMENT), not from an illustration. Your units are interpolated along the real edges; the opponent stays hidden except for contact and eliminations. */
+/** Doca V2 tactical map: drawn from the engine's real area graph (DOCA_V2_AREAS + DOCA_V2_MOVEMENT), not from an illustration. Both teams are interpolated along the real edges; `foes` is empty in team-only view. */
 const LABEL:Partial<Record<DocaArea,string>>={attack:'Base atacante',defense:'Base defensora',reception:'Recepção',corridor_a:'Corredor A',corridor_b:'Corredor B',triage:'Triagem',mid:'Inspeção',maintenance:'Manutenção',gallery:'Galeria de serviço',gallery_a:'Galeria A',gallery_b:'Galeria B',link_a:'Ligação A',link_b:'Ligação B',bend_south:'Curva sul',bend_north:'Curva norte'};
 const MINOR:DocaArea[]=['cover_a','cover_b','attack_west','attack_east','defense_west','defense_east'];
 const ring=(k:number,n:number)=>{const a=(k/n)*Math.PI*2-Math.PI/2;return {x:Math.cos(a)*2.3,y:Math.sin(a)*2.3};};
 
 export interface MapUnit {id:string;n:number;}
-export default function DocaMap({units,attacking,site,replay,t}:{units:MapUnit[];attacking:boolean;site:'A'|'B';replay:Replay|null;t:number}){
+export default function DocaMap({units,foes=[],attacking,site,replay,t}:{units:MapUnit[];foes?:MapUnit[];attacking:boolean;site:'A'|'B';replay:Replay|null;t:number}){
  const planted=replay?.plants.find(p=>p.at<=t);
  const contact=replay?.contacts.find(c=>c.at<=t&&t-c.at<4000);
  return <svg className="me-dmap" viewBox="0 0 100 100" role="img" aria-label="Mapa tático da Doca V2 com as áreas e rotas do motor">
@@ -23,6 +23,8 @@ export default function DocaMap({units,attacking,site,replay,t}:{units:MapUnit[]
    return <g key={k} transform={`translate(${p.x} ${p.y})`}><circle r={MINOR.includes(k)?.9:1.3} fill="#2a2342" stroke="#6b5fa3" strokeWidth=".4"/>{LABEL[k]&&<text y={3.6} textAnchor="middle" className="me-dm-lab">{LABEL[k]}</text>}</g>;})}
   {planted&&(()=>{const p=DOCA_V2_AREAS[(planted.site as DocaArea)]??DOCA_V2_AREAS[site];return <g transform={`translate(${p.x+4.2} ${p.y-4.2})`}><circle r="2.1" fill="#d4a017" stroke="#fff3c4" strokeWidth=".4"/><text y=".8" textAnchor="middle" className="me-dm-bomb">C4</text></g>;})()}
   {contact?.area&&<circle cx={DOCA_V2_AREAS[contact.area].x} cy={DOCA_V2_AREAS[contact.area].y} r={2+((t-contact.at)/4000)*5} fill="none" stroke="#ff6b6b" strokeWidth=".6" opacity={1-(t-contact.at)/4000}/>}
+  {foes.map((u,k)=>{const p=replay?posAt(replay,u.id,t,!attacking):DOCA_V2_AREAS[attacking?'defense':'attack'];const o=ring(k,foes.length);const out=replay?replay.down[u.id]!==undefined&&replay.down[u.id]<=t:false;
+   return <g key={u.id} transform={`translate(${p.x+o.x} ${p.y+o.y})`}><circle r="2.2" fill={out?'#1d2238':'#1e3a8a'} stroke={out?'#3a4466':'#7fa6ff'} strokeWidth=".5"/><text y=".9" textAnchor="middle" className="me-dm-n" fill={out?'#7d86a8':'#fff'}>{out?'×':u.n}</text></g>;})}
   {units.map((u,k)=>{const p=replay?posAt(replay,u.id,t,attacking):DOCA_V2_AREAS[attacking?'attack':'defense'];const o=ring(k,units.length);const out=replay?replay.down[u.id]!==undefined&&replay.down[u.id]<=t:false;
    return <g key={u.id} transform={`translate(${p.x+o.x} ${p.y+o.y})`}><circle r="2.2" fill={out?'#2a2342':'#6d28d9'} stroke={out?'#4a3f6b':'#c4b5fd'} strokeWidth=".5"/><text y=".9" textAnchor="middle" className="me-dm-n" fill={out?'#8a84a3':'#fff'}>{out?'×':u.n}</text></g>;})}
  </svg>;
