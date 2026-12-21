@@ -6,7 +6,7 @@ import {marketFor,rosterProblem} from './market.ts';
 import {ROSTER_SIZE} from './athletes.ts';
 import {financeProblem} from './finance.ts';
 import type {Finance} from './finance.ts';
-import {clockProblem,newClock,welcome} from './clock.ts';
+import {clockProblem,enrollment,newClock,welcome} from './clock.ts';
 import type {Clock,Message} from './clock.ts';
 import {competitionProblem,emptyCompetition} from './standings.ts';
 import type {Competition} from './standings.ts';
@@ -17,7 +17,7 @@ export interface Market {catalog:string;selection:string[];roster:string[]|null;
 export interface Data {draft:Draft|null;organization:Organization|null;market:Market|null;finance:Finance|null;clock:Clock|null;inbox:Message[]|null;competition:Competition|null;}
 export const emptyData=():Data=>({draft:null,organization:null,market:null,finance:null,clock:null,inbox:null,competition:null});
 /** Career progress that starts the moment an organization exists (day 1 and the welcome message). */
-export const newProgress=(o:Pick<Organization,'name'|'conference'>):Pick<Data,'clock'|'inbox'|'competition'>=>({clock:newClock(),inbox:[welcome(o)],competition:emptyCompetition()});
+export const newProgress=(o:Pick<Organization,'name'|'conference'>):Pick<Data,'clock'|'inbox'|'competition'>=>({clock:newClock(),inbox:[welcome(o),enrollment(o)],competition:emptyCompetition()});
 export const newMarket=():Market=>({catalog:CATALOG.id,selection:[],roster:null});
 
 /** A market is valid for an organization when it points at the active catalog and every id is free in that conference's founding market. */

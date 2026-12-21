@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CALENDAR,DAYS,dateOf,dayOf,dm,eventsOn,officialDays,officialOn} from '../lib/b3/calendar.ts';
-import {advanceDay,blocker,clockProblem,newClock,unread,welcome} from '../lib/b3/clock.ts';
+import {advanceDay,blocker,clockProblem,enrollment,newClock,unread,welcome} from '../lib/b3/clock.ts';
 import type {Clock,Message} from '../lib/b3/clock.ts';
 import {CATALOG,ATHLETES} from '../lib/b3/catalog.ts';
 import {marketFor} from '../lib/b3/market.ts';
@@ -64,6 +64,21 @@ test('clock: advancing is pure and never duplicates messages or payments',()=>{
 });
 test('inbox: welcome message names the organization, the conference and the first round',()=>{
  const m=welcome(org);assert.match(m.body,/Black Lynx/);assert.match(m.body,/North/);assert.match(m.body,/15\/01/);assert.equal(unread([m]),1);
+});
+test('inbox: automatic enrollment notice names conference, rivals, rounds and destinations; a new career has it once',()=>{
+ const m=enrollment(org);
+ assert.equal(m.id,'enroll');assert.match(m.body,/inscrita automaticamente/);assert.match(m.body,/North/);
+ for(const r of ['15/01','18/01','21/01','24/01','27/01'])assert.match(m.body,new RegExp(r));
+ assert.match(m.body,/28\/01/);assert.match(m.body,/Masters/);assert.match(m.body,/Rivals/);
+ assert.match(m.body,/DEAD SIGNAL/);assert.doesNotMatch(m.body,/NIGHTFALL/,'the replaced founder slot is not a rival');
+ assert.doesNotMatch(m.body,/RECKON|ALTURA/,'south rivals do not appear');
+ const inbox=newProgress(org).inbox!;assert.equal(inbox.filter(x=>x.id==='enroll').length,1);assert.ok(clockProblem(newClock(),fin(),inbox)===null);
+});
+test('inbox: older careers receive the enrollment notice once, on the next advance',()=>{
+ const old=newProgress(org).inbox!.filter(m=>m.id!=='enroll'),me={id:'me',conf:'north' as const,name:()=>'Black Lynx'};
+ const a=advanceDay(newClock(),fin(),old,undefined,me);assert.ok(a.ok);
+ assert.equal(a.ok&&a.inbox.filter(m=>m.id==='enroll').length,1);
+ const b=a.ok?advanceDay(a.clock,a.finance,a.inbox,a.competition,me):a;assert.ok(b.ok&&b.inbox.filter(m=>m.id==='enroll').length===1);
 });
 function envelope(schema:number,data:unknown){return JSON.stringify({format:'ttt-save',schema,build:'t',digest:sha256(JSON.stringify(data)),data});}
 test('save: schema 10 round trip; a schema 9 career is migrated to day 1 with a welcome message',()=>{

@@ -1,8 +1,9 @@
-import {DAYS,dateOf,dm,eventsOn,nextOfficial,officialDays,officialOn,startsOn} from './calendar.ts';
+import {CALENDAR,DAYS,dateOf,dm,eventsOn,nextOfficial,officialDays,officialOn,startsOn} from './calendar.ts';
 import type {CalEvent} from './calendar.ts';
 import {processPayments} from './finance.ts';
 import type {Finance} from './finance.ts';
 import {CONFERENCES} from './countries.ts';
+import {FOUNDERS,replacedSlot} from './organization.ts';
 import type {Organization} from './organization.ts';
 import {CONFIRM_DAY,confirmation,emptyCompetition,fixturesOnDay} from './standings.ts';
 import type {Competition,SeriesResult} from './standings.ts';
@@ -19,6 +20,12 @@ export function welcome(org:Pick<Organization,'name'|'conference'>):Message{
  const first=nextOfficial(1)!;
  return {id:'welcome',day:1,kind:'welcome',title:'Organização criada',body:`Parabéns! ${org.name} foi criada e já está inscrita na Challenger League ${CONFERENCES[org.conference].name}, a sua primeira competição. A primeira rodada é em ${dm(first.day)}.`,read:false};
 }
+/** Automatic enrollment notice. The organization is enrolled by the game; the manager does not register by hand. */
+export function enrollment(org:Pick<Organization,'name'|'conference'>):Message{
+ const rounds=CALENDAR.filter(e=>e.kind==='challenger').sort((a,b)=>a.day-b.day).map(e=>dm(e.day)).join(', ');
+ const rivals=FOUNDERS.filter(f=>f.conference===org.conference&&f.slot!==replacedSlot(org.conference)).map(f=>f.name).join(', ');
+ return {id:'enroll',day:1,kind:'event',title:'Inscrição confirmada na Challenger League',body:`${org.name} foi inscrita automaticamente na Challenger League ${CONFERENCES[org.conference].name}. Adversários da conferência: ${rivals}. São 5 rodadas em turno único (${rounds}), séries BO3 na Doca V2. A classificação é confirmada em ${dm(CONFIRM_DAY)}: o top 3 vai à Masters e o 4º ao 6º à Rivals.`,read:false};
+}
 /** The official series that stops the clock today, or null. */
 export function blocker(c:Clock):CalEvent|null{const e=officialOn(c.day);return e&&!c.resolved.includes(e.day)?e:null;}
 export type Advance={ok:true;clock:Clock;finance:Finance;inbox:Message[];competition:Competition;paid:number}|{ok:false;reason:string};
@@ -31,6 +38,7 @@ export function advanceDay(clock:Clock,finance:Finance,inbox:readonly Message[],
  if(b)return {ok:false,reason:`Partida oficial pendente: ${b.title} (${dm(b.day)}). A simulação de partidas chega no próximo incremento.`};
  const day=clock.day+1,res=processPayments(finance,dateOf(day)),out=[...inbox],has=(id:string)=>out.some(m=>m.id===id);
  const add=(m:Omit<Message,'read'>)=>{if(!has(m.id))out.push({...m,read:false});};
+ if(me&&!has('enroll')){const e=enrollment({name:me.name(me.id),conference:me.conf});add({id:e.id,day:e.day,kind:e.kind,title:e.title,body:e.body});}
  if(res.paid>0){
   const entries=res.finance.ledger.filter(e=>e.kind==='salary'&&!finance.ledger.some(x=>x.id===e.id)),total=-entries.reduce((n,e)=>n+e.amount,0);
   add({id:`pay:${dateOf(day)}`,day,kind:'payment',title:'Folha salarial paga',body:`${fmt(total)} cr pagos em ${dm(day)}. Saldo: ${fmt(res.finance.balance)} cr.`});
