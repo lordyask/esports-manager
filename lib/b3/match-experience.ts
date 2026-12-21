@@ -1,6 +1,7 @@
 import {AGENTS} from '../../src/abilities.ts';
 import type {Agent} from '../../src/abilities.ts';
 import {MECHANICS} from '../../src/content.ts';
+import {deciderFor} from './overtime.ts';
 import {createMap,attackingTeam} from '../../src/map.ts';
 import type {Attributes} from '../../src/rules.ts';
 import type {Plan} from '../../src/economy.ts';
@@ -87,7 +88,7 @@ export function createRun(o:{id:string;seed:number;mine:readonly Slot[];opp:read
  const profiles=[...o.mine.map(s=>profile('A',s)),...oppSlots.map(s=>profile('B',s))];
  const names=Object.fromEntries([...o.mine.map(s=>[`A:${s.athlete.id}`,s.athlete.nick]),...oppSlots.map(s=>[`B:${s.athlete.id}`,s.athlete.nick])]);
  const acc=(t:'A'|'B')=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
- const session:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(acc('A'),acc('B'),o.initialAttack??'A'),records:[]};
+ const session:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(acc('A'),acc('B'),o.initialAttack??'A',undefined,deciderFor(o.seed)),records:[]};
  return {session,mine:[...o.mine],opp:[...o.opp],oppId:o.oppId,done:false,score:{mine:0,opp:0},history:[],stats:{}};
 }
 /** Who attacks in the round that is about to be played. */
@@ -103,7 +104,7 @@ export function stepRound(run:Run,plan:TeamPlan,economy:Economy,opp:Opponent):St
  const s=advanceSession(run.session,{id:`${run.session.id}:round:${round}`,revision:round,buys:economy,plans:{A:plan,B:opp.plan(round,'B')}});
  const rec=s.records[s.records.length-1],sc=s.state.score as unknown as Record<'A'|'B',number>;
  const next:Run={...run,session:s,done:s.state.phase==='finished',score:{mine:sc.A,opp:sc.B},history:[...run.history,rec.result.winner==='A'?'V':'D'],stats:{}};
- const replay=buildReplay(run,rec.result.events as SimEvent[],rec.result.at,rec.result.winner,rec.result.reason,attackingTeam({initialAttack:run.session.state.initialAttack,rounds:round}));
+ const replay=buildReplay(run,rec.result.events as SimEvent[],rec.result.at,rec.result.winner,rec.result.reason,attackingTeam(run.session.state));
  next.stats=addTally(run.stats,replay.tally,replay.end);
  return {run:next,replay};
 }

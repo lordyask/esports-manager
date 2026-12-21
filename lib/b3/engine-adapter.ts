@@ -3,6 +3,7 @@ import {AGENTS} from '../../src/abilities.ts';
 import type {Agent} from '../../src/abilities.ts';
 import type {Attributes} from '../../src/rules.ts';
 import type {Profile,TeamPlan} from '../../src/tactical-types.ts';
+import {deciderFor} from './overtime.ts';
 import {createMap} from '../../src/map.ts';
 import {advanceSession,automaticBuys} from '../game.ts';
 import type {Session} from '../game.ts';
@@ -37,7 +38,7 @@ export function simulateMap(a:readonly Athlete[],b:readonly Athlete[],o:{id:stri
  const profiles=[...toProfiles(a,'A'),...toProfiles(b,'B')];
  const names=Object.fromEntries([...a.map(x=>[`A:${x.id}`,x.nick]),...b.map(x=>[`B:${x.id}`,x.nick])]);
  const accounts=(t:'A'|'B')=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
- let s:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(accounts('A'),accounts('B'),o.initialAttack??'A'),records:[]};
+ let s:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(accounts('A'),accounts('B'),o.initialAttack??'A',undefined,deciderFor(o.seed)),records:[]};
  while(s.state.phase!=='finished')s=advanceSession(s,{id:`${o.id}:round:${s.state.rounds}`,revision:s.state.rounds,buys:automaticBuys(s),plans:{A:o.plan('A',s.state.rounds),B:o.plan('B',s.state.rounds)}});
  const sc=s.state.score as unknown as Record<'A'|'B',number>;
  return {session:s,scoreA:sc.A,scoreB:sc.B,winner:s.state.winner as 'A'|'B',rounds:s.state.rounds};

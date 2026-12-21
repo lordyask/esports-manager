@@ -4,7 +4,7 @@ import {createMap,completeRound,attackingTeam} from '../src/map.ts';
 export function matchAnalysis(s:Session){
  const rows=stats(s),own=rows.filter(p=>p.team==='A'),enemy=s.profiles.filter(p=>p.team==='B');
  const accounts=(t:'A'|'B')=>s.profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:p.shield,charges:p.charges,ult:p.ult}));
- let state=createMap(accounts('A'),accounts('B'),s.state.initialAttack,s.state.overtimePairLimit);
+ let state=createMap(accounts('A'),accounts('B'),s.state.initialAttack,s.state.overtimePairLimit,s.state.decider);
  let weaker=0,partial=0,attacks=0,plants=0,lostOpening=0,wonOpening=0,wonAfterLoss=0;
  const rank={basic:0,intermediate:1,main:2,precision:2};
  for(const r of s.records){

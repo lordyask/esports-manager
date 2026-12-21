@@ -1,3 +1,4 @@
+import {MAX_ROUNDS,OT_RULE,decisiveAttacker,legalScore} from './overtime.ts';
 import {sha256} from '../../src/hash.ts';
 import {CALENDAR} from './calendar.ts';
 import type {Conference} from './countries.ts';
@@ -149,9 +150,16 @@ export const STAGE_LABEL=(f:{stage?:CupStage;group?:CupGroup;round:number;id:str
  return f.stage==='tb'?`${ev} · Desempate`:f.stage==='mr'?`${ev} · Rodada ${f.round}`:f.stage==='sf'?`${ev} · Semifinal`:`${ev} · Final`;
 };
 
+/** Historical maps (no rule) are preserved as recorded; maps under the rule must be reachable and carry the decisive side only when 21–20. */
+function ruleKept(m:MapResult):boolean{
+ if(m.rule===undefined)return m.sd===undefined;
+ if(m.rule!==OT_RULE||!legalScore(m.a,m.b))return false;
+ return m.a+m.b===MAX_ROUNDS?m.sd===decisiveAttacker(m.seed):m.sd===undefined;
+}
 function seriesProblem(r:any):string|null{
  if(!Array.isArray(r.maps)||r.maps.length<2||r.maps.length>3)return 'Mapas da série inválidos.';
  if(r.maps.some((m:MapResult,i:number)=>m.no!==i+1||!Number.isInteger(m.a)||!Number.isInteger(m.b)||m.a<0||m.b<0||m.a===m.b||Math.max(m.a,m.b)<13||!Number.isInteger(m.seed)||(m.attacker!=='A'&&m.attacker!=='B')))return 'Mapa da série inválido.';
+ if(r.maps.some((m:MapResult)=>!ruleKept(m)))return 'Mapa fora da regra de prorrogação.';
  const wa=r.maps.filter((m:MapResult)=>m.a>m.b).length,wb=r.maps.length-wa;
  if(Math.max(wa,wb)!==2||(r.maps.length===2&&wa!==2&&wb!==2))return 'Placar da série inválido.';
  if(r.maps.length===3&&(r.maps[0].a>r.maps[0].b)===(r.maps[1].a>r.maps[1].b))return 'Terceiro mapa sem empate em 1–1.';

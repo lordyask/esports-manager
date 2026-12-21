@@ -20,7 +20,7 @@ const f1=(n:number)=>n.toFixed(1).replace('.',',');
 /** Series of a stage: known fixtures, with the recorded score when already played. */
 function Series({list,competition,nameOf,label}:{list:readonly AnyFixture[];competition:Competition;nameOf:(id:string)=>string;label:(f:AnyFixture)=>string}){
  const byId=new Map([...competition.results,...competition.cup].map(r=>[r.id,r]));
- return <ul className="u-events">{list.map(f=>{const r=byId.get(f.id);return <li key={f.id}><b>{label(f)} · {dm(f.day)}</b><span>{nameOf(f.a)} × {nameOf(f.b)}{r?` · ${r.maps.map(m=>`${m.a}-${m.b}`).join(', ')}`:''}</span><em>{r?`${r.maps.filter(m=>m.a>m.b).length}–${r.maps.filter(m=>m.b>m.a).length}`:'a jogar'}</em></li>;})}</ul>;
+ return <ul className="u-events">{list.map(f=>{const r=byId.get(f.id);return <li key={f.id}><b>{label(f)} · {dm(f.day)}</b><span>{nameOf(f.a)} × {nameOf(f.b)}{r?` · ${r.maps.map(m=>`${m.a}-${m.b}${m.sd?' (round decisivo)':''}`).join(', ')}`:''}</span><em>{r?`${r.maps.filter(m=>m.a>m.b).length}–${r.maps.filter(m=>m.b>m.a).length}`:'a jogar'}</em></li>;})}</ul>;
 }
 function Table({rows,caption,nameOf,myId,played,dest}:{rows:Row[];caption:string;nameOf:(id:string)=>string;myId:string;played:boolean;dest:(id:string,rank:number)=>string}){
  return <div className="u-scroll"><table className="u-tbl"><caption className="u-sub">{caption}</caption><thead><tr><th scope="col">#</th><th scope="col">Organização</th><th scope="col">S</th><th scope="col">V</th><th scope="col">D</th><th scope="col">Mapas</th><th scope="col">Rounds</th><th scope="col">Destino</th></tr></thead><tbody>
@@ -47,7 +47,7 @@ export function Competitions({org,roster,clock,competition,onClose}:{org:Organiz
    <div role="radiogroup" aria-label="Conferência" className="u-opts">{(['north','south'] as const).map(c=><button key={c} role="radio" aria-checked={conf===c} className={`u-opt${conf===c?' on':''}`} onClick={()=>setConf(c)}>{CONFERENCES[c].name}{org.conference===c?' · sua conferência':''}</button>)}</div>
    <h2 className="u-h">Classificação esportiva</h2>
    <Table rows={sport} nameOf={nameOf} myId={myId} played={mine.length>0} dest={id=>conf1?(conf1.masters.includes(id)?'Masters':'Rivals'):'–'} caption={`${mine.length?`${mine.length} de 15 séries disputadas${conf1?' · classificação confirmada':''}`:'Nenhuma série disputada ainda'}. * posição compartilhada.`}/>
-   <p className="u-sub">Critério: vitórias em séries, confronto direto, saldo de mapas, saldo de rounds e percentual de rounds. Se o empate persistir na fronteira entre Masters e Rivals, há série extra BO3 entre 29/01 e 06/02.</p>
+   <p className="u-sub">Critério: vitórias em séries, confronto direto, saldo de mapas, saldo de rounds e percentual de rounds. Se o empate persistir na fronteira entre Masters e Rivals, há série extra BO3 entre 29/01 e 06/02. Prorrogação: vence quem abrir dois rounds; em 20–20, o 41º round decide o mapa (21–20).</p>
    {extra.length>0&&<><h2 className="u-h">Desempate</h2><Series list={extra} competition={competition} nameOf={nameOf} label={f=>f.id.includes(':RR')?`Turno, rodada ${f.round}`:'Série decisiva'}/></>}
    <h2 className="u-h">Confrontos</h2>
    <Series list={fixtures(conf)} competition={competition} nameOf={nameOf} label={f=>`${f.round}ª rodada`}/>
@@ -60,7 +60,7 @@ export function Competitions({org,roster,clock,competition,onClose}:{org:Organiz
    const events=EVENTS.filter(e=>phaseFixtures(e,competition).length>0);
    const mineFirst=[...events].sort((a,b)=>Number(phaseFixtures(b,competition).some(f=>f.a===myId||f.b===myId))-Number(phaseFixtures(a,competition).some(f=>f.a===myId||f.b===myId)));
    return <>
-   <p className="u-sub">Dois eventos obrigatórios independentes, seis equipes cada (três North e três South). Três rodadas interconferência ({MR_DAYS.map(dm).join(', ')}), semifinais em {dm(SF_DAY)} (1º×4º e 2º×3º) e final em {dm(FINAL_DAY)}, tudo em BO3. Sem disputa de terceiro lugar.</p>
+   <p className="u-sub">Dois eventos obrigatórios independentes, seis equipes cada (três North e três South). Três rodadas interconferência ({MR_DAYS.map(dm).join(', ')}), semifinais em {dm(SF_DAY)} (1º×4º e 2º×3º) e final em {dm(FINAL_DAY)}, tudo em BO3. Sem disputa de terceiro lugar. Prorrogação limitada: em 20–20, o 41º round decide o mapa.</p>
    {!events.length&&<>
     <ul className="u-cards"><li><b>Masters</b><small>Posições 1 a 3 de cada conferência (seeds 1 a 3).</small></li><li><b>Rivals</b><small>Posições 4 a 6 de cada conferência (renumeradas 1 a 3).</small></li></ul>
     <p className="u-sub">Os participantes são conhecidos quando as classificações das duas conferências forem confirmadas.</p>

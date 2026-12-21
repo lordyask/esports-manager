@@ -2,6 +2,7 @@ import {sha256} from '../../src/hash.ts';
 import {ENGINE_VERSION} from '../../src/rules.ts';
 import {ATHLETES,CATALOG} from './catalog.ts';
 import type {Athlete} from './athletes.ts';
+import {MAX_ROUNDS,OT_RULE,decisiveAttacker} from './overtime.ts';
 import {simulateMap} from './engine-adapter.ts';
 import type {PlanProvider} from './repertory.ts';
 import {seriesWinner} from './standings.ts';
@@ -24,7 +25,7 @@ export function playSeries<F extends {id:string;round:number;day:number;a:string
  for(let no=1;wa<2&&wb<2;no++){
   const id=`${f.id}:M${no}`,seed=seedOf(id),attacker=no%2===1?'A' as const:'B' as const;
   const r=simulateMap(a,b,{id,seed,initialAttack:attacker,plan:(side,round)=>provider.plan(side==='A'?f.a:f.b,side,round)});
-  maps.push({no,seed,attacker,a:r.scoreA,b:r.scoreB});if(r.scoreA>r.scoreB)wa++;else wb++;
+  maps.push({no,seed,attacker,a:r.scoreA,b:r.scoreB,rule:OT_RULE,...(r.rounds===MAX_ROUNDS?{sd:decisiveAttacker(seed)}:{})});if(r.scoreA>r.scoreB)wa++;else wb++;
  }
  return {...f,maps,winner:seriesWinner(maps,f.a,f.b),engine:ENGINE_VERSION,repertory:provider.id,human:isHuman(f.a,org)||isHuman(f.b,org)};
 }
