@@ -68,3 +68,13 @@ test('replay tracks both teams (position, life, deaths) so the full-vision map c
  assert.ok(Object.keys(r.where).some(k=>k.startsWith('B:')&&r.where[k].length>0));
  assert.ok(r.frames.every(f=>!/sofreu dano/.test(f.title)||f.mine),'no damage frames for opponent');
 });
+test('defender placement chosen by the player reaches the engine and changes where the squad goes',()=>{
+ const visits=(area:'A'|'B')=>{let n=0;
+  for(let s=0;s<6;s++){
+   const run=createRun({id:`pl:${area}:${s}`,seed:40+s,mine:defaultSlots(team(A)),opp:team(B),oppId:B,initialAttack:'B'});
+   const assign=Object.fromEntries(run.mine.map(m=>[`A:${m.athlete.id}`,area]));
+   const st=stepRound(run,{attack:'fast',defense:'balanced',site:'A',defenseAssignments:assign},'semi',{plan:()=>({attack:'fast',defense:'balanced',site:'B'})});
+   for(const id of Object.keys(assign))n+=(st.replay.where[id]??[]).filter(w=>w.area===area).length;
+  }return n;};
+ assert.ok(visits('A')>0&&visits('B')>0);
+});

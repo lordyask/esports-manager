@@ -16,6 +16,9 @@ import {FOUNDERS,replacedSlot} from '../../lib/b3/organization';
 import {ECONOMY_LABEL,FORM_LENGTH,addTally,attackingNow,buildDossier,clock,createRun,defaultEconomy,defaultSlots,familiarityLabel,familiarityOf,lifeAt,roundNumber,slotsProblem,stepRound} from '../../lib/b3/match-experience';
 import type {Dossier,Economy,Replay,Run,Slot} from '../../lib/b3/match-experience';
 import DocaMap from './doca-map';
+import {AGENTS as ALL_AGENTS} from '../../src/abilities.ts';
+import {areas,defensePlacements} from '../../lib/plan-preview';
+import type {Placement} from '../../lib/plan-preview';
 import './match.css';
 
 /** Match Experience · Umbra (ME-01 … ME-03.01). Wired to the real roster, agents, strategies and Doca V2 map. The match is an exhibition: it is never saved and never changes the competition. */
@@ -32,6 +35,7 @@ function Diamond({text,tone,size=96}:{text:string;tone:'mine'|'opp';size?:number
  const c=tone==='mine'?['#8B5CF6','#6D28D9']:['#5B8CFF','#1E2A5E'];
  return <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={text} className="me-diamond"><path d="M50 3L97 50 50 97 3 50Z" fill="#141024" stroke={c[0]} strokeWidth="2.5"/><path d="M50 18L82 50 50 82 18 50Z" fill={c[1]}/><text x="50" y="57" textAnchor="middle" fontSize="19" fontWeight="800" fill="#fff" fontFamily="var(--font-sora),sans-serif">{text}</text></svg>;
 }
+const PRESETS:{name:string;arr:Placement[]|null}[]=[{name:'Padrão da estratégia',arr:null},{name:'2-2-1',arr:['A','A','B','B','mid']},{name:'3-1-1 em A',arr:['A','A','A','B','mid']},{name:'3-1-1 em B',arr:['A','B','B','B','mid']},{name:'1-1-3 Meio',arr:['A','B','mid','mid','mid']},{name:'1-1-3 Galeria',arr:['A','B','gallery','gallery','gallery']}];
 const Top=({right,back,label}:{right:string;back?:()=>void;label?:string})=><header className="me-top"><span className="me-brand"><svg width="38" height="38" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 3L97 50 50 97 3 50Z" fill="#141024" stroke="#8B5CF6" strokeWidth="4"/><path d="M50 18L82 50 50 82 18 50Z" fill="#6D28D9"/><text x="50" y="58" textAnchor="middle" fontSize="22" fontWeight="800" fill="#fff" fontFamily="var(--font-sora),sans-serif">3T</text></svg>Towards the top</span>{back?<button className="me-btn me-topback" onClick={back}><Arrow back/> {label??'Voltar'}</button>:<span className="me-eyebrow">{right}</span>}</header>;
 const Title=({eyebrow,title,sub}:{eyebrow:string;title:string;sub:string})=><div className="me-title"><span className="me-eyebrow">{eyebrow}</span><h1 tabIndex={-1}>{title}</h1><p>{sub}</p></div>;
 const Chips=({form}:{form:boolean[]})=><div className="me-chips" aria-label="Últimos resultados">{Array.from({length:FORM_LENGTH},(_,i)=>{const r=form[i];return <span key={i} className={r===undefined?'':r?'w':'l'}>{r===undefined?'–':r?'V':'D'}</span>;})}</div>;
@@ -150,13 +154,19 @@ function MatchCenter({d,slots,opp,oppId,back,exit}:{d:Dossier;slots:Slot[];opp:A
  const [eco,setEco]=useState<Economy>(()=>defaultEconomy(run));
  const [drawer,setDrawer]=useState(false),[error,setError]=useState('');
  const [vision,setVision]=useState<'full'|'team'>('full');
+ const [assign,setAssign]=useState<Record<string,Placement>|undefined>(undefined);
  const atk=attackingNow(run)==='A',round=roundNumber(run);
  const next=useRef<Run|null>(null),raf=useRef(0);
+ const players=useMemo(()=>slots.map(x=>({id:`A:${x.athlete.id}`,name:x.athlete.nick,agent:x.agent})),[slots]);
+ const placements=defensePlacements({attack:plan.attack,defense:plan.defense,site:plan.site,...(assign?{defenseAssignments:assign}:{})},players);
+ const bySlotIds=[...players].sort((a,b)=>ALL_AGENTS.indexOf(a.agent)-ALL_AGENTS.indexOf(b.agent)).map(x=>x.id);
+ const preset=(arr:Placement[]|null)=>setAssign(arr?Object.fromEntries(bySlotIds.map((id,i)=>[id,arr[i]])) as Record<string,Placement>:undefined);
+ const setOne=(id:string,v:Placement)=>setAssign({...placements,[id]:v});
  const opponent=useMemo(()=>({plan:(r:number,side:'A'|'B')=>PROVISIONAL.plan(oppId,side,r)}),[oppId]);
  const finish=()=>{cancelAnimationFrame(raf.current);setT(replay?.end??0);setPhase('result');if(next.current){const n=next.current;setRun(n);}};
  const start=()=>{
   try{
-   const s=stepRound(run,{attack:plan.attack,defense:plan.defense,site:plan.site},eco,opponent);
+   const s=stepRound(run,{attack:plan.attack,defense:plan.defense,site:plan.site,...(!atk&&assign?{defenseAssignments:assign}:{})},eco,opponent);
    next.current=s.run;setReplay(s.replay);setT(0);setPhase('live');setError('');
    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){setT(s.replay.end);setPhase('result');setRun(s.run);return;}
    const t0=performance.now(),tick=(now:number)=>{const v=(now-t0)*SPEED;if(v>=s.replay.end){setT(s.replay.end);setPhase('result');setRun(s.run);return;}setT(v);raf.current=requestAnimationFrame(tick);};
@@ -184,12 +194,16 @@ function MatchCenter({d,slots,opp,oppId,back,exit}:{d:Dossier;slots:Slot[];opp:A
     <section className="me-card"><h3 className="me-h">{d.opp.name} <span className="me-kdah">K/D/A</span></h3><ul className="me-list">{oppUnits.map(u=>{const out=shown?shown.down[u.id]!==undefined&&shown.down[u.id]<=t:false,x=kda[u.id]??{k:0,d:0,a:0};const hp=shown?lifeAt(shown,u.id,t):100;return <li key={u.id} className={`me-unit opp${out?' out':''}`}>{vision==='full'&&<span className="me-num foe">{oppUnits.indexOf(u)+1}</span>}<img className="me-ag" src={art(u.agent,'preview')} alt="" width={40} height={40}/><span className="me-unit-b"><span><b>{u.nick}</b><em className="me-kda">{x.k}/{x.d}/{x.a}</em></span>{vision==='full'&&shown?<span className="me-hpl"><i className={`hp foe${hp<70?' warn':''}`}><u style={{width:`${out?0:hp}%`}}/></i><small>{out?'Eliminado':`${hp}%`}</small></span>:<small>{out?'Eliminado neste round':u.role}</small>}</span></li>;})}</ul><p className="me-note">K/D/A acumulado no mapa. Assistência = dano ao abatido antes da eliminação.{vision==='team'?' Posição e vida do adversário ocultas nesta visão.':' Vida do adversário é uma estimativa pelo dano bruto, sem o escudo.'}</p></section>
    </div>
    <section className="me-card me-mapcard"><div className="me-map-h"><h3 className="me-h">Mapa tático · Doca V2{phase==='live'?' · ao vivo':''}</h3><div className="me-seg me-vision" role="group" aria-label="Visão do mapa"><button className={vision==='full'?'on':''} aria-pressed={vision==='full'} onClick={()=>setVision('full')}>Visão completa</button><button className={vision==='team'?'on':''} aria-pressed={vision==='team'} onClick={()=>setVision('team')}>Minha equipe</button></div></div>
-    <div className="me-map"><DocaMap units={slots.map((s,k)=>({id:`A:${s.athlete.id}`,n:k+1}))} foes={vision==='full'?oppUnits.map((u,k)=>({id:u.id,n:k+1})):[]} attacking={atkShown} site={plan.site} replay={shown} t={t}/></div>
-    <div className={`me-status${phase==='live'?' live':''}`} role="status">{phase==='live'?<><i/> Simulação em andamento · {clock(t)}<button className="me-link" onClick={finish}>Concluir round</button></>:phase==='result'&&replay?<>Round {run.history.length} {replay.winner==='A'?'vencido':'perdido'} · {replay.reason}</>:over?'Mapa encerrado':'Prévia · equipe na base, antes do round'}</div></section>
+    <div className="me-map"><DocaMap start={!atk&&phase==='prep'?placements:undefined} units={slots.map((s,k)=>({id:`A:${s.athlete.id}`,n:k+1}))} foes={vision==='full'?oppUnits.map((u,k)=>({id:u.id,n:k+1})):[]} attacking={atkShown} site={plan.site} replay={shown} t={t}/></div>
+    <div className={`me-status${phase==='live'?' live':''}`} role="status">{phase==='live'?<><i/> Simulação em andamento · {clock(t)}<button className="me-link" onClick={finish}>Concluir round</button></>:phase==='result'&&replay?<>Round {run.history.length} {replay.winner==='A'?'vencido':'perdido'} · {replay.reason}</>:over?'Mapa encerrado':(atk?'Prévia · equipe na base, antes do round':'Prévia · posições planejadas da defesa')}</div></section>
    <section className="me-card me-plan">
     {phase==='prep'&&!over&&<><h3 className="me-h">Plano do round</h3><span className="me-label">Estratégia</span><button className="me-strat" onClick={()=>setDrawer(true)} aria-haspopup="dialog"><span><small>Estratégia selecionada</small><b>{cur.name}</b></span><svg width="18" height="18" viewBox="0 0 24 24" {...ico} aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
      <span className="me-label">Economia da equipe</span><div className="me-seg" role="group" aria-label="Economia">{(['eco','semi','full'] as Economy[]).map(e=><button key={e} className={eco===e?'on':''} aria-pressed={eco===e} onClick={()=>setEco(e)}>{ECONOMY_LABEL[e]}</button>)}</div>
      {atk&&<><span className="me-label">Ponto de ataque</span><div className="me-seg" role="group" aria-label="Ponto de ataque">{(['A','B'] as const).map(s=><button key={s} className={plan.site===s?'on':''} aria-pressed={plan.site===s} onClick={()=>setPlan({...plan,site:s})}>Ponto {s}</button>)}</div></>}
+     {!atk&&<><span className="me-label">Posicionamento defensivo</span>
+      <div className="me-presets" role="group" aria-label="Formações">{PRESETS.map(p=><button key={p.name} className={`me-chip${(p.arr===null?!assign:!!assign&&bySlotIds.every((id,i)=>assign[id]===p.arr![i]))?' on':''}`} onClick={()=>preset(p.arr)}>{p.name}</button>)}</div>
+      <ul className="me-place">{slots.map((x,k)=>{const id=`A:${x.athlete.id}`;return <li key={id}><span className="me-num">{k+1}</span><b>{x.athlete.nick}</b><span className="me-seg4" role="radiogroup" aria-label={`Posição de ${x.athlete.nick}`}>{(['A','B','mid','gallery'] as Placement[]).map(v=><button key={v} role="radio" aria-checked={placements[id]===v} className={placements[id]===v?'on':''} onClick={()=>setOne(id,v)} title={areas[v]}>{v==='mid'?'Meio':v==='gallery'?'Gal.':v}</button>)}</span></li>;})}</ul>
+      <p className="me-note">{(['A','B','mid','gallery'] as Placement[]).map(v=>`${areas[v]}: ${Object.values(placements).filter(x=>x===v).length}`).join(' · ')}. Cada atleta vai ao destino escolhido e rotaciona ao ver o inimigo.</p></>}
      <div className="me-sum"><span className="me-eyebrow">Resumo do plano</span><p><i className="me-ck"><Check/></i> {sideLabel(atk)} · {cur.name} · economia {ECONOMY_LABEL[eco]}{atk?` · ponto ${plan.site}`:''}.</p></div>
      {error&&<p className="me-bad" role="alert">{error}</p>}<button className="me-btn primary" onClick={start}>Iniciar round <Arrow/></button></>}
     {phase==='live'&&replay&&<><h3 className="me-h">Eventos do round</h3><ul className="me-feed" aria-live="polite">{replay.frames.filter(f=>f.at<=t).slice(-5).map((f,k,a)=><li key={`${f.at}-${f.title}-${k}`} className={k===a.length-1?'now':''}><i/><span><b>{f.title}</b><small>{f.sub}</small></span><em>{clock(f.at)}</em></li>)}</ul><div className="me-locked"><Lock/><b>Estratégia bloqueada</b><small>Aguarde o fim do round</small></div></>}

@@ -10,7 +10,7 @@ const MINOR:DocaArea[]=['cover_a','cover_b','attack_west','attack_east','defense
 const ring=(k:number,n:number)=>{const a=(k/n)*Math.PI*2-Math.PI/2;return {x:Math.cos(a)*2.3,y:Math.sin(a)*2.3};};
 
 export interface MapUnit {id:string;n:number;}
-export default function DocaMap({units,foes=[],attacking,site,replay,t}:{units:MapUnit[];foes?:MapUnit[];attacking:boolean;site:'A'|'B';replay:Replay|null;t:number}){
+export default function DocaMap({units,foes=[],start,attacking,site,replay,t}:{units:MapUnit[];foes?:MapUnit[];start?:Record<string,DocaArea>;attacking:boolean;site:'A'|'B';replay:Replay|null;t:number}){
  const planted=replay?.plants.find(p=>p.at<=t);
  const contact=replay?.contacts.find(c=>c.at<=t&&t-c.at<4000);
  return <svg className="me-dmap" viewBox="0 0 100 100" role="img" aria-label="Mapa tático da Doca V2 com as áreas e rotas do motor">
@@ -25,7 +25,7 @@ export default function DocaMap({units,foes=[],attacking,site,replay,t}:{units:M
   {contact?.area&&<circle cx={DOCA_V2_AREAS[contact.area].x} cy={DOCA_V2_AREAS[contact.area].y} r={2+((t-contact.at)/4000)*5} fill="none" stroke="#ff6b6b" strokeWidth=".6" opacity={1-(t-contact.at)/4000}/>}
   {foes.map((u,k)=>{const p=replay?posAt(replay,u.id,t,!attacking):DOCA_V2_AREAS[attacking?'defense':'attack'];const o=ring(k,foes.length);const out=replay?replay.down[u.id]!==undefined&&replay.down[u.id]<=t:false;
    return <g key={u.id} transform={`translate(${p.x+o.x} ${p.y+o.y})`}><circle r="2.2" fill={out?'#1d2238':'#1e3a8a'} stroke={out?'#3a4466':'#7fa6ff'} strokeWidth=".5"/><text y=".9" textAnchor="middle" className="me-dm-n" fill={out?'#7d86a8':'#fff'}>{out?'×':u.n}</text></g>;})}
-  {units.map((u,k)=>{const p=replay?posAt(replay,u.id,t,attacking):DOCA_V2_AREAS[attacking?'attack':'defense'];const o=ring(k,units.length);const out=replay?replay.down[u.id]!==undefined&&replay.down[u.id]<=t:false;
+  {units.map((u,k)=>{const p=replay?posAt(replay,u.id,t,attacking):DOCA_V2_AREAS[start?.[u.id]??(attacking?'attack':'defense')];const o=ring(k,units.length);const out=replay?replay.down[u.id]!==undefined&&replay.down[u.id]<=t:false;
    return <g key={u.id} transform={`translate(${p.x+o.x} ${p.y+o.y})`}><circle r="2.2" fill={out?'#2a2342':'#6d28d9'} stroke={out?'#4a3f6b':'#c4b5fd'} strokeWidth=".5"/><text y=".9" textAnchor="middle" className="me-dm-n" fill={out?'#8a84a3':'#fff'}>{out?'×':u.n}</text></g>;})}
  </svg>;
 }
