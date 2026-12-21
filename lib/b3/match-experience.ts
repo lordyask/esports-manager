@@ -79,7 +79,7 @@ export type Economy='eco'|'semi'|'full';
 export const ECONOMY_LABEL:Record<Economy,string>={eco:'Eco',semi:'Semi',full:'Forte'};
 
 /* ---------------- Match run ---------------- */
-export interface Run {session:Session;mine:Slot[];opp:Athlete[];oppId:string;done:boolean;score:{mine:number;opp:number};history:('V'|'D')[];}
+export interface Run {session:Session;mine:Slot[];opp:Athlete[];oppId:string;done:boolean;score:{mine:number;opp:number};history:('V'|'D')[];stats:Record<string,Kda>;}
 const profile=(team:'A'|'B',s:Slot|{athlete:Athlete;agent:Agent;role:Role;captain:boolean}):Profile=>({id:`${team}:${s.athlete.id}`,team,agent:s.agent,role:ROLE[s.role],igl:s.captain,attrs:attributesOf(s.athlete),agentFamiliarity:familiarityOf(s.athlete,s.agent),mapFamiliarity:50,morale:70,fatigue:10,weapon:s.role==='Main OP'?'precision':'basic',shield:0,charges:[false,false,false],ult:0});
 export function createRun(o:{id:string;seed:number;mine:readonly Slot[];opp:readonly Athlete[];oppId:string;initialAttack?:'A'|'B'}):Run{
  const oppSlots=defaultSlots(o.opp);
@@ -87,7 +87,7 @@ export function createRun(o:{id:string;seed:number;mine:readonly Slot[];opp:read
  const names=Object.fromEntries([...o.mine.map(s=>[`A:${s.athlete.id}`,s.athlete.nick]),...oppSlots.map(s=>[`B:${s.athlete.id}`,s.athlete.nick])]);
  const acc=(t:'A'|'B')=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
  const session:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(acc('A'),acc('B'),o.initialAttack??'A'),records:[]};
- return {session,mine:[...o.mine],opp:[...o.opp],oppId:o.oppId,done:false,score:{mine:0,opp:0},history:[]};
+ return {session,mine:[...o.mine],opp:[...o.opp],oppId:o.oppId,done:false,score:{mine:0,opp:0},history:[],stats:{}};
 }
 /** Who attacks in the round that is about to be played. */
 export const attackingNow=(r:Run):'A'|'B'=>attackingTeam(r.session.state);
@@ -101,41 +101,69 @@ export function stepRound(run:Run,plan:TeamPlan,economy:Economy,opp:Opponent):St
  const round=run.session.state.rounds;
  const s=advanceSession(run.session,{id:`${run.session.id}:round:${round}`,revision:round,buys:economy,plans:{A:plan,B:opp.plan(round,'B')}});
  const rec=s.records[s.records.length-1],sc=s.state.score as unknown as Record<'A'|'B',number>;
- const next:Run={...run,session:s,done:s.state.phase==='finished',score:{mine:sc.A,opp:sc.B},history:[...run.history,rec.result.winner==='A'?'V':'D']};
- return {run:next,replay:buildReplay(run,rec.result.events as SimEvent[],rec.result.at,rec.result.winner,rec.result.reason,attackingTeam({initialAttack:run.session.state.initialAttack,rounds:round}))};
+ const next:Run={...run,session:s,done:s.state.phase==='finished',score:{mine:sc.A,opp:sc.B},history:[...run.history,rec.result.winner==='A'?'V':'D'],stats:{}};
+ const replay=buildReplay(run,rec.result.events as SimEvent[],rec.result.at,rec.result.winner,rec.result.reason,attackingTeam({initialAttack:run.session.state.initialAttack,rounds:round}));
+ next.stats=addTally(run.stats,replay.tally,replay.end);
+ return {run:next,replay};
 }
 
 /* ---------------- Replay of one simulated round ---------------- */
 export interface Frame {at:number;title:string;sub:string;mine?:boolean;}
-export interface Replay {end:number;winner:'A'|'B';reason:string;attacking:'A'|'B';frames:Frame[];life:Record<string,{at:number;pct:number}[]>;where:Record<string,{at:number;area:DocaArea}[]>;down:Record<string,number>;}
+export interface Replay {end:number;winner:'A'|'B';reason:string;attacking:'A'|'B';frames:Frame[];life:Record<string,{at:number;pct:number}[]>;where:Record<string,{at:number;area:DocaArea;kind:'go'|'at'}[]>;down:Record<string,number>;tally:Tally[];plants:{at:number;site:string}[];contacts:{at:number;area:DocaArea|null}[];}
+/** K/D/A: kills and deaths come from `eliminated` events (actor = victim, target = killer). An assist is credited to a teammate of the killer who dealt weapon damage to that victim earlier in the round. */
+export interface Kda {k:number;d:number;a:number;}
+export interface Tally {at:number;killer:string;victim:string;assists:string[];}
+export const addTally=(base:Record<string,Kda>,t:readonly Tally[],upTo:number):Record<string,Kda>=>{const o:Record<string,Kda>={};for(const k in base)o[k]={...base[k]};const g=(id:string)=>(o[id]??={k:0,d:0,a:0});for(const x of t)if(x.at<=upTo){g(x.killer).k++;g(x.victim).d++;for(const a of x.assists)g(a).a++;}return o;};
 /** Engine life pool is 10000 (shield is absorbed first and is not exposed in events), so the bar is an estimate from raw damage; only an `eliminated` event takes it to 0. */
 const LIFE=10000;
 const REASON:Record<string,string>={defenders_eliminated:'Defensores eliminados',attackers_eliminated:'Atacantes eliminados',timeout:'Tempo esgotado',detonated:'Bomba detonada',defused:'Bomba desarmada'};
 const AREA=(e:SimEvent)=>e.sector&&e.sector in DOCA_V2_AREAS?e.sector as DocaArea:null;
 export function buildReplay(run:Run,events:readonly SimEvent[],end:number,winner:'A'|'B',reason:string,attacking:'A'|'B'):Replay{
  const names=run.session.names,nick=(id?:string)=>id?names[id]??id:'';
- const frames:Frame[]=[],life:Replay['life']={},where:Replay['where']={},down:Record<string,number>={},hurt:Record<string,number>={};
+ const frames:Frame[]=[],life:Replay['life']={},where:Replay['where']={},down:Record<string,number>={},hurt:Record<string,number>={},tally:Tally[]=[],plants:Replay['plants']=[],contacts:Replay['contacts']=[],shooters:Record<string,Set<string>>={};
  const mineId=(id?:string)=>!!id&&id.startsWith('A:');
  for(const s of run.mine){const id=`A:${s.athlete.id}`;life[id]=[{at:0,pct:100}];where[id]=[];}
  frames.push({at:0,title:'Round iniciado',sub:'Estratégia em execução'});
  let contact=false;
  for(const e of events){
-  if((e.kind==='move_start'||e.kind==='arrived')&&e.actor&&where[e.actor]){const a=AREA(e);if(a)where[e.actor].push({at:e.at,area:a});}
+  if((e.kind==='move_start'||e.kind==='arrived')&&e.actor&&where[e.actor]){const a=AREA(e);if(a)where[e.actor].push({at:e.at,area:a,kind:e.kind==='move_start'?'go':'at'});}
+  if(e.kind==='weapon_damage'&&e.actor&&e.target)(shooters[e.target]??=new Set()).add(e.actor);
   if(e.kind==='weapon_damage'&&e.target&&life[e.target]&&down[e.target]===undefined){hurt[e.target]=(hurt[e.target]??0)+(e.amount??0);const pct=Math.max(1,Math.round(100*(1-hurt[e.target]/LIFE)));life[e.target].push({at:e.at,pct});frames.push({at:e.at,title:`${nick(e.target)} sofreu dano`,sub:'Atualização de condição',mine:true});}
+  if(e.kind==='first_contact'){contacts.push({at:e.at,area:AREA(e)});}
   if(e.kind==='first_contact'&&!contact){contact=true;frames.push({at:e.at,title:'Contato detectado',sub:'Informação da equipe'});}
-  if(e.kind==='eliminated'&&e.target){
-   if(life[e.target]){down[e.target]=e.at;life[e.target].push({at:e.at,pct:0});frames.push({at:e.at,title:`${nick(e.target)} eliminado`,sub:'Perda da equipe',mine:true});}
-   else frames.push({at:e.at,title:'Adversário eliminado',sub:`${nick(e.target)} caiu`});
+  if(e.kind==='eliminated'&&e.actor){
+   const victim=e.actor,killer=e.target??'';
+   tally.push({at:e.at,killer,victim,assists:[...(shooters[victim]??[])].filter(x=>x!==killer&&x[0]===killer[0])});
+   if(life[victim]){down[victim]=e.at;life[victim].push({at:e.at,pct:0});frames.push({at:e.at,title:`${nick(victim)} eliminado`,sub:`Abatido por ${nick(killer)}`,mine:true});}
+   else frames.push({at:e.at,title:'Adversário eliminado',sub:`${nick(victim)} abatido por ${nick(killer)}`});
   }
+  if(e.kind==='planted')plants.push({at:e.at,site:e.sector??''});
   if(e.kind==='planted')frames.push({at:e.at,title:'Bomba plantada',sub:e.sector?`Ponto ${e.sector}`:'Ponto de plantio'});
   if(e.kind==='defused'||e.kind==='detonate')frames.push({at:e.at,title:e.kind==='defused'?'Bomba desarmada':'Bomba detonada',sub:'Fim da ameaça'});
  }
  frames.sort((a,b)=>a.at-b.at);
  void mineId;
- return {end,winner,reason:REASON[reason]??reason,attacking,frames,life,where,down};
+ return {end,winner,reason:REASON[reason]??reason,attacking,frames,life,where,down,tally,plants,contacts};
 }
 export const lifeAt=(r:Replay,id:string,t:number)=>{const l=r.life[id]??[];let p=100;for(const x of l)if(x.at<=t)p=x.pct;return p;};
 export const areaAt=(r:Replay,id:string,t:number):DocaArea|null=>{const l=r.where[id]??[];let a:DocaArea|null=null;for(const x of l)if(x.at<=t)a=x.area;return a;};
 export const clock=(ms:number)=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`;
 export const pos=(a:DocaArea)=>DOCA_V2_AREAS[a];
 export {AGENTS};
+
+const START=(attacking:boolean):DocaArea=>attacking?'attack':'defense';
+/** Position in the Doca V2 area graph, interpolated along the edge while a unit is moving. */
+export function posAt(r:Replay,id:string,t:number,attacking:boolean):{x:number;y:number}{
+ const l=r.where[id]??[];let from:DocaArea=START(attacking),i=-1;
+ for(let k=0;k<l.length&&l[k].at<=t;k++)i=k;
+ if(i<0)return DOCA_V2_AREAS[from];
+ const cur=l[i];
+ if(cur.kind==='at')return DOCA_V2_AREAS[cur.area];
+ for(let k=i-1;k>=0;k--){from=l[k].area;break;}
+ let end=l.find((x,k)=>k>i&&x.kind==='at'&&x.area===cur.area);
+ const to=DOCA_V2_AREAS[cur.area],f=DOCA_V2_AREAS[from];
+ if(!end)return to;
+ const p=Math.min(1,Math.max(0,(t-cur.at)/Math.max(1,end.at-cur.at)));
+ return {x:f.x+(to.x-f.x)*p,y:f.y+(to.y-f.y)*p};
+}
+export const killsAt=(r:Replay,t:number)=>r.tally.filter(x=>x.at<=t);

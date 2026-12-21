@@ -13,8 +13,9 @@ import {PROVISIONAL} from '../../lib/b3/repertory';
 import type {Organization} from '../../lib/b3/organization';
 import type {Competition} from '../../lib/b3/standings';
 import {FOUNDERS,replacedSlot} from '../../lib/b3/organization';
-import {ECONOMY_LABEL,FORM_LENGTH,areaAt,attackingNow,buildDossier,clock,createRun,defaultEconomy,defaultSlots,familiarityLabel,familiarityOf,lifeAt,pos,roundNumber,slotsProblem,stepRound} from '../../lib/b3/match-experience';
+import {ECONOMY_LABEL,FORM_LENGTH,addTally,attackingNow,buildDossier,clock,createRun,defaultEconomy,defaultSlots,familiarityLabel,familiarityOf,lifeAt,roundNumber,slotsProblem,stepRound} from '../../lib/b3/match-experience';
 import type {Dossier,Economy,Replay,Run,Slot} from '../../lib/b3/match-experience';
+import DocaMap from './doca-map';
 import './match.css';
 
 /** Match Experience · Umbra (ME-01 … ME-03.01). Wired to the real roster, agents, strategies and Doca V2 map. The match is an exhibition: it is never saved and never changes the competition. */
@@ -128,12 +129,12 @@ function Locker({d,slots,setSlots,open,back,next}:{d:Dossier;slots:Slot[];setSlo
    <div className="me-cfg-h"><Person size={84}/><div><h2>{cur.athlete.nick}</h2><span className="me-sub"><b className="acc">{cur.captain?'Capitão':'Titular'}</b> · OVR {ovrShown(cur.athlete)}</span></div><button className={`me-toggle${cur.captain?' on':''}`} aria-pressed={cur.captain} onClick={()=>set({captain:!cur.captain})}>{cur.captain?'Capitão ✓':'Definir capitão'}</button></div>
    <label className="me-label" htmlFor="me-role">Função tática</label><select id="me-role" className="me-select" value={cur.role} onChange={e=>set({role:e.target.value as Role})}>{ROLES.map(r=><option key={r}>{r}</option>)}</select>
    <span className="me-label">Agente selecionado</span>
-   <div className="me-agcards">{AGENTS.map(ag=>{const on=cur.agent===ag,off=taken(ag);return <button key={ag} className={`me-agcard${on?' on':''}`} aria-pressed={on} disabled={off} onClick={()=>set({agent:ag})}><img src={art(ag,'preview')} alt="" loading="lazy"/><span><b>{ag}</b><small>{off?'Em uso':familiarityLabel(cur.athlete,ag)} · {familiarityOf(cur.athlete,ag)}</small></span>{on&&<i className="ck"><Check/></i>}</button>;})}</div>
+   <div className="me-agcards">{AGENTS.map(ag=>{const on=cur.agent===ag,off=taken(ag);return <button key={ag} className={`me-agcard${on?' on':''}`} aria-pressed={on} disabled={off} onClick={()=>set({agent:ag})}><img src={art(ag,'preview')} alt="" loading="lazy"/><span><b>{ag}</b><small>{off?'Em uso':familiarityLabel(cur.athlete,ag)} · {familiarityOf(cur.athlete,ag)}</small></span>{on&&<i className="me-ck"><Check/></i>}</button>;})}</div>
    <div className="me-cfg-f"><span className="me-note">Cada atleta usa um agente diferente. A familiaridade segue a ordem de agentes do atleta.</span><button className="me-link" onClick={()=>open(cur.athlete)}>Consultar ficha completa <Chev/></button></div></section>
   <div className="me-col">
    <section className="me-card"><h3 className="me-h">Composição da equipe</h3><div className="me-comp">{slots.map(s=><figure key={s.athlete.id}><img src={art(s.agent,'preview')} alt={s.agent}/><figcaption>{s.agent}</figcaption></figure>)}</div>
     <div className="me-kv"><span>Atletas definidos</span><b>{slots.length}/5</b></div><div className="me-kv"><span>Agentes distintos</span><b>{new Set(slots.map(s=>s.agent)).size}/5</b></div></section>
-   <section className="me-card"><h3 className="me-h">Dados do confronto</h3><div className="me-kv"><span>Mapa</span><b>Doca V2</b></div><div className="me-kv"><span>Formato</span><b>Mapa 1 · BO3</b></div><div className={`me-ready${problem?' bad':''}`} role="status">{problem?problem:<><i className="ck"><Check/></i> Equipe preparada</>}</div></section>
+   <section className="me-card"><h3 className="me-h">Dados do confronto</h3><div className="me-kv"><span>Mapa</span><b>Doca V2</b></div><div className="me-kv"><span>Formato</span><b>Mapa 1 · BO3</b></div><div className={`me-ready${problem?' bad':''}`} role="status">{problem?problem:<><i className="me-ck"><Check/></i> Equipe preparada</>}</div></section>
   </div>
  </div>
  <footer className="me-foot"><button className="me-btn" onClick={back}><Arrow back/> Voltar à análise</button><button className="me-btn primary" disabled={!!problem} onClick={next}>Confirmar preparação <Arrow/></button></footer></>;
@@ -168,21 +169,27 @@ function MatchCenter({d,slots,opp,oppId,back,exit}:{d:Dossier;slots:Slot[];opp:A
  const cells=Math.max(12,run.history.length+(phase==='prep'&&!run.done?1:0));
  const sideLabel=(a:boolean)=>a?'Ataque':'Defesa';
  const over=run.done;
+ const atkShown=shown?shown.attacking==='A':atk;
+ const kda=phase==='live'&&replay?addTally(run.stats,replay.tally,t):run.stats;
+ const oppUnits=run.opp.map(a=>{const id=`B:${a.id}`;const pr=run.session.profiles.find(q=>q.id===id);return {id,nick:a.nick,agent:(pr?.agent??a.main) as Agent,role:a.role};});
  return <>
   <Top right="Challenger League · BO3"/>
-  <section className="me-score-bar" aria-label="Placar"><div className="me-sb-side"><Diamond text={d.mine.tag} tone="mine" size={74}/><div><small>{sideLabel(atk)}</small><b>{d.mine.name}</b></div></div><span className="me-sb-n" aria-label="Seus pontos">{run.score.mine}</span>
+  <section className="me-score-bar" aria-label="Placar"><div className="me-sb-side"><Diamond text={d.mine.tag} tone="mine" size={74}/><div><small>{sideLabel(atkShown)}</small><b>{d.mine.name}</b></div></div><span className="me-sb-n" aria-label="Seus pontos">{run.score.mine}</span>
    <div className="me-sb-mid"><small>{phase==='live'?`Mapa 1 · Round ${round}`:'Mapa 1 · Doca V2'}</small>{phase==='live'?<b className="live"><i/>Em jogo</b>:over?<b>Fim do mapa</b>:<b>Round {round}</b>}</div>
-   <span className="me-sb-n opp" aria-label="Pontos do adversário">{run.score.opp}</span><div className="me-sb-side r"><div><small>{sideLabel(!atk)}</small><b>{d.opp.name}</b></div><Diamond text={d.opp.tag} tone="opp" size={74}/></div></section>
+   <span className="me-sb-n opp" aria-label="Pontos do adversário">{run.score.opp}</span><div className="me-sb-side r"><div><small>{sideLabel(!atkShown)}</small><b>{d.opp.name}</b></div><Diamond text={d.opp.tag} tone="opp" size={74}/></div></section>
   <div className="me-grid me-g-center">
-   <section className="me-card"><h3 className="me-h">Meu quinteto</h3><ul className="me-list">{slots.map(s=>{const id=`A:${s.athlete.id}`,p=shown?lifeAt(shown,id,t):100,out=shown?shown.down[id]!==undefined&&shown.down[id]<=t:false;return <li key={id} className={`me-unit${out?' out':''}`}><img className="me-ag" src={art(s.agent,'preview')} alt="" width={54} height={54}/><span className="me-unit-b"><span><b>{s.athlete.nick}</b>{shown?<em>{out?'Eliminado':`${p} HP`}</em>:<small>{s.role} · {s.agent}</small>}</span>{shown&&<i className={`hp${p<70?' warn':''}`}><u style={{width:`${p}%`}}/></i>}</span></li>;})}</ul></section>
-   <section className="me-card me-mapcard"><div className="me-map-h"><h3 className="me-h">Mapa tático · Doca V2{phase==='live'?' · ao vivo':''}</h3><span className="me-eyebrow">A · Armazém &nbsp; Mid &nbsp; B · Atracadouro</span></div>
-    <div className="me-map"><img src={`${BASE}/maps/doca.png`} alt="Mapa tático da Doca V2" />{slots.map((s,k)=>{const id=`A:${s.athlete.id}`;const area=shown?areaAt(shown,id,t)??(atk?'attack':'defense'):(atk?'attack':'defense');const q=pos(area);const out=shown?shown.down[id]!==undefined&&shown.down[id]<=t:false;const spread=(k-2)*2.2;return <span key={id} className={`me-mk${out?' out':''}`} style={{left:`${q.x+spread}%`,top:`${q.y}%`}} title={`${s.athlete.nick} · ${q.name}`}>{k+1}</span>;})}</div>
-    <div className={`me-status${phase==='live'?' live':''}`} role="status">{phase==='live'?<><i/> Simulação em andamento · {clock(t)}<button className="me-link" onClick={finish}>Concluir round</button></>:phase==='result'&&replay?<>Round {run.history.length} {replay.winner==='A'?'vencido':'perdido'} · {replay.reason}</>:over?'Mapa encerrado':'Prévia da área do mapa · marcadores na base'}</div></section>
+   <div className="me-col">
+    <section className="me-card"><h3 className="me-h">Meu quinteto <span className="me-kdah">K/D/A</span></h3><ul className="me-list">{slots.map((s,k)=>{const id=`A:${s.athlete.id}`,p=shown?lifeAt(shown,id,t):100,out=shown?shown.down[id]!==undefined&&shown.down[id]<=t:false,x=kda[id]??{k:0,d:0,a:0};return <li key={id} className={`me-unit${out?' out':''}`}><span className="me-num">{k+1}</span><img className="me-ag" src={art(s.agent,'preview')} alt="" width={48} height={48}/><span className="me-unit-b"><span><b>{s.athlete.nick}</b><em className="me-kda" aria-label={`${x.k} abates, ${x.d} mortes, ${x.a} assistências`}>{x.k}/{x.d}/{x.a}</em></span>{shown?<span className="me-hpl"><i className={`hp${p<70?' warn':''}`}><u style={{width:`${out?0:p}%`}}/></i><small>{out?'Eliminado':`${p}%`}</small></span>:<small>{s.role} · {s.agent}</small>}</span></li>;})}</ul></section>
+    <section className="me-card"><h3 className="me-h">{d.opp.name} <span className="me-kdah">K/D/A</span></h3><ul className="me-list">{oppUnits.map(u=>{const out=shown?shown.down[u.id]!==undefined&&shown.down[u.id]<=t:false,x=kda[u.id]??{k:0,d:0,a:0};return <li key={u.id} className={`me-unit opp${out?' out':''}`}><img className="me-ag" src={art(u.agent,'preview')} alt="" width={40} height={40}/><span className="me-unit-b"><span><b>{u.nick}</b><em className="me-kda">{x.k}/{x.d}/{x.a}</em></span><small>{out?'Eliminado neste round':u.role}</small></span></li>;})}</ul><p className="me-note">K/D/A acumulado no mapa. Assistência = dano ao abatido antes da eliminação. Posição e vida do adversário ficam ocultas.</p></section>
+   </div>
+   <section className="me-card me-mapcard"><div className="me-map-h"><h3 className="me-h">Mapa tático · Doca V2{phase==='live'?' · ao vivo':''}</h3><span className="me-eyebrow">Áreas e rotas do motor</span></div>
+    <div className="me-map"><DocaMap units={slots.map((s,k)=>({id:`A:${s.athlete.id}`,n:k+1}))} attacking={atkShown} site={plan.site} replay={shown} t={t}/></div>
+    <div className={`me-status${phase==='live'?' live':''}`} role="status">{phase==='live'?<><i/> Simulação em andamento · {clock(t)}<button className="me-link" onClick={finish}>Concluir round</button></>:phase==='result'&&replay?<>Round {run.history.length} {replay.winner==='A'?'vencido':'perdido'} · {replay.reason}</>:over?'Mapa encerrado':'Prévia · equipe na base, antes do round'}</div></section>
    <section className="me-card me-plan">
     {phase==='prep'&&!over&&<><h3 className="me-h">Plano do round</h3><span className="me-label">Estratégia</span><button className="me-strat" onClick={()=>setDrawer(true)} aria-haspopup="dialog"><span><small>Estratégia selecionada</small><b>{cur.name}</b></span><svg width="18" height="18" viewBox="0 0 24 24" {...ico} aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
      <span className="me-label">Economia da equipe</span><div className="me-seg" role="group" aria-label="Economia">{(['eco','semi','full'] as Economy[]).map(e=><button key={e} className={eco===e?'on':''} aria-pressed={eco===e} onClick={()=>setEco(e)}>{ECONOMY_LABEL[e]}</button>)}</div>
      {atk&&<><span className="me-label">Ponto de ataque</span><div className="me-seg" role="group" aria-label="Ponto de ataque">{(['A','B'] as const).map(s=><button key={s} className={plan.site===s?'on':''} aria-pressed={plan.site===s} onClick={()=>setPlan({...plan,site:s})}>Ponto {s}</button>)}</div></>}
-     <div className="me-sum"><span className="me-eyebrow">Resumo do plano</span><p><i className="ck"><Check/></i> {sideLabel(atk)} · {cur.name} · economia {ECONOMY_LABEL[eco]}{atk?` · ponto ${plan.site}`:''}.</p></div>
+     <div className="me-sum"><span className="me-eyebrow">Resumo do plano</span><p><i className="me-ck"><Check/></i> {sideLabel(atk)} · {cur.name} · economia {ECONOMY_LABEL[eco]}{atk?` · ponto ${plan.site}`:''}.</p></div>
      {error&&<p className="me-bad" role="alert">{error}</p>}<button className="me-btn primary" onClick={start}>Iniciar round <Arrow/></button></>}
     {phase==='live'&&replay&&<><h3 className="me-h">Eventos do round</h3><ul className="me-feed" aria-live="polite">{replay.frames.filter(f=>f.at<=t).slice(-5).map((f,k,a)=><li key={`${f.at}-${f.title}-${k}`} className={k===a.length-1?'now':''}><i/><span><b>{f.title}</b><small>{f.sub}</small></span><em>{clock(f.at)}</em></li>)}</ul><div className="me-locked"><Lock/><b>Estratégia bloqueada</b><small>Aguarde o fim do round</small></div></>}
     {phase==='result'&&replay&&<><h3 className="me-h">Resultado do round</h3><div className={`me-res ${replay.winner==='A'?'w':'l'}`}><b>{replay.winner==='A'?'Round vencido':'Round perdido'}</b><span>{replay.reason}</span></div><ul className="me-feed">{replay.frames.slice(-4).map((f,k)=><li key={k}><i/><span><b>{f.title}</b><small>{f.sub}</small></span><em>{clock(f.at)}</em></li>)}</ul>
@@ -200,13 +207,17 @@ function Drawer({atk,round,value,onClose,onConfirm}:{atk:boolean;round:number;va
  const cat=(atk?ATTACKS:DEFENSES) as Record<string,{name:string;description:string;strong:string;weak:string;attributes:string}>;
  const keys=Object.keys(cat),[sel,setSel]=useState(value),first=useRef<HTMLButtonElement>(null),prev=useRef<Element|null>(null);
  useEffect(()=>{prev.current=document.activeElement;first.current?.focus();const k=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();};window.addEventListener('keydown',k);return()=>{window.removeEventListener('keydown',k);(prev.current as HTMLElement|null)?.focus?.();};},[onClose]);
- const s=cat[sel],pts=s.attributes.replace(/ e /g,', ').split(', ').map(x=>x.charAt(0).toUpperCase()+x.slice(1));
+ const pts=(x:string)=>x.replace(/ e /g,', ').split(', ').map(y=>y.charAt(0).toUpperCase()+y.slice(1));
  return <div className="me-scrim" onClick={e=>{if(e.target===e.currentTarget)onClose();}}><aside className="me-drawer" role="dialog" aria-modal="true" aria-label="Central de estratégias">
-  <div className="me-dlg-h"><div><span className="me-eyebrow">Strategy Drawer</span><h2>Central de estratégias</h2><p className="me-sub">Round {round} · Estratégias {atk?'ofensivas':'defensivas'}</p></div><button className="me-x" aria-label="Fechar" onClick={onClose}>×</button></div>
-  <div className="me-dr-g"><div className="me-card"><span className="me-eyebrow">Estratégias</span><ul className="me-dr-list" role="listbox" aria-label="Estratégias">{keys.map((k,i)=><li key={k}><button ref={i===0?first:undefined} role="option" aria-selected={sel===k} className={sel===k?'on':''} onClick={()=>setSel(k)}>{cat[k].name}<Chev/></button></li>)}</ul></div>
-   <div className="me-card me-dr-d"><h2>{s.name}</h2><span className="me-eyebrow">Estratégia {atk?'ofensiva':'defensiva'}</span><hr/><span className="me-eyebrow">Objetivo tático</span><p className="me-lead">{s.description}</p>
-    <div className="me-box"><span className="me-eyebrow">Pontos fortes que favorecem</span><ul>{pts.map(p=><li key={p}>{p}</li>)}</ul><p className="me-note">Funciona bem contra: {s.strong.charAt(0).toLowerCase()+s.strong.slice(1)}</p></div>
-    {sel===value&&<span className="me-selected"><i className="ck"><Check/></i> Estratégia selecionada</span>}</div></div>
+  <div className="me-dlg-h"><div><span className="me-eyebrow">Strategy Drawer</span><h2>Central de estratégias</h2><p className="me-sub">Round {round} · Estratégias {atk?'ofensivas':'defensivas'} · toque em um card para escolher</p></div><button className="me-x" aria-label="Fechar" onClick={onClose}>×</button></div>
+  <div className="me-sgrid" role="radiogroup" aria-label="Estratégias">{keys.map((k,i)=>{const c=cat[k],on=sel===k;return <button key={k} ref={i===0?first:undefined} role="radio" aria-checked={on} className={`me-scard${on?' on':''}`} onClick={()=>setSel(k)}>
+   <span className="me-scard-h"><b>{c.name}</b>{on?<i className="me-ck"><Check/></i>:<i className="me-ring"/>}</span>
+   <span className="me-eyebrow">Estratégia {atk?'ofensiva':'defensiva'}</span>
+   <span className="me-lead">{c.description}</span>
+   <span className="me-scard-s"><small>Atributos que favorecem</small><span className="me-tags">{pts(c.attributes).map(x=><u key={x}>{x}</u>)}</span></span>
+   <span className="me-scard-s"><small>Funciona bem contra</small><span>{c.strong}</span></span>
+   <span className="me-scard-s weak"><small>Perde força contra</small><span>{c.weak}</span></span>
+  </button>;})}</div>
   <div className="me-dr-f"><button className="me-btn" onClick={onClose}>Cancelar</button><button className="me-btn primary" onClick={()=>onConfirm(sel)}>Confirmar estratégia <Arrow/></button></div>
  </aside></div>;
 }

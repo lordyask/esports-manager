@@ -46,3 +46,19 @@ test('the match never touches competition data or the engine session id is isola
  const run=createRun({id:'me:iso',seed:1,mine:defaultSlots(team(A)),opp:team(B),oppId:B});
  assert.equal(run.session.map,'doca-v2');assert.equal(run.session.records.length,0);assert.equal(run.session.state.rounds,0);
 });
+import {addTally,posAt} from '../lib/b3/match-experience.ts';
+test('K/D/A comes from eliminated events (actor = victim, target = killer) and stays consistent over a full map',()=>{
+ const {run,replays}=play();
+ for(const r of replays){
+  for(const k of r.tally){assert.notEqual(k.killer[0],k.victim[0]);assert.ok(r.down[k.victim]!==undefined||k.victim[0]==='B');for(const a of k.assists){assert.equal(a[0],k.killer[0]);assert.notEqual(a,k.killer);}}
+  for(const id in r.down)assert.ok(r.tally.some(k=>k.victim===id),'every own death has a killer');
+ }
+ const total=(f:(x:{k:number;d:number;a:number})=>number)=>Object.values(run.stats).reduce((s,x)=>s+f(x),0);
+ assert.equal(total(x=>x.k),total(x=>x.d),'kills equal deaths');
+ assert.equal(total(x=>x.k),replays.reduce((s,r)=>s+r.tally.length,0));
+ const half=addTally({},replays[0].tally,0);assert.deepEqual(half,{});
+});
+test('positions are interpolated inside the Doca V2 graph bounds',()=>{
+ const {replays}=play();const r=replays[0];const id=Object.keys(r.where)[0];
+ for(let t=0;t<=r.end;t+=1500){const p=posAt(r,id,t,true);assert.ok(p.x>=0&&p.x<=100&&p.y>=0&&p.y<=100,`${t}`);}
+});
