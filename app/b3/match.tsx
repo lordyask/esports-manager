@@ -50,7 +50,7 @@ export default function MatchExperience({org,roster,oppId,competition,start,day,
  const tagOf=(id:string)=>id===myId?org.tag:FOUNDERS.find(f=>f.slot===id)?.tag??id.slice(-2);
  const mine=useMemo(()=>squad(myId,org,roster),[myId,org,roster]);
  const theirs=useMemo(()=>squad(oppId,org,roster),[oppId,org,roster]);
- const dossier=useMemo(()=>buildDossier({mineId:myId,oppId,mine,opp:theirs,results:competition.results,nameOf,tagOf}),[myId,oppId,mine,theirs,competition.results]);
+ const dossier=useMemo(()=>buildDossier({mineId:myId,oppId,mine,opp:theirs,results:[...competition.results,...competition.cup],nameOf,tagOf}),[myId,oppId,mine,theirs,competition.results,competition.cup]);
  const [view,setView]=useState<View>(start==='locker'?'locker':'dossier');
  const [slots,setSlots]=useState<Slot[]>(()=>defaultSlots(mine));
  const [tab,setTab]=useState<'elenco'|'comparacao'>('elenco');

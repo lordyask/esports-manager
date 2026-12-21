@@ -35,12 +35,13 @@ export interface Dossier {
  lastOpp:Row[];
  played:number;
 }
-const won=(r:SeriesResult,id:string)=>r.winner===id;
-const score=(r:SeriesResult,id:string)=>{const w=r.maps.filter(m=>(r.a===id?m.a>m.b:m.b>m.a)).length;return `${w}–${r.maps.length-w}`;};
+type Played=Omit<SeriesResult,'conf'>;
+const won=(r:Played,id:string)=>r.winner===id;
+const score=(r:Played,id:string)=>{const w=r.maps.filter(m=>(r.a===id?m.a>m.b:m.b>m.a)).length;return `${w}–${r.maps.length-w}`;};
 /** Real data only: results come from the registered competition; with no results the lists are empty (never invented). */
-export function buildDossier(o:{mineId:string;oppId:string;mine:readonly Athlete[];opp:readonly Athlete[];results:readonly SeriesResult[];nameOf:(id:string)=>string;tagOf:(id:string)=>string}):Dossier{
+export function buildDossier(o:{mineId:string;oppId:string;mine:readonly Athlete[];opp:readonly Athlete[];results:readonly Played[];nameOf:(id:string)=>string;tagOf:(id:string)=>string}):Dossier{
  const of=(id:string)=>o.results.filter(r=>r.a===id||r.b===id).sort((x,y)=>x.day-y.day);
- const rows=(id:string,list:SeriesResult[]):Row[]=>list.map((r,i)=>({id:r.id,win:won(r,id),vs:o.nameOf(r.a===id?r.b:r.a),score:score(r,id),part:r.round,mine:id===o.mineId})).slice(-FORM_LENGTH).reverse().map((x,i,a)=>({...x,part:x.part||a.length-i}));
+ const rows=(id:string,list:Played[]):Row[]=>list.map((r,i)=>({id:r.id,win:won(r,id),vs:o.nameOf(r.a===id?r.b:r.a),score:score(r,id),part:r.round,mine:id===o.mineId})).slice(-FORM_LENGTH).reverse().map((x,i,a)=>({...x,part:x.part||a.length-i}));
  const mineAll=of(o.mineId),oppAll=of(o.oppId);
  const direct=o.results.filter(r=>(r.a===o.mineId&&r.b===o.oppId)||(r.a===o.oppId&&r.b===o.mineId)).sort((x,y)=>x.day-y.day);
  return {

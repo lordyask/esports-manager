@@ -18,7 +18,7 @@ export const isHuman=(id:string,org:Organization)=>id===replacedSlot(org.confere
 const seedOf=(id:string)=>parseInt(sha256(`seed:${id}`).slice(0,8),16);
 
 /** Plays one best-of-three on Doca V2. Seeds, sides and plans are functions of the fixture, so the same fixture always gives the same series. */
-export function playSeries(f:Fixture,org:Organization,roster:readonly string[],provider:PlanProvider):SeriesResult{
+export function playSeries<F extends {id:string;round:number;day:number;a:string;b:string}=Fixture>(f:F,org:Organization,roster:readonly string[],provider:PlanProvider):F&Pick<SeriesResult,'maps'|'winner'|'engine'|'repertory'|'human'>{
  const a=squad(f.a,org,roster),b=squad(f.b,org,roster),maps:MapResult[]=[];
  let wa=0,wb=0;
  for(let no=1;wa<2&&wb<2;no++){
@@ -26,5 +26,5 @@ export function playSeries(f:Fixture,org:Organization,roster:readonly string[],p
   const r=simulateMap(a,b,{id,seed,initialAttack:attacker,plan:(side,round)=>provider.plan(side==='A'?f.a:f.b,side,round)});
   maps.push({no,seed,attacker,a:r.scoreA,b:r.scoreB});if(r.scoreA>r.scoreB)wa++;else wb++;
  }
- return {id:f.id,conf:f.conf,round:f.round,day:f.day,a:f.a,b:f.b,maps,winner:seriesWinner(maps,f.a,f.b),engine:ENGINE_VERSION,repertory:provider.id,human:isHuman(f.a,org)||isHuman(f.b,org)};
+ return {...f,maps,winner:seriesWinner(maps,f.a,f.b),engine:ENGINE_VERSION,repertory:provider.id,human:isHuman(f.a,org)||isHuman(f.b,org)};
 }

@@ -13,7 +13,7 @@ import {Market as MarketScreen,Roster,FinancePanel} from './market';
 import {openFinance} from '../../lib/b3/finance';
 import {advanceDay,recordDay} from '../../lib/b3/clock';
 import type {Me} from '../../lib/b3/clock';
-import {fixturesOnDay} from '../../lib/b3/standings';
+import {played,scheduleOn} from '../../lib/b3/circuit';
 import type {Competition} from '../../lib/b3/standings';
 import type {Clock,Message} from '../../lib/b3/clock';
 import type {Finance} from '../../lib/b3/finance';
@@ -82,14 +82,29 @@ export default function App(){
   try{await queue.current;const fin=openFinance(picks.map(id=>({athlete:id,salary:salaryOf(athleteById(id)!)})));await saveMarket({catalog:market.catalog,selection:[],roster:[...picks]},true,fin);}
   catch(e){setFailure(e instanceof Error?e.message:String(e));setMarket(market);}finally{setBusy(false);}
  }
- /** Advances one day. Payments and messages are computed by pure code and saved in a single compare-and-set write. */
+ /** Plays the official series still open today and records them in memory; the caller writes the result. */
+ async function playToday(at:Clock,comp:Competition){
+  const done=played(comp),fx=scheduleOn(at.day,comp).filter(f=>!done.has(f.id));
+  const [{playSeries},{PROVISIONAL}]=await Promise.all([import('../../lib/b3/series'),import('../../lib/b3/repertory')]);
+  const results=[];
+  for(const f of fx){setProgress(`Simulando série ${results.length+1} de ${fx.length}…`);await new Promise(r=>setTimeout(r,30));results.push(playSeries(f,org!,market!.roster!,PROVISIONAL));}
+  return {...recordDay(at,comp,results,me()),count:results.length};
+ }
+ const withNew=(list:Message[],add:Message[])=>[...list,...add.filter(m=>!list.some(x=>x.id===m.id))];
+ /** Advances one day. Days with official series that do not involve the manager are settled in the same atomic write. */
  async function advance(){
-  if(!org||!market?.roster||!finance||!clock||!inbox||busy)return;setBusy(true);setFailure('');
+  if(!org||!market?.roster||!finance||!clock||!inbox||!competition||busy)return;setBusy(true);setFailure('');setProgress('');
   try{
-   await queue.current;const r=advanceDay(clock,finance,inbox,competition??undefined,me());if(!r.ok){setFailure(r.reason);return;}
-   rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance:r.finance,clock:r.clock,inbox:r.inbox,competition:r.competition},rev.current,labBuild);
-   setFinance(r.finance);setClock(r.clock);setInbox(r.inbox);setCompetition(r.competition);
-  }catch(e){setFailure(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+   await queue.current;const r=advanceDay(clock,finance,inbox,competition,me());if(!r.ok){setFailure(r.reason);return;}
+   let at=r.clock,comp=r.competition,mail=r.inbox;
+   const done=played(comp),open=scheduleOn(at.day,comp).filter(f=>!done.has(f.id)),mine=me().id;
+   if(open.length&&!open.some(f=>f.a===mine||f.b===mine)){
+    const d=await playToday(at,comp);at=d.clock;comp=d.competition;mail=withNew(mail,d.messages);
+    setProgress(`${d.count} série(s) de outras organizações disputada(s) hoje. Resultados em Competições.`);
+   }
+   rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance:r.finance,clock:at,inbox:mail,competition:comp},rev.current,labBuild);
+   setFinance(r.finance);setClock(at);setInbox(mail);setCompetition(comp);
+  }catch(e){setFailure(e instanceof Error?e.message:String(e));setProgress('');}finally{setBusy(false);}
  }
  const me=():Me=>({id:replacedSlot(org!.conference),conf:org!.conference,name:id=>id===replacedSlot(org!.conference)?org!.name:FOUNDERS.find(f=>f.slot===id)?.name??id});
  /** Plays every official series of today with the provisional repertory (the manager's own series is automatic until INC-06). One atomic write at the end. */
@@ -97,15 +112,12 @@ export default function App(){
   if(!org||!market?.roster||!finance||!clock||!inbox||!competition||busy)return;setBusy(true);setFailure('');setProgress('');
   try{
    await queue.current;
-   const fx=fixturesOnDay(clock.day);if(!fx.length||clock.resolved.includes(clock.day)){setFailure('Não há série oficial pendente hoje.');return;}
-   const [{playSeries},{PROVISIONAL}]=await Promise.all([import('../../lib/b3/series'),import('../../lib/b3/repertory')]);
-   const t0=performance.now(),results=[];
-   for(const f of fx){setProgress(`Simulando série ${results.length+1} de ${fx.length}…`);await new Promise(r=>setTimeout(r,30));results.push(playSeries(f,org,market.roster,PROVISIONAL));}
-   const done=recordDay(clock,competition,results,me());
-   const nextInbox=done.message&&!inbox.some(m=>m.id===done.message!.id)?[...inbox,done.message]:inbox;
-   rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance,clock:done.clock,inbox:nextInbox,competition:done.competition},rev.current,labBuild);
-   setClock(done.clock);setInbox(nextInbox);setCompetition(done.competition);
-   setProgress(`Rodada simulada em ${((performance.now()-t0)/1000).toFixed(1).replace('.',',')} s (${results.length} séries).`);
+   const settled=played(competition);
+   if(clock.resolved.includes(clock.day)||!scheduleOn(clock.day,competition).some(f=>!settled.has(f.id))){setFailure('Não há série oficial pendente hoje.');return;}
+   const t0=performance.now(),done=await playToday(clock,competition),mail=withNew(inbox,done.messages);
+   rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance,clock:done.clock,inbox:mail,competition:done.competition},rev.current,labBuild);
+   setClock(done.clock);setInbox(mail);setCompetition(done.competition);
+   setProgress(`Rodada simulada em ${((performance.now()-t0)/1000).toFixed(1).replace('.',',')} s (${done.count} séries).`);
   }catch(e){setFailure(e instanceof Error?e.message:String(e));setProgress('');}finally{setBusy(false);}
  }
  async function readAll(){

@@ -8,10 +8,11 @@ import {financeProblem} from './finance.ts';
 import type {Finance} from './finance.ts';
 import {clockProblem,enrollment,newClock,welcome} from './clock.ts';
 import type {Clock,Message} from './clock.ts';
-import {competitionProblem,emptyCompetition} from './standings.ts';
+import {emptyCompetition,standings} from './standings.ts';
 import type {Competition} from './standings.ts';
+import {competitionProblem} from './circuit.ts';
 
-export const SAVE_FORMAT='ttt-save',SAVE_SCHEMA=11;
+export const SAVE_FORMAT='ttt-save',SAVE_SCHEMA=12;
 /** Everything the player owns in Beta 3. Later increments add fields and bump the schema. */
 export interface Market {catalog:string;selection:string[];roster:string[]|null;}
 export interface Data {draft:Draft|null;organization:Organization|null;market:Market|null;finance:Finance|null;clock:Clock|null;inbox:Message[]|null;competition:Competition|null;}
@@ -37,7 +38,7 @@ export function encodeSave(data:Data,build:string):string {
 export function decodeSave(text:string):{data:Data;build:string} {
  let e:any;try{e=JSON.parse(text);}catch{throw new Error('Salvamento ilegível.');}
  if(e?.format!==SAVE_FORMAT)throw new Error('Formato de salvamento desconhecido.');
- if(e.schema!==SAVE_SCHEMA&&e.schema!==10&&e.schema!==9)throw new Error(`Salvamento de versão anterior (schema ${String(e.schema)}).`);
+ if(e.schema!==SAVE_SCHEMA&&e.schema!==11&&e.schema!==10&&e.schema!==9)throw new Error(`Salvamento de versão anterior (schema ${String(e.schema)}).`);
  if(e.digest!==sha256(JSON.stringify(e.data)))throw new Error('Salvamento incompleto ou modificado.');
  let d=e.data;
  // Schema 9 → 10: the career clock and inbox are added at day 1 (nothing in schema 9 could have advanced time).
@@ -45,6 +46,12 @@ export function decodeSave(text:string):{data:Data;build:string} {
  else if(e.schema===9&&d&&typeof d==='object')d={...d,clock:null,inbox:null,competition:null};
  // Schema 10 → 11: the competition record starts empty (no official series could have been played before).
  else if(e.schema===10&&d&&typeof d==='object')d={...d,competition:d.organization?emptyCompetition():null};
+ // Schema 11 → 12: the cup record starts empty. A classification already confirmed with a tie across 3rd/4th predates the extra series and is kept as recorded.
+ else if(e.schema===11&&d?.competition&&Array.isArray(d.competition.results)){
+  const confirmed={...d.competition.confirmed};
+  for(const c of ['north','south'] as const){const t=confirmed[c]?.unresolved?standings(c,d.competition.results):null;if(t&&t[2].rank===t[3].rank)confirmed[c]={...confirmed[c],legacy:true};}
+  d={...d,competition:{results:d.competition.results,cup:[],confirmed}};
+ }
  if(!d||typeof d!=='object'||(d.draft!==null&&!validDraft(d.draft))||(d.organization!==null&&!validOrganization(d.organization)))throw new Error('Dados do salvamento inválidos.');
  if(d.organization&&d.draft)throw new Error('Dados do salvamento inconsistentes.');
  if(d.organization===null?d.market!==null:!validMarket(d.market,d.organization))throw new Error('Mercado de atletas inválido ou de outro catálogo.');

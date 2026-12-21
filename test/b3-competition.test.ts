@@ -5,8 +5,9 @@ import {marketFor} from '../lib/b3/market.ts';
 import {salaryOf} from '../lib/b3/economy.ts';
 import {openFinance} from '../lib/b3/finance.ts';
 import {confirmOrganization,emptyDraft,FOUNDERS,replacedSlot} from '../lib/b3/organization.ts';
-import {allFixtures,clubIds,competitionProblem,confirmation,emptyCompetition,fixtures,fixturesOnDay,seriesWinner,standings,ROUND_DAYS} from '../lib/b3/standings.ts';
+import {allFixtures,clubIds,emptyCompetition,fixtures,fixturesOnDay,seriesWinner,standings,ROUND_DAYS} from '../lib/b3/standings.ts';
 import type {Fixture,SeriesResult} from '../lib/b3/standings.ts';
+import {competitionProblem,confirmation} from '../lib/b3/circuit.ts';
 import {advanceDay,blocker,newClock,recordDay} from '../lib/b3/clock.ts';
 import type {Clock,Me} from '../lib/b3/clock.ts';
 import {PROVISIONAL} from '../lib/b3/repertory.ts';
@@ -68,7 +69,7 @@ test('playSeries: BO3 on the existing engine, deterministic per fixture, recordi
  const x=playSeries(f,org,roster,PROVISIONAL),y=playSeries(f,org,roster,PROVISIONAL);
  assert.deepEqual(x,y);assert.ok(x.maps.length===2||x.maps.length===3);
  assert.equal(x.repertory,'provisional-1');assert.match(x.engine,/\d/);
- assert.equal(competitionProblem({results:[x],confirmed:{}},15,[]),'Rodada incompleta.');
+ assert.equal(competitionProblem({cup:[],results:[x],confirmed:{}},15,[]),'Rodada incompleta.');
 });
 test('a day settles only with all six series; results are kept and the clock moves on',()=>{
  let clock:Clock={day:15,resolved:[]},comp=emptyCompetition();
@@ -78,7 +79,7 @@ test('a day settles only with all six series; results are kept and the clock mov
  assert.throws(()=>recordDay(clock,comp,results.slice(1),me),/incompletos/);
  const done=recordDay(clock,comp,results,me);
  assert.deepEqual(done.clock.resolved,[15]);assert.equal(done.competition.results.length,6);
- assert.match(done.message!.title,/(Vitória|Derrota) na 1ª rodada/);assert.match(done.message!.body,/provisório/);
+ assert.match(done.messages[0].title,/(Vitória|Derrota) na 1ª rodada/);assert.match(done.messages[0].body,/provisório/);
  assert.throws(()=>recordDay(done.clock,done.competition,results,me),/já foi concluído/);
  assert.equal(blocker(done.clock),null);
  // the save keeps them; reopening neither duplicates nor changes anything
@@ -92,10 +93,10 @@ test('a day settles only with all six series; results are kept and the clock mov
 test('28/01: top 3 → Masters, 4th–6th → Rivals, frozen in the save; no confirmation before all 30 series exist',()=>{
  const all=allFixtures().map((f,i)=>fake(f,i%2===0,13,5+(i%6)));
  const at27:Clock={day:27,resolved:[15,18,21,24,27]};
- const early=advanceDay(at27,fin(),newProgress(org).inbox!,{results:all.slice(0,29),confirmed:{}},me);
- assert.ok(early.ok);assert.deepEqual(early.ok&&early.competition.confirmed,{});
- const r=advanceDay(at27,fin(),newProgress(org).inbox!,{results:all,confirmed:{}},me);assert.ok(r.ok);if(!r.ok)return;
- for(const c of ['north','south'] as const){const k=r.competition.confirmed[c]!;assert.equal(k.table.length,6);assert.deepEqual(k.masters,k.table.slice(0,3));assert.deepEqual(k.rivals,k.table.slice(3));assert.deepEqual(k,confirmation(c,all));}
+ const early=advanceDay(at27,fin(),newProgress(org).inbox!,{cup:[],results:all.slice(0,29),confirmed:{}},me);
+ assert.ok(early.ok);assert.equal(early.ok&&early.competition.confirmed.south,undefined,'a conference with a missing series is not confirmed');
+ const r=advanceDay(at27,fin(),newProgress(org).inbox!,{cup:[],results:all,confirmed:{}},me);assert.ok(r.ok);if(!r.ok)return;
+ for(const c of ['north','south'] as const){const k=r.competition.confirmed[c]!;assert.equal(k.table.length,6);assert.deepEqual(k.masters,k.table.slice(0,3));assert.deepEqual(k.rivals,k.table.slice(3));assert.deepEqual(k,confirmation(c,{results:all,cup:[],confirmed:{}}));}
  assert.ok(r.inbox.some(m=>m.id==='class:confirmed'&&/lugar na Challenger League North/.test(m.body)));
  // already confirmed: advancing again keeps it
  const again=advanceDay({day:28,resolved:[15,18,21,24,27]},fin(),r.inbox,r.competition,me);assert.ok(again.ok&&JSON.stringify(again.competition.confirmed)===JSON.stringify(r.competition.confirmed));
@@ -104,19 +105,19 @@ test('28/01: top 3 → Masters, 4th–6th → Rivals, frozen in the save; no con
 test('competition integrity: tampering is refused',()=>{
  const f=fixtures('north')[0],good=fake(f,true);
  const day15=fixturesOnDay(15).map(x=>fake(x,true));
- assert.equal(competitionProblem({results:day15,confirmed:{}},16,[15]),null);
+ assert.equal(competitionProblem({cup:[],results:day15,confirmed:{}},16,[15]),null);
  const bad=(c:any,day:number,res:number[],re:RegExp)=>assert.match(competitionProblem(c,day,res)??'',re);
- bad({results:[...day15,day15[0]],confirmed:{}},16,[15],/repetida/);
- bad({results:day15.slice(1),confirmed:{}},16,[15],/incompleta/);
- bad({results:[{...good,a:'N-T3-99'}],confirmed:{}},15,[],/desconhecida|corresponde/);
- bad({results:[{...good,winner:good.b}],confirmed:{}},15,[],/Vencedor/);
- bad({results:[{...good,maps:[{...good.maps[0],a:5,b:6}]}],confirmed:{}},15,[],/Mapa|Mapas/);
- bad({results:[{...good,maps:[good.maps[0],good.maps[1],{...good.maps[1],no:3}]}],confirmed:{}},15,[],/Placar|Terceiro/);
- bad({results:day15,confirmed:{}},14,[],/ainda não alcançado/);
- bad({results:[],confirmed:{north:{table:[],masters:[],rivals:[],unresolved:false}}},20,[],/antes da hora/);
- bad({results:[],confirmed:{}},40,[38],/sem resultados registrados/);
+ bad({cup:[],results:[...day15,day15[0]],confirmed:{}},16,[15],/repetida/);
+ bad({cup:[],results:day15.slice(1),confirmed:{}},16,[15],/incompleta/);
+ bad({cup:[],results:[{...good,a:'N-T3-99'}],confirmed:{}},15,[],/desconhecida|corresponde/);
+ bad({cup:[],results:[{...good,winner:good.b}],confirmed:{}},15,[],/Vencedor/);
+ bad({cup:[],results:[{...good,maps:[{...good.maps[0],a:5,b:6}]}],confirmed:{}},15,[],/Mapa|Mapas/);
+ bad({cup:[],results:[{...good,maps:[good.maps[0],good.maps[1],{...good.maps[1],no:3}]}],confirmed:{}},15,[],/Placar|Terceiro/);
+ bad({cup:[],results:day15,confirmed:{}},14,[],/ainda não alcançado/);
+ bad({cup:[],results:[],confirmed:{north:{table:[],masters:[],rivals:[],unresolved:false}}},20,[],/antes da hora/);
+ bad({cup:[],results:[],confirmed:{}},40,[38],/sem resultado/);
 });
-test('schema 10 career migrates to 11 with an empty competition; digest and schema checks remain',()=>{
+test('schema 10 career migrates to the current schema with an empty competition; digest and schema checks remain',()=>{
  const old={draft:null,organization:org,market:{catalog:CATALOG.id,selection:[],roster},finance:fin(),clock:{day:3,resolved:[]},inbox:newProgress(org).inbox};
  const env=JSON.stringify({format:'ttt-save',schema:10,build:'t',digest:sha256(JSON.stringify(old)),data:old});
  const m=decodeSave(env).data;assert.deepEqual(m.competition,emptyCompetition());assert.equal(m.clock!.day,3);

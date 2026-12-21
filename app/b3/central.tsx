@@ -15,7 +15,8 @@ import Training from './training';
 import {CalendarView,Inbox} from './calendar-view';
 import {Competitions} from './competitions';
 import {DAYS,dm,nextOfficial} from '../../lib/b3/calendar';
-import {fixtures,fixturesOnDay,standings} from '../../lib/b3/standings';
+import {standings} from '../../lib/b3/standings';
+import {EVENTS,STAGE_LABEL,bracket,nextFor,phase,phaseFixtures,played,regional,scheduleOn} from '../../lib/b3/circuit';
 import type {Competition} from '../../lib/b3/standings';
 import {blocker,unread} from '../../lib/b3/clock';
 import type {Clock,Message} from '../../lib/b3/clock';
@@ -46,14 +47,23 @@ export default function Central({org,roster,finance,clock,inbox,competition,onSi
  const [inboxOpen,setInboxOpen]=useState(false);
  const [compOpen,setCompOpen]=useState(false);
  const [match,setMatch]=useState<'dossier'|'locker'|null>(null);
- const TODAY=clock.day,block=blocker(clock),ended=TODAY>=SEASON_DAYS,upcoming=nextOfficial(TODAY),n=unread(inbox);
+ const TODAY=clock.day,block=blocker(clock,competition),ended=TODAY>=SEASON_DAYS,n=unread(inbox);
  const go=(t:Tab)=>{setInboxOpen(false);setCompOpen(false);setTab(t);};
  const myId=replacedSlot(org.conference),nameOf=(id:string)=>id===myId?org.name:FOUNDERS.find(f=>f.slot===id)?.name??id;
- const playedIds=new Set(competition.results.map(r=>r.id)),nextFx=fixtures(org.conference).find(f=>(f.a===myId||f.b===myId)&&!playedIds.has(f.id));
- const opponent=nextFx?(nextFx.a===myId?nextFx.b:nextFx.a):null,simPending=!!block&&fixturesOnDay(TODAY).length>0;
+ const done=played(competition),openToday=scheduleOn(TODAY,competition).filter(f=>!done.has(f.id));
+ const nextFx=nextFor(myId,TODAY,competition),opponent=nextFx?(nextFx.a===myId?nextFx.b:nextFx.a):null,simPending=!!block&&openToday.length>0;
+ // Out of the event: missed the top four, lost the semifinal or already played the final.
+ const myEvent=EVENTS.find(e=>phaseFixtures(e,competition).some(f=>f.a===myId||f.b===myId));
+ const order=myEvent?phase(myEvent,competition)?.order:null,br=myEvent?bracket(myEvent,competition):null;
+ const over=!!order&&!nextFx&&(!order.slice(0,4).includes(myId)||br!.semis.some(f=>competition.cup.some(r=>r.id===f.id&&(r.a===myId||r.b===myId)&&r.winner!==myId))||!!br!.champion);
+ const fixed=over?null:nextOfficial(clock.resolved.includes(TODAY)?TODAY+1:TODAY);
+ const upcoming=nextFx&&(!fixed||nextFx.day<=fixed.day)?{title:STAGE_LABEL(nextFx),day:nextFx.day}:fixed;
  const hasOpp=!!(opponent&&nextFx&&nextFx.day===upcoming?.day);
- const recent=competition.results.filter(r=>r.human).slice(-5).map(r=>r.winner===myId);
- const sport=competition.results.some(r=>r.conf===org.conference)?standings(org.conference,competition.results):null;
+ const recent=[...competition.results,...competition.cup].filter(r=>r.human).sort((a,b)=>a.day-b.day).slice(-5).map(r=>r.winner===myId);
+ const reg=regional(org.conference,competition);
+ const eventTable=myEvent&&competition.cup.some(r=>r.stage==='mr'&&r.group===myEvent)?phase(myEvent,competition):null;
+ const sport=eventTable?eventTable.rows:competition.results.some(r=>r.conf===org.conference)?reg?.rows??standings(org.conference,competition.results):null;
+ const eventName=myEvent==='masters'?'Masters':'Rivals';
  const ath=roster.map(id=>athleteById(id)).filter((a):a is NonNullable<typeof a>=>!!a);
  const payroll=finance?finance.contracts.reduce((n,c)=>n+c.salary,0):ath.reduce((n,a)=>n+salaryOf(a),0);
  const balance=finance?finance.balance:ECONOMY.capital;
@@ -64,7 +74,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,onSi
  });
  const myOvr=ath.reduce((n,a)=>n+ovr(a),0)/(ath.length||1);
  const table=[{name:org.name,tag:org.tag,ovr:myOvr,payroll,me:true},...rivals.map(r=>({...r,me:false}))].sort((a,b)=>b.ovr-a.ovr);
- const ticker=[`First Journey · 01/01/2027 a 12/03/2027 · ${SEASON_DAYS} dias`,`Conferência ${conf.name} · ${table.length} organizações`,`Capital inicial ${fmt(ECONOMY.capital)} cr · folha ${fmt(payroll)} cr/mês`,'Partidas e competições chegam nos próximos incrementos'];
+ const ticker=[`First Journey · 01/01/2027 a 12/03/2027 · ${SEASON_DAYS} dias`,`Conferência ${conf.name} · ${table.length} organizações`,`Capital inicial ${fmt(ECONOMY.capital)} cr · folha ${fmt(payroll)} cr/mês`,'Challenger League, Masters e Rivals simulados de forma provisória'];
  const pf=finance?profileOf(totalCost(finance)):null;
  if(match&&opponent)return <MatchExperience org={org} roster={roster} oppId={opponent} competition={competition} start={match} day={TODAY} onExit={()=>setMatch(null)}/>;
  return <div className="u-app">
@@ -80,7 +90,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,onSi
 
   <div className="u-main" id="conteudo">
    {failure&&<p className="b3-err" role="alert">{failure}</p>}
-   {block&&<div className="u-glass u-block" role="status"><b>Partida oficial pendente</b><span>{block.title} · {dm(block.day)}. {simPending?'Use "Simular rodada (provisório)" no cartão Próxima partida. A partida jogada pelo manager chega no INC-06.':'O relógio fica parado aqui até o próximo incremento.'}</span></div>}
+   {block&&<div className="u-glass u-block" role="status"><b>Partida oficial pendente</b><span>{block.title} · {dm(block.day)}. {simPending?'Use "Simular rodada (provisório)" no cartão Próxima partida. A partida jogada pelo manager ainda não está disponível.':'O relógio fica parado aqui até o próximo incremento.'}</span></div>}
    {progress&&<p className="u-sub" role="status">{progress}</p>}
    {compOpen&&<Competitions org={org} roster={roster} clock={clock} competition={competition} onClose={()=>setCompOpen(false)}/>}
    {inboxOpen&&<Inbox inbox={inbox} onReadAll={onReadAll} onClose={()=>setInboxOpen(false)}/>}
@@ -102,17 +112,17 @@ export default function Central({org,roster,finance,clock,inbox,competition,onSi
       <span className="u-vs-t" aria-hidden="true">VS</span>
       <div className="u-team u-rival"><svg width="104" height="104" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4L92 50 50 96 8 50Z" fill="#191529" stroke="#5B8CFF" strokeWidth="2"/><path d="M50 18L78 50 50 82 22 50Z" fill="#1E2A5E"/></svg><span>{opponent&&nextFx&&nextFx.day===upcoming?.day?nameOf(opponent):'Adversário a definir'}</span></div>
      </div>
-     <div className="u-sub u-center">{opponent&&nextFx&&nextFx.day===upcoming?.day?'Confronto definido pelo calendário da Challenger League':'Sem confronto agendado'}</div>
+     <div className="u-sub u-center">{opponent&&nextFx&&nextFx.day===upcoming?.day?'Confronto oficial da First Journey':over?'Sua campanha nesta competição terminou':'Sem confronto agendado'}</div>
      <div className="u-actions"><button className="u-btn" disabled={!hasOpp} aria-disabled={!hasOpp} onClick={()=>setMatch('dossier')}>Analisar adversário</button><button className="u-btn" disabled={!hasOpp} aria-disabled={!hasOpp} onClick={()=>setMatch('locker')}>Preparar partida</button><button className="u-btn u-primary" disabled={!simPending||busy} aria-disabled={!simPending||busy} onClick={onSimulate}>{busy&&progress?'Simulando…':'Simular rodada (provisório)'}</button></div>
      {simPending&&<div className="u-sub u-center">Simulação automática com o repertório provisório. Não é a experiência estratégica definitiva.</div>}
     </section>
 
     <section className="u-glass u-comp" aria-labelledby="u-comp-t">
      <h2 id="u-comp-t" className="u-h">Competição atual</h2>
-     <div className="u-lav">Conferência {conf.name}</div>
-     {sport?<ol className="u-table" aria-label="Classificação esportiva da conferência">{sport.map(r=><li key={r.id} className={r.id===myId?'me':''}><span>{r.tied?`${r.rank}*`:r.rank}</span><b>{nameOf(r.id)}</b><em>{r.wins}V {r.losses}D</em></li>)}</ol>
+     <div className="u-lav">{eventTable?eventName:`Conferência ${conf.name}`}</div>
+     {sport?<ol className="u-table" aria-label={eventTable?`Classificação do ${eventName}`:'Classificação esportiva da conferência'}>{sport.map(r=><li key={r.id} className={r.id===myId?'me':''}><span>{r.tied?`${r.rank}*`:r.rank}</span><b>{nameOf(r.id)}</b><em>{r.wins}V {r.losses}D</em></li>)}</ol>
      :<ol className="u-table" aria-label="Ranking de força por OVR médio do elenco">{table.map((r,i)=><li key={r.tag} className={r.me?'me':''}><span>{i+1}</span><b>{r.name}</b><em>OVR {r.ovr.toFixed(1).replace('.',',')}</em></li>)}</ol>}
-     <div className="u-sub">{sport?'Classificação esportiva (Challenger League). * posição compartilhada.':'Ranking de força por OVR médio. Ainda não é classificação esportiva: não há séries disputadas.'}</div>
+     <div className="u-sub">{sport?`Classificação esportiva (${eventTable?eventName:'Challenger League'}). * posição compartilhada.`:'Ranking de força por OVR médio. Ainda não é classificação esportiva: não há séries disputadas.'}</div>
      <button className="u-link" onClick={()=>setCompOpen(true)}>Ver competições e rankings →</button>
     </section>
 
