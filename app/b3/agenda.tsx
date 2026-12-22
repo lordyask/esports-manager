@@ -7,13 +7,12 @@ import {CONFERENCES} from '../../lib/b3/countries';
 import {dm} from '../../lib/b3/calendar';
 import type {Directive} from '../../lib/b3/agenda';
 import {PlayCard,Report} from './agenda-match';
+import TeamLogo from './team-logo';
 
 export interface AgendaActions {onRequest:(kind:Kind,slot:string,date:number)=>void;onRespond:(id:string,accept:boolean)=>void;onCancel:(id:string)=>void;onPlay:(id:string,directive:Directive|null)=>void;onFinish:(id:string)=>void;}
 const LEAD:Record<Kind,string>={scrim:'Sessão privada de três mapas contra outra organização. Custa 27 de energia por titular.',amistoso:'Partida única e pública na sua carreira. Custa 10 de energia por titular; até dois rivais por dia.'};
 const founder=(slot:string)=>FOUNDERS.find(f=>f.slot===slot)!;
 const when=(date:number,today:number)=>date===today?'Hoje':date===today+1?`Amanhã · ${dm(date)}`:dm(date);
-/** Monogram: the founding organizations have no approved logo yet. */
-const Mono=({tag}:{tag:string})=><svg className="u-mono" width="48" height="48" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 3L97 50 50 97 3 50Z" fill="#141024" stroke="#5B8CFF" strokeWidth="3"/><text x="50" y="58" textAnchor="middle" fontSize="22" fontWeight="800" fill="#e7e2ff">{tag}</text></svg>;
 
 /** Scrim and Amistoso (INC-09B.1): opportunities, invitations and reservations. No recommendation or acceptance hints (SC-13). */
 export default function AgendaScreen({kind,x,busy,onBack,onRequest,onRespond,onCancel,onPlay,onFinish}:{kind:Kind;x:Ctx;busy:boolean;onBack:()=>void}&AgendaActions){
@@ -25,7 +24,7 @@ export default function AgendaScreen({kind,x,busy,onBack,onRequest,onRespond,onC
  const booked=agenda.invites.filter(i=>i.kind===kind&&i.status==='confirmado'&&i.date>x.day).sort((a,b)=>a.date-b.date);
  const log=agenda.invites.filter(i=>i.kind===kind&&i.status!=='recebido'&&i.status!=='confirmado'&&i.status!=='iniciado'&&i.status!=='concluido').slice(-6).reverse();
  const info=(slot:string)=>{const f=founder(slot),p=relationPoints(agenda,slot);
-  return <div className="u-rival-id"><Mono tag={f.tag}/><div><b>{f.name}</b><small>Conferência {CONFERENCES[f.conference].name} · Tier 3 · OVR médio {Math.round(squadOvr(x,slot))}{p>=2?` · ${levelOf(p)}`:''}</small></div></div>;};
+  return <div className="u-rival-id"><TeamLogo tag={f.tag} size={52}/><div><b>{f.name}</b><small>Conferência {CONFERENCES[f.conference].name} · Tier 3 · OVR médio {Math.round(squadOvr(x,slot))}{p>=2?` · ${levelOf(p)}`:''}</small></div></div>;};
  const STATUS:Record<Invite['status'],string>={recebido:'Aguardando',confirmado:'Confirmado',recusado:'Recusado',cancelado:'Cancelado',expirado:'Expirado',encerrado:'Encerrado sem partida',iniciado:'Em andamento',parcial:'Parcial',concluido:'Concluído'};
  return <section className="u-glass u-tr" aria-labelledby="u-trm">
   <button className="u-link" onClick={onBack}>← Centro de treinamento</button>

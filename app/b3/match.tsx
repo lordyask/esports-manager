@@ -25,6 +25,7 @@ import './match.css';
 
 /** Match Experience · Umbra (ME-01 … ME-03.01). Wired to the real roster, agents, strategies and Doca V2 map. The match is an exhibition: it is never saved and never changes the competition. */
 type View='dossier'|'history'|'locker'|'center';
+import TeamLogo,{hasLogo} from './team-logo';
 const BASE=process.env.NEXT_PUBLIC_BASE_PATH??'';
 const ico={fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round' as const,strokeLinejoin:'round' as const};
 const Arrow=({back}:{back?:boolean})=><svg width="18" height="18" viewBox="0 0 24 24" {...ico} aria-hidden="true"><path d={back?'M19 12H5M11 6l-6 6 6 6':'M5 12h14M13 6l6 6-6 6'}/></svg>;
@@ -34,6 +35,8 @@ const Lock=()=><svg width="16" height="16" viewBox="0 0 24 24" {...ico} aria-hid
 const Graph=()=><svg width="18" height="18" viewBox="0 0 24 24" {...ico} aria-hidden="true"><path d="M4 19h16M5 15l4-4 3 3 6-7"/></svg>;
 const Person=({size=40}:{size?:number})=><svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#1d1638" stroke="#4a3f6b"/><circle cx="24" cy="19" r="7" fill="#8a76c9" opacity=".8"/><path d="M9 41c2-9 8-12 15-12s13 3 15 12" fill="#8a76c9" opacity=".8"/></svg>;
 function Diamond({text,tone,size=96}:{text:string;tone:'mine'|'opp';size?:number}){
+ // Only rivals: the manager may pick the same TAG as a founding organization.
+ if(tone==='opp'&&hasLogo(text))return <TeamLogo tag={text} size={size} label={text}/>;
  const c=tone==='mine'?['#8B5CF6','#6D28D9']:['#5B8CFF','#1E2A5E'];
  return <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={text} className="me-diamond"><path d="M50 3L97 50 50 97 3 50Z" fill="#141024" stroke={c[0]} strokeWidth="2.5"/><path d="M50 18L82 50 50 82 18 50Z" fill={c[1]}/><text x="50" y="57" textAnchor="middle" fontSize="19" fontWeight="800" fill="#fff" fontFamily="var(--font-sora),sans-serif">{text}</text></svg>;
 }

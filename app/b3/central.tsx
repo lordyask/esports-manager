@@ -32,6 +32,7 @@ import type {FinView} from './finance-hub';
 import {MarketHub,StaffHub} from './hubs';
 import MatchExperience from './match';
 import AgendaScreen from './agenda';
+import TeamLogo,{hasLogo} from './team-logo';
 import type {AgendaActions} from './agenda';
 import {KIND_LABEL,bookedOn,nameOf as clubName} from '../../lib/b3/agenda';
 import type {Kind} from '../../lib/b3/agenda';
@@ -69,6 +70,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
  const [openMode,setOpenMode]=useState<Kind|null>(null),todayMatch=[...started,...booked][0];
  const go=(t:Tab)=>{setInboxOpen(false);setCompOpen(false);setFinView('hub');setOpenMode(null);setTab(t);};
  const myId=replacedSlot(org.conference),nameOf=(id:string)=>id===myId?org.name:FOUNDERS.find(f=>f.slot===id)?.name??id;
+ const tagOf=(id:string)=>FOUNDERS.find(f=>f.slot===id)?.tag??'';
  const done=played(competition),openToday=scheduleOn(TODAY,competition).filter(f=>!done.has(f.id));
  const nextFx=nextFor(myId,TODAY,competition),opponent=nextFx?(nextFx.a===myId?nextFx.b:nextFx.a):null,simPending=!!block&&openToday.length>0;
  // Out of the event: missed the top four, lost the semifinal or already played the final.
@@ -137,7 +139,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
      <div className="u-vs">
       <div className="u-team"><Emblem emblem={org.emblem} size={104} label={`Emblema de ${org.name}`}/><span>{org.name}</span></div>
       <span className="u-vs-t" aria-hidden="true">VS</span>
-      <div className="u-team u-rival"><svg width="104" height="104" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4L92 50 50 96 8 50Z" fill="#191529" stroke="#5B8CFF" strokeWidth="2"/><path d="M50 18L78 50 50 82 22 50Z" fill="#1E2A5E"/></svg><span>{opponent&&nextFx&&nextFx.day===upcoming?.day?nameOf(opponent):'Adversário a definir'}</span></div>
+      <div className="u-team u-rival">{hasOpp&&hasLogo(tagOf(opponent!))?<TeamLogo tag={tagOf(opponent!)} size={104}/>:<svg width="104" height="104" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4L92 50 50 96 8 50Z" fill="#191529" stroke="#5B8CFF" strokeWidth="2"/><path d="M50 18L78 50 50 82 22 50Z" fill="#1E2A5E"/></svg>}<span>{opponent&&nextFx&&nextFx.day===upcoming?.day?nameOf(opponent):'Adversário a definir'}</span></div>
      </div>
      <div className="u-sub u-center">{opponent&&nextFx&&nextFx.day===upcoming?.day?'Confronto oficial da First Journey':over?'Sua campanha nesta competição terminou':'Sem confronto agendado'}</div>
      <div className="u-actions"><button className="u-btn" disabled={!hasOpp} aria-disabled={!hasOpp} onClick={()=>setMatch('dossier')}>Analisar adversário</button><button className="u-btn" disabled={!hasOpp} aria-disabled={!hasOpp} onClick={()=>setMatch('locker')}>Preparar partida</button><button className="u-btn u-primary" disabled={!simPending||busy} aria-disabled={!simPending||busy} onClick={onSimulate}>{busy&&progress?'Simulando…':'Simular rodada (provisório)'}</button></div>
