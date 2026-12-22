@@ -6,7 +6,8 @@ import {dm} from '../../lib/b3/calendar';
 
 const np=(n:number)=>`${n.toLocaleString('pt-BR')} NP`;
 /** Ascensão Nexus (INC-09A, experimental). Every number comes from the save. */
-export default function Ranked({roster,condition,day,block,onPlay,onBack,busy}:{roster:string[];condition:Condition;day:number;block:string|null;onPlay:()=>void;onBack:()=>void;busy:boolean}){
+export interface NexusRow {id:string;me:boolean;name:string;np:number|null;rank:number|null;placed:number;}
+export default function Ranked({table,roster,condition,day,block,onPlay,onBack,busy}:{table:NexusRow[];roster:string[];condition:Condition;day:number;block:string|null;onPlay:()=>void;onBack:()=>void;busy:boolean}){
  const n=condition.nexus,done=placementDone(condition),today=matchesOn(condition,day),strength=teamStrength(roster,condition);
  const next=done?RANKS[n.rank!+1]:undefined,floor=done?RANKS[n.rank!][1]:0;
  const last=n.matches[n.matches.length-1],lastSeries=n.placement[n.placement.length-1];
@@ -41,7 +42,10 @@ export default function Ranked({roster,condition,day,block,onPlay,onBack,busy}:{
    <ul className="u-events">{n.matches.slice().reverse().slice(0,10).map((m,i)=><li key={n.matches.length-i}><b>{dm(m.day)} · {m.won?'Vitória':'Derrota'}</b><span>OVR {m.opponent} · {RANKS[m.rank][0]} · {np(m.np)}</span><em>{m.delta>0?'+':''}{m.delta}</em></li>)}
     {n.matches.length<10&&n.placement.slice().reverse().map(s=><li key={`p${s.opponent}`}><b>{dm(s.day)} · Classificatória</b><span>OVR {s.opponent}</span><em>{s.won} x {s.lost}</em></li>)}</ul></>}
 
+  <h2 className="u-h">Organizações na Ascensão</h2>
+  <ul className="u-table">{table.map((r,i)=><li key={r.id} className={r.me?'me':''}><span>{r.np===null?'·':i+1}</span><div>{r.name}<br/><small className="u-sub">{r.rank===null?`Em classificação · ${r.placed} de ${PLACEMENT_OPPONENTS.length}`:RANKS[r.rank][0]}</small></div><em>{r.np===null?'':np(r.np)}</em></li>)}</ul>
+
   <details><summary className="u-link">As 21 classificações</summary><ul className="u-table">{RANKS.map(([name,entry],i)=><li key={name} className={i===n.rank?'me':''}><span>{i+1}</span>{name}<em>{np(entry)}</em></li>)}</ul></details>
-  <p className="u-sub">Temporada semestral, com reinício parcial em julho e janeiro. Adversários são virtuais e o resultado vem de uma simulação própria da Ranked, sem o motor das partidas oficiais. As organizações da IA ainda não disputam a Ascensão.</p>
+  <p className="u-sub">Temporada semestral, com reinício parcial em julho e janeiro. Adversários são virtuais e o resultado vem de uma simulação própria da Ranked, sem o motor das partidas oficiais.</p>
  </section>;
 }

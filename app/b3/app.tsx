@@ -101,7 +101,7 @@ export default function App(){
   if(!org||!market?.roster||!finance||!clock||!inbox||!competition||!condition||busy)return;setBusy(true);setFailure('');setProgress('');
   try{
    await queue.current;const r=advanceDay(clock,finance,inbox,competition,me());if(!r.ok){setFailure(r.reason);return;}
-   let at=r.clock,comp=r.competition,mail=r.inbox,squadNow=settleNight(condition,clock.day,competition,me().id,market.roster);
+   let at=r.clock,comp=r.competition,mail=r.inbox,squadNow=settleNight(condition,clock.day,competition,me().id,market.roster,`${org.name}|${org.tag}`);
    const done=played(comp),open=scheduleOn(at.day,comp).filter(f=>!done.has(f.id)),mine=me().id;
    if(open.length&&!open.some(f=>f.a===mine||f.b===mine)){
     const d=await playToday(at,comp,squadNow);at=d.clock;comp=d.competition;squadNow=d.condition;mail=withNew(mail,d.messages);

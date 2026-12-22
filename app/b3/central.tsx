@@ -75,6 +75,8 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
  const resting=condition.lock?.day===TODAY,restBlock=ended?'A First Journey chegou ao fim.':restProblem(condition,TODAY,competition,myId);
  const trainBlock=ended?'A First Journey chegou ao fim.':trainProblem(condition,TODAY,competition,myId,roster);
  const rankedBlock=ended?'A First Journey chegou ao fim.':rankedProblem(condition,TODAY,competition,myId,roster);
+ /** Ascensão Nexus: classified organizations by NP, then those still in placement. Ties keep the founding order. */
+ const nexusTable=FOUNDERS.map(f=>{const me=f.slot===myId,n=me?condition.nexus:condition.ai[f.slot]?.nexus;return {id:f.slot,me,name:me?org.name:f.name,np:n?.np??null,rank:n?.rank??null,placed:n?.placement.length??0};}).sort((a,b)=>(b.np??-1)-(a.np??-1)||b.placed-a.placed);
  const payroll=finance?finance.contracts.reduce((n,c)=>n+c.salary,0):base.reduce((n,a)=>n+salaryOf(a),0);
  const balance=finance?finance.balance:ECONOMY.capital;
  const conf=CONFERENCES[org.conference],c=countryById(org.country)!;
@@ -161,7 +163,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
    {tab==='elenco'&&<><div className="u-glass u-bar-info"><h1 className="u-h1">Meu elenco</h1><span>5 atletas · Folha mensal <b>{fmt(payroll)} cr</b> · Idade média <b>{(ath.reduce((n,a)=>n+a.age,0)/(ath.length||1)).toFixed(0)} anos</b></span></div><Roster ids={roster} view={a=>effective(a,condition)}/></>}
    {tab==='financas'&&<Finance finance={finance} org={org}/>}
    {tab==='calendario'&&<CalendarView clock={clock} finance={finance}/>}
-   {tab==='treinamento'&&<Training ath={ath} base={base} rivals={rivals.map(r=>r.name)} condition={condition} day={TODAY} restBlock={restBlock} trainBlock={trainBlock} onRest={onRest} onTrain={onTrain} busy={busy} ranked={back=><Ranked roster={roster} condition={condition} day={TODAY} block={rankedBlock} onPlay={onRanked} onBack={back} busy={busy}/>}/>}
+   {tab==='treinamento'&&<Training ath={ath} base={base} rivals={rivals.map(r=>r.name)} condition={condition} day={TODAY} restBlock={restBlock} trainBlock={trainBlock} onRest={onRest} onTrain={onTrain} busy={busy} ranked={back=><Ranked roster={roster} condition={condition} day={TODAY} table={nexusTable} block={rankedBlock} onPlay={onRanked} onBack={back} busy={busy}/>}/>}
    {tab==='mercado'&&<MarketHub/>}
    {tab==='staff'&&<StaffHub/>}
    <div className="u-foot">{reset}</div>

@@ -34,9 +34,8 @@ test('21 classifications, reference curve and its inverse',()=>{
  for(const np of [0,500,2335,8000,20000,31000,35000])assert.ok(Math.abs(npFor(reference(np))-np)<1e-6);
 });
 
-test('NP: symmetric against the reference, smaller against weak opposition; half K; protection only delays the drop',()=>{
- assert.equal(npDelta(1000,51,true),43);assert.equal(npDelta(1000,51,false),-42);
- assert.equal(npDelta(1000,51,true,{kScale:1,protection:0}),85);
+test('NP: full K, symmetric against the reference, smaller against weak opposition; protection only delays the drop',()=>{
+ assert.equal(npDelta(1000,51,true),85);assert.equal(npDelta(1000,51,false),-85);
  assert.ok(npDelta(5000,45,true)<npDelta(5000,63,true)/4);
  assert.equal(TUNING.protection,150);
  assert.equal(nextRank(4,1550),4);assert.equal(nextRank(4,1549),3);assert.equal(nextRank(4,2400),5);
@@ -71,16 +70,40 @@ test('playing: opens on day 4, one placement series a day, energy and XP, then t
  console.log('career ranked only:',end.nexus.matches.length,'matches, NP',end.nexus.np,RANKS[end.nexus.rank!][0],'strength',teamStrength(roster,end).toFixed(1),'points',roster.map(id=>vital(end,id).up.reduce((a,b)=>a+b,0)).join(','));
 });
 
-test('save 15: round trip, schema 14 starts unclassified, tampered NP is refused',()=>{
+test('save 16: round trip, schema 14 starts unclassified, tampered NP is refused',()=>{
  const athletes=roster.map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)}));
  // the founding market keeps ids free, so the roster under test is a free-agent five
  const free=CATALOG.free.slice(0,5);
  const data={...emptyData(),organization:org,market:{...newMarket(),roster:free},finance:openFinance(free.map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)}))),...newProgress(org)};
- assert.equal(SAVE_SCHEMA,15);assert.equal(athletes.length,5);
+ assert.equal(SAVE_SCHEMA,16);assert.equal(athletes.length,5);
  assert.deepEqual(decodeSave(encodeSave(data,'t')).data.condition,data.condition);
- const {nexus,...rest}=data.condition!;
+ const {nexus,ai,...rest}=data.condition!;
  const old={...data,condition:rest};
  assert.deepEqual(decodeSave(JSON.stringify({format:'ttt-save',schema:14,build:'t',digest:sha256(JSON.stringify(old)),data:old})).data.condition!.nexus,nexus);
  const bad={...data,condition:{...data.condition!,nexus:{...nexus,np:20000,rank:20,peakRank:20}}};
  assert.throws(()=>decodeSave(encodeSave(bad,'t')),/Condição/);
+});
+
+test('AI organizations: own placement, one Ranked in four activities, never on official days, same energy and NP rules',()=>{
+ let c=emptyCondition();const ranked=new Map<string,Set<number>>();
+ for(let day=1;day<=71;day++){
+  const before=c;c=settleNight(c,day,none,mine,roster,'t');
+  for(const [slot,x] of Object.entries(c.ai)){
+   if(x.done>(before.ai[slot]?.done??0))assert.ok(day>=4&&!officialOn(day),`${slot} acted on day ${day}`);
+   for(const s of x.nexus.placement)(ranked.get(slot)??ranked.set(slot,new Set()).get(slot)!).add(s.day);
+   for(const m of x.nexus.matches)(ranked.get(slot)??ranked.set(slot,new Set()).get(slot)!).add(m.day);
+  }
+ }
+ assert.equal(Object.keys(c.ai).length,11);assert.equal(c.ai[mine],undefined);
+ for(const [slot,x] of Object.entries(c.ai)){
+  assert.equal(x.nexus.placement.length,5,slot);
+  assert.ok(Math.abs(ranked.get(slot)!.size-x.done/4)<=1,`${slot}: ${ranked.get(slot)!.size} ranked of ${x.done}`);
+  const days=x.nexus.matches.map(m=>m.day);for(const d of days)assert.ok(days.filter(v=>v===d).length<=3);
+ }
+ const athletes=CATALOG.clubs[Object.keys(c.ai)[0]];for(const id of athletes)assert.ok(energyOf(c,id)>30);
+ const list=Object.values(c.ai);
+ console.log('AI: activities',list.map(x=>x.done).join(','),'| placement ends day',list.map(x=>x.nexus.placement[4].day).join(','),'| NP',list.map(x=>x.nexus.np).join(','),'| matches',list.map(x=>x.nexus.matches.length).join(','));
+ const data={...emptyData(),organization:org,market:{...newMarket(),roster:CATALOG.free.slice(0,5)},finance:openFinance(CATALOG.free.slice(0,5).map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)}))),...newProgress(org)};
+ const saved={...data,clock:data.clock,condition:{...data.condition!,ai:{[Object.keys(c.ai)[0]]:{done:1,nexus:data.condition!.nexus}}}};
+ assert.equal(decodeSave(encodeSave(saved,'t')).data.condition!.ai[Object.keys(c.ai)[0]].done,1);
 });

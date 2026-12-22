@@ -6,23 +6,29 @@ import type {Condition,Entry,Study} from './condition.ts';
 import {officialOn} from './calendar.ts';
 import {scheduleOn} from './circuit.ts';
 import {pickAgents} from './engine-adapter.ts';
+import {aiRanked} from './ascension.ts';
+import {emptyNexus} from './nexus.ts';
 import {FOUNDERS} from './organization.ts';
 import type {Competition} from './standings.ts';
 
-/** AI routine on a free day: two attribute sessions and one agent session in every three, focus rotating. */
+/** AI routine: in every four voluntary activities, two attribute sessions, one agent session and one Ranked day. */
 export const AI_FOCUS=[0,2,3] as const;
 const squadOf=(ids:readonly string[])=>ids.map(id=>ATHLETES.get(id)!).filter(Boolean);
 /** The agents each starter plays in official series, with their founding familiarity. */
 const studiesOf=(team:readonly Athlete[]):Study[]=>pickAgents(team).map((p,i)=>({athlete:team[i],agent:p.agent,base:p.familiarity}));
 
-function aiActivity(c:Condition,day:number,index:number,ids:readonly string[]):{condition:Condition;rest:boolean}{
+/** Rest when tired; otherwise, from 04/01 and never on an official day, the next activity of the routine. */
+function aiActivity(c:Condition,day:number,index:number,slot:string,ids:readonly string[],salt:string):{condition:Condition;rest:boolean}{
  if(ids.some(id=>energyOf(c,id)<AI_REST_BELOW))return {condition:c,rest:true};
- if(day<TRAIN_FROM)return {condition:c,rest:false};
- const k=day+index,team=squadOf(ids);
- return {condition:k%3===2?agentSession(c,studiesOf(team)):attributeSession(c,team,AI_FOCUS[Math.floor(k/3)%AI_FOCUS.length]),rest:false};
+ if(day<TRAIN_FROM||officialOn(day))return {condition:c,rest:false};
+ const club=c.ai[slot]??{done:0,nexus:emptyNexus()},k=club.done+index,team=squadOf(ids);
+ let now=c,nexus=club.nexus;
+ if(k%4===3){const x=aiRanked(c,nexus,day,ids,`${salt}|${slot}`,AI_REST_BELOW);now=x.condition;nexus=x.nexus;}
+ else now=k%4===2?agentSession(c,studiesOf(team)):attributeSession(c,team,AI_FOCUS[Math.floor(k/4)%AI_FOCUS.length]);
+ return {condition:{...now,ai:{...now.ai,[slot]:{done:club.done+1,nexus}}},rest:false};
 }
-/** Closes `day` for the 12 organizations. The manager's squad takes the slot `mine`. */
-export function settleNight(condition:Condition,day:number,competition:Competition,mine:string,roster:readonly string[]):Condition{
+/** Closes `day` for the 12 organizations. The manager's squad takes the slot `mine`; `salt` identifies the career. */
+export function settleNight(condition:Condition,day:number,competition:Competition,mine:string,roster:readonly string[],salt=''):Condition{
  const played=new Set([...competition.results,...competition.cup].filter(r=>r.day===day).flatMap(r=>[r.a,r.b]));
  let now=condition;
  const clubs=FOUNDERS.map((f,index)=>{
@@ -30,7 +36,7 @@ export function settleNight(condition:Condition,day:number,competition:Competiti
   let rest=false;
   if(!played.has(f.slot)){
    if(f.slot===mine)rest=condition.lock?.day===day&&condition.lock.kind==='rest';
-   else{const x=aiActivity(now,day,index,athletes);now=x.condition;rest=x.rest;}
+   else{const x=aiActivity(now,day,index,f.slot,athletes,salt);now=x.condition;rest=x.rest;}
   }
   return {id:f.slot,athletes,rest};
  });

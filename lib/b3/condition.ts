@@ -8,6 +8,7 @@ import type {Athlete} from './athletes.ts';
 import {agentCost} from '../development.ts';
 import {emptyNexus,nexusProblem} from './nexus.ts';
 import type {Nexus} from './nexus.ts';
+import {FOUNDERS} from './organization.ts';
 
 export const CORE_RULES='core-v1';
 export const ENERGY_MAX=100,NIGHT=8,REST=26,MATCH_MAP=10,AI_REST_BELOW=60;
@@ -28,8 +29,10 @@ export type Activity='rest'|'attributes'|'agents'|'ranked';
 export interface Lock {day:number;kind:Activity;}
 /** One activity chosen by the manager. `points` = attribute or familiarity points the squad won in it. */
 export interface Entry {day:number;kind:Activity;points:number;attribute?:number;agents?:string[];delta?:number;}
-export interface Condition {rules:typeof CORE_RULES;athletes:Record<string,Vital>;lock:Lock|null;history:Entry[];nexus:Nexus;}
-export const emptyCondition=():Condition=>({rules:CORE_RULES,athletes:{},lock:null,history:[],nexus:emptyNexus()});
+export interface Condition {rules:typeof CORE_RULES;athletes:Record<string,Vital>;lock:Lock|null;history:Entry[];nexus:Nexus;ai:Record<string,AiClub>;}
+/** An AI organization: voluntary activities already done (drives the routine) and its own Ascensão Nexus. */
+export interface AiClub {done:number;nexus:Nexus;}
+export const emptyCondition=():Condition=>({rules:CORE_RULES,athletes:{},lock:null,history:[],nexus:emptyNexus(),ai:{}});
 const fresh=():Vital=>({energy:ENERGY_MAX,xp:Array(8).fill(0),up:Array(8).fill(0),agents:{}});
 export const masteryOf=(c:Condition,id:string,agent:string):Mastery=>c.athletes[id]?.agents[agent]??{up:0,xp:0};
 export const vital=(c:Condition,id:string):Vital=>c.athletes[id]??fresh();
@@ -111,5 +114,6 @@ export function conditionProblem(c:any,day:number,known:(id:string)=>boolean):st
  if(c.lock!==null&&(!c.lock||!KINDS.includes(c.lock.kind)||c.lock.day!==day))return 'Agenda do dia inválida.';
  if(!Array.isArray(c.history)||c.history.some((e:any)=>!e||!KINDS.includes(e.kind)||!count(e.points)||!count(e.day)||e.day<1||e.day>day))return 'Histórico de treino inválido.';
  if(new Set(c.history.map((e:any)=>e.day)).size!==c.history.length)return 'Histórico de treino inválido.';
+ if(!c.ai||typeof c.ai!=='object'||Object.entries<any>(c.ai).some(([slot,x])=>!FOUNDERS.some(f=>f.slot===slot)||!x||!count(x.done)||nexusProblem(x.nexus,day)!==null))return 'Organizações da IA inválidas.';
  return nexusProblem(c.nexus,day);
 }

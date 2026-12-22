@@ -15,7 +15,7 @@ import {conditionProblem,emptyCondition} from './condition.ts';
 import type {Condition} from './condition.ts';
 import {emptyNexus} from './nexus.ts';
 
-export const SAVE_FORMAT='ttt-save',SAVE_SCHEMA=15;
+export const SAVE_FORMAT='ttt-save',SAVE_SCHEMA=16;
 /** Everything the player owns in Beta 3. Later increments add fields and bump the schema. */
 export interface Market {catalog:string;selection:string[];roster:string[]|null;}
 export interface Data {draft:Draft|null;organization:Organization|null;market:Market|null;finance:Finance|null;clock:Clock|null;inbox:Message[]|null;competition:Competition|null;condition:Condition|null;}
@@ -41,7 +41,7 @@ export function encodeSave(data:Data,build:string):string {
 export function decodeSave(text:string):{data:Data;build:string} {
  let e:any;try{e=JSON.parse(text);}catch{throw new Error('Salvamento ilegível.');}
  if(e?.format!==SAVE_FORMAT)throw new Error('Formato de salvamento desconhecido.');
- if(e.schema!==SAVE_SCHEMA&&e.schema!==14&&e.schema!==13&&e.schema!==12&&e.schema!==11&&e.schema!==10&&e.schema!==9)throw new Error(`Salvamento de versão anterior (schema ${String(e.schema)}).`);
+ if(e.schema!==SAVE_SCHEMA&&e.schema!==15&&e.schema!==14&&e.schema!==13&&e.schema!==12&&e.schema!==11&&e.schema!==10&&e.schema!==9)throw new Error(`Salvamento de versão anterior (schema ${String(e.schema)}).`);
  if(e.digest!==sha256(JSON.stringify(e.data)))throw new Error('Salvamento incompleto ou modificado.');
  let d=e.data;
  // Schema 9 → 10: the career clock and inbox are added at day 1 (nothing in schema 9 could have advanced time).
@@ -61,6 +61,8 @@ export function decodeSave(text:string):{data:Data;build:string} {
  else if(e.schema===13&&d?.condition?.athletes)d={...d,condition:{...d.condition,history:d.condition.lock?[{day:d.condition.lock.day,kind:d.condition.lock.kind,points:0}]:[],athletes:Object.fromEntries(Object.entries<any>(d.condition.athletes).map(([id,v])=>[id,{...v,agents:{}}]))}};
  // Schema ≤14 → 15: Ascensão Nexus starts unclassified.
  if(e.schema<15&&d?.condition&&!d.condition.nexus)d={...d,condition:{...d.condition,nexus:emptyNexus()}};
+ // Schema ≤15 → 16: the AI organizations start their routine and Ascensão from this day; nothing is played retroactively.
+ if(e.schema<16&&d?.condition&&!d.condition.ai)d={...d,condition:{...d.condition,ai:{}}};
  if(!d||typeof d!=='object'||(d.draft!==null&&!validDraft(d.draft))||(d.organization!==null&&!validOrganization(d.organization)))throw new Error('Dados do salvamento inválidos.');
  if(d.organization&&d.draft)throw new Error('Dados do salvamento inconsistentes.');
  if(d.organization===null?d.market!==null:!validMarket(d.market,d.organization))throw new Error('Mercado de atletas inválido ou de outro catálogo.');

@@ -9,8 +9,8 @@ export const RANKS:readonly (readonly [string,number])[]=[
  ['Elite I',7500],['Elite II',8000],['Elite III',9000],['Summit I',10000],['Summit II',11000],['Summit III',12500],
  ['Apex',14000],['Apex Ace',17000],['Apex Legend',20000],
 ];
-/** Experimental tuning under evaluation by the Direction: K halved (75 + 0.01×NP, cap 225) and 150 NP of demotion protection. */
-export const TUNING={kScale:.5,protection:150};
+/** Direction, 22/12/2026: full model-D K (150 + 0.02×NP, cap 450) with 150 NP of demotion protection (experimental). */
+export const TUNING={kScale:1,protection:150};
 export type Tuning=typeof TUNING;
 export const PLACEMENT_OPPONENTS=[45,50,55,60,65] as const;
 export const PLACEMENT_CAP=4300,PLACEMENT_CAP_NO_SERIES=995;

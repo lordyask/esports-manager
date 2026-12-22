@@ -13,6 +13,7 @@ import {TRAIN_FROM,TRAIN_MIN_ABOVE,UNIT,addXp,baseXp,effective,energyOf,fatigueO
 import type {Condition} from './condition.ts';
 import {PLACEMENT_OPPONENTS,nextMmr,nextRank,npDelta,placementNp,queueOpponent,rankOf,winChance} from './nexus.ts';
 import type {Competition} from './standings.ts';
+import type {Nexus} from './nexus.ts';
 
 export const PLACEMENT_ENERGY=5,PLACEMENT_MIN_ABOVE=50,RANKED_ENERGY=8,RANKED_PER_DAY=3;
 /** Ranked XP, percent of the base XP: each finished placement series, then the 1st, 2nd and 3rd queue match of a day. */
@@ -55,27 +56,42 @@ function log(c:Condition,day:number,before:Condition,team:readonly Athlete[],del
  const entry={day,kind:'ranked' as const,points:(old?.points??0)+won(c)-won(before),delta:(old?.delta??0)+delta};
  return {...c,lock:{day,kind:'ranked'},history:[...c.history.filter(e=>e.day!==day),entry]};
 }
-/** Plays the next step of Ascensão Nexus (no side effect). Throws a player-readable reason. */
-export function playRanked(c:Condition,day:number,competition:Competition,mine:string,roster:readonly string[],salt:string):Condition{
- const problem=rankedProblem(c,day,competition,mine,roster);if(problem)throw new Error(problem);
- const team=roster.map(id=>ATHLETES.get(id)!),n=c.nexus;
- if(!placementDone(c)){
+/**
+ * One placement series or one queue match of any organization: energy, XP and NP follow the same rules for everyone.
+ * Returns the squad condition (energy and XP) and the organization's new Ascensão state.
+ */
+function step(c:Condition,n:Nexus,day:number,roster:readonly string[],salt:string):{condition:Condition;nexus:Nexus}{
+ const team=roster.map(id=>ATHLETES.get(id)!);
+ if(n.placement.length<PLACEMENT_OPPONENTS.length){
   const series=n.placement.length,opponent=PLACEMENT_OPPONENTS[series];
   let now=c,won=0,lost=0;
   while(won<3&&lost<3){
    if(roll(salt,`placement:${series}:${won+lost}`)<winChance(teamStrength(roster,now),opponent))won++;else lost++;
    now=spend(now,team,PLACEMENT_ENERGY);
   }
-  now=reward(now,team,PLACEMENT_XP);
   const placement=[...n.placement,{day,opponent,won,lost}];
   const np=placement.length===PLACEMENT_OPPONENTS.length?placementNp(placement):null;
-  now={...now,nexus:{...n,placement,np,rank:np===null?null:rankOf(np),peakRank:np===null?null:rankOf(np)}};
-  return log(now,day,c,team,0);
+  return {condition:reward(now,team,PLACEMENT_XP),nexus:{...n,placement,np,rank:np===null?null:rankOf(np),peakRank:np===null?null:rankOf(np)}};
  }
- const index=n.matches.length,strength=teamStrength(roster,c),today=matchesOn(c,day);
+ const index=n.matches.length,strength=teamStrength(roster,c),today=n.matches.filter(m=>m.day===day).length;
  const opponent=queueOpponent(n.np!,strength,n.mmr,roll(salt,`queue:${index}:opponent`));
  const won=roll(salt,`queue:${index}:result`)<winChance(strength,opponent);
  const delta=npDelta(n.np!,opponent,won),np=Math.max(0,n.np!+delta),rank=nextRank(n.rank!,np);
- const now:Condition={...reward(spend(c,team,RANKED_ENERGY),team,QUEUE_XP[today]),nexus:{...n,np,rank,peakRank:Math.max(n.peakRank!,rank),mmr:nextMmr(n.mmr,opponent,won),matches:[...n.matches,{day,opponent,won,delta,np,rank}]}};
- return log(now,day,c,team,np-n.np!);
+ return {condition:reward(spend(c,team,RANKED_ENERGY),team,QUEUE_XP[today]),nexus:{...n,np,rank,peakRank:Math.max(n.peakRank!,rank),mmr:nextMmr(n.mmr,opponent,won),matches:[...n.matches,{day,opponent,won,delta,np,rank}]}};
+}
+/** Plays the next step of Ascensão Nexus for the manager (no side effect). Throws a player-readable reason. */
+export function playRanked(c:Condition,day:number,competition:Competition,mine:string,roster:readonly string[],salt:string):Condition{
+ const problem=rankedProblem(c,day,competition,mine,roster);if(problem)throw new Error(problem);
+ const next=step(c,c.nexus,day,roster,salt);
+ return log({...next.condition,nexus:next.nexus},day,c,roster.map(id=>ATHLETES.get(id)!),(next.nexus.np??0)-(c.nexus.np??next.nexus.np??0));
+}
+/**
+ * The Ranked day of an AI organization: one placement series, or up to three queue matches while every starter keeps
+ * at least `keep` energy (the AI planner never plays itself into the rest zone before a match).
+ */
+export function aiRanked(c:Condition,n:Nexus,day:number,roster:readonly string[],salt:string,keep:number):{condition:Condition;nexus:Nexus}{
+ let out=step(c,n,day,roster,salt);
+ if(n.placement.length<PLACEMENT_OPPONENTS.length)return out;
+ for(let i=1;i<RANKED_PER_DAY&&roster.every(id=>energyOf(out.condition,id)>=keep);i++)out=step(out.condition,out.nexus,day,roster,salt);
+ return out;
 }
