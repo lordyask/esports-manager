@@ -63,22 +63,37 @@ export default function Training({ath,base,rivals,condition,day,restBlock,trainB
   <div className="u-actions u-left">{restAction}</div>
  </section>;
 
- const run=(choice:Choice)=><><button className="u-btn u-primary" disabled={!!trainBlock||busy} aria-disabled={!!trainBlock||busy} onClick={()=>onTrain(choice)}>{playedRanked?'Ranked jogada hoje ✓':trained?'Treino de hoje feito ✓':'Treinar hoje'}</button>
+ const run=(choice:Choice,label='Treinar hoje')=><><button className="u-btn u-primary" disabled={!!trainBlock||busy} aria-disabled={!!trainBlock||busy} onClick={()=>onTrain(choice)}>{playedRanked?'Ranked jogada hoje ✓':trained?'Treino de hoje feito ✓':label}</button>
   <p className="u-sub" role="status" style={{margin:0}}>{trained?'Avance o dia para treinar de novo.':trainBlock??`Uma atividade por dia. Cada titular gasta ${SESSION_ENERGY} de energia.`}</p></>;
 
  if(m.id==='atributos'){
+  // Layout aprovado (Umbra 03.05A · Development Center): foco à esquerda, elenco ao centro, resumo e recursos abaixo.
   const i=(ATTRIBUTES as readonly string[]).indexOf(target),has=i>=0;
-  return <section className="u-glass u-tr" aria-labelledby="u-trm">
+  const avg=has&&ath.length?(ath.reduce((n,a)=>n+a.attrs[i],0)/ath.length).toFixed(1).replace('.',','):'–';
+  return <section className="u-glass u-tr u-atr" aria-labelledby="u-trm">
    <button className="u-link" onClick={()=>open(null)}>← Centro de treinamento</button>
    <h1 id="u-trm" className="u-h1">Treinamento coletivo de atributos</h1>
-   <p className="u-sub">Os cinco titulares treinam o mesmo atributo. Quem tem mais potencial aprende mais rápido.</p>
-   <div role="radiogroup" aria-label="Atributo de foco" className="u-opts">{ATTRIBUTES.map(x=>radio(x,target===x,()=>setTarget(x),x))}</div>
-   {has&&<ul className="u-vitals">{base.map((b,k)=>{const v=vital(condition,b.id),value=ath[k].attrs[i],cost=pointCost(value),xp=Math.floor(v.xp[i]/UNIT),gain=baseXp(b.potential),capped=value>=100||atCeiling(b,ath[k].attrs);
-    return <li key={b.id}><div className="u-vh"><b>{b.nick}</b><span>{target} {value}</span></div>
-     <div className="u-en" aria-hidden="true"><span style={{width:`${capped?100:Math.min(100,xp/cost*100)}%`}}/></div>
-     <small>{capped?'No teto do potencial':`${xp} / ${cost} XP · este treino dá ${gain}${xp+gain>=cost?' e sobe 1 ponto':''}`}</small>
-     <small>Energia {v.energy}</small></li>;})}</ul>}
-   <div className="u-actions u-left">{has?run({kind:'attributes',attribute:i}):<span className="u-sub" role="status">Escolha o atributo.</span>}</div>
+   <div className="u-attr">
+    <div className="u-pane u-focus-pane"><h2 className="u-h">Foco da sessão</h2>
+     <div className="u-focus" role="radiogroup" aria-label="Atributo de foco">{ATTRIBUTES.map(x=><button key={x} role="radio" aria-checked={target===x} className={target===x?'on':''} onClick={()=>setTarget(x)}><i aria-hidden="true"/><span><b>{x}</b><small>{FOCUS_LEAD[x]}</small></span></button>)}</div></div>
+    <div className="u-pane u-pane-main"><div><h2 className="u-pane-h">{has?`Treinamento de ${target.toLowerCase()}`:'Escolha um foco'}</h2><p className="u-sub">Participação de todo o elenco. Quem tem mais potencial aprende mais rápido.</p></div>
+     <ul className="u-aths" aria-label="Atletas">{base.map((b,k)=>{const v=vital(condition,b.id),value=has?ath[k].attrs[i]:0,cost=has?pointCost(value):0,xp=has?Math.floor(v.xp[i]/UNIT):0,gain=baseXp(b.potential),capped=has&&(value>=100||atCeiling(b,ath[k].attrs));
+      return <li key={b.id} className="u-ath"><Avatar/><span>{b.nick}</span><b>{has?value:'–'}</b><small>{has?`${target} atual`:b.role}</small>
+       {has&&<><div className="u-en" aria-hidden="true"><span style={{width:`${capped?100:Math.min(100,xp/cost*100)}%`}}/></div>
+       <small>{capped?'No teto do potencial':`${xp} / ${cost} XP`}</small>{!capped&&<small className="u-gain">+{gain} XP{xp+gain>=cost?' · sobe 1 ponto':''}</small>}</>}
+       <small>Energia {v.energy}</small></li>;})}</ul></div>
+   </div>
+   <div className="u-attr-foot">
+    <div className="u-pane"><h2 className="u-h">Resumo de desenvolvimento</h2>
+     <div className="u-line"><span>Média atual da equipe</span><b>{avg}</b></div>
+     <div className="u-line"><span>Atletas participantes</span><b>{ath.length}/5</b></div>
+     <details className="u-evo"><summary>Consultar evolução →</summary><ul className="u-vitals">{ath.map(a=><Vitals key={a.id} a={a} condition={condition}/>)}</ul></details></div>
+    <div className="u-pane"><h2 className="u-h">Recursos da sessão</h2>
+     <div className="u-line"><span>Custo por titular</span><b>{SESSION_ENERGY} de energia</b></div>
+     <div className="u-line"><span>Energia média do elenco</span><b>{energy}%</b></div>
+     <div className="u-en" role="meter" aria-label="Energia média do elenco" aria-valuemin={0} aria-valuemax={ENERGY_MAX} aria-valuenow={energy}><span style={{width:`${energy}%`}}/></div>
+     <div className="u-attr-go">{has?run({kind:'attributes',attribute:i},'Iniciar treinamento →'):<><button className="u-btn u-primary" disabled aria-disabled="true">Iniciar treinamento →</button><span className="u-sub" role="status">Escolha o foco da sessão.</span></>}</div></div>
+   </div>
   </section>;
  }
 
@@ -111,6 +126,9 @@ export default function Training({ath,base,rivals,condition,day,restBlock,trainB
   {msg&&<p className="u-sub" role="status">{msg}</p>}
  </section>;
 }
+
+const FOCUS_LEAD:Record<string,string>={Mira:'Precisão',Movimentação:'Mobilidade',Posicionamento:'Controle espacial',Leitura:'Decisões de jogo',Utilitários:'Uso de habilidades',Comunicação:'Coordenação da equipe',Disciplina:'Consistência',Emocional:'Controle sob pressão'};
+const Avatar=()=><svg className="u-ava" width="56" height="56" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#1d1638" stroke="#4a3f6b"/><circle cx="24" cy="19" r="7" fill="#6d5ca8"/><path d="M11 40c2-8 7-11 13-11s11 3 13 11" fill="#6d5ca8"/></svg>;
 
 /** One athlete: energy now and the official-match XP still to be turned into points. Every number comes from the save. */
 function Vitals({a,condition}:{a:Athlete;condition:Condition}){
