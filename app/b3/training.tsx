@@ -11,10 +11,10 @@ import type {Choice} from '../../lib/b3/day';
 import {agentCost} from '../../lib/development';
 import {dm} from '../../lib/b3/calendar';
 
-/** Hub de Treinamento (Umbra 03.x). Energia, descanso, atributos, agentes, Ranked e histórico são reais; Scrim e Amistoso têm agenda (INC-09B.1), ainda sem partidas. */
-export default function Training({ath,base,condition,day,restBlock,trainBlock,onRest,onTrain,busy,ranked,agenda}:{ath:Athlete[];base:Athlete[];condition:Condition;day:number;restBlock:string|null;trainBlock:string|null;onRest:()=>void;onTrain:(c:Choice)=>void;busy:boolean;ranked:(back:()=>void)=>ReactNode;agenda:(kind:'scrim'|'amistoso',back:()=>void)=>ReactNode}){
+/** Hub de Treinamento (Umbra 03.x). Energia, descanso, atributos, agentes, Ranked e histórico são reais; Scrim e Amistoso têm agenda e partidas por simulação (INC-09B.2). */
+export default function Training({start,ath,base,condition,day,restBlock,trainBlock,onRest,onTrain,busy,ranked,agenda}:{start?:ModeId|null;ath:Athlete[];base:Athlete[];condition:Condition;day:number;restBlock:string|null;trainBlock:string|null;onRest:()=>void;onTrain:(c:Choice)=>void;busy:boolean;ranked:(back:()=>void)=>ReactNode;agenda:(kind:'scrim'|'amistoso',back:()=>void)=>ReactNode}){
  const [study,setStudy]=useState<Record<string,string>>({});
- const [mode,setMode]=useState<ModeId|null>(null);
+ const [mode,setMode]=useState<ModeId|null>(start??null);
  const [target,setTarget]=useState<string>('');
  const open=(m:ModeId|null)=>{setMode(m);setTarget('');};
  const m=MODES.find(x=>x.id===mode);
@@ -30,7 +30,7 @@ export default function Training({ath,base,condition,day,restBlock,trainBlock,on
  const ICONS:Record<string,string>={scrim:'M4 4l16 16M20 4L4 20M4 4h4M4 4v4M20 4h-4M20 4v4',amistoso:'M3 17l5-10 4 7 3-5 6 8',agentes:'M12 3l8 9-8 9-8-9z',atributos:'M5 19L19 5M10 5h9v9',descanso:'M20 14a8 8 0 1 1-10-10 6 6 0 0 0 10 10z'};
  const STATE:Record<ModeId,string>={ranked:'Jogar',scrim:'Agendar',amistoso:'Agendar',agentes:'Treinar',atributos:'Treinar',descanso:'Descansar'};
  if(!m)return <section className="u-glass u-tr" aria-labelledby="u-trh">
-  <div className="u-rowb"><h1 id="u-trh" className="u-h1">Centro de treinamento</h1><span className="u-soon">Partidas de Scrim e Amistoso no próximo pacote</span></div>
+  <div className="u-rowb"><h1 id="u-trh" className="u-h1">Centro de treinamento</h1><span className="u-soon">Scrim e Amistoso por simulação</span></div>
   <div className="u-tr-top">
    <div className="u-ranked"><div className="u-ranked-art" aria-hidden="true"><svg width="120" height="120" viewBox="0 0 120 120" fill="none" stroke="currentColor" strokeWidth="3"><path d="M60 8l52 52-52 52L8 60z"/><path d="M60 34l26 26-26 26-26-26z" fill="currentColor" opacity=".55"/></svg></div>
     <div className="u-ranked-b"><div><h2 className="u-hero-h">Ranked</h2><p className="u-sub">Ascensão Nexus · ambiente competitivo ranqueado.</p></div><button className="u-btn u-primary" onClick={()=>open('ranked')}>Acessar lobby →</button></div></div>
@@ -43,7 +43,7 @@ export default function Training({ath,base,condition,day,restBlock,trainBlock,on
   <ul className="u-vitals">{ath.map(a=><Vitals key={a.id} a={a} condition={condition}/>)}</ul>
   <ul className="u-modegrid" aria-label="Modalidades">{(['scrim','amistoso','agentes','atributos'] as ModeId[]).map(id=>{const x=MODES.find(y=>y.id===id)!;const on=REGISTERABLE.includes(id)||id==='scrim'||id==='amistoso';return <li key={id}><button onClick={()=>open(id)} aria-label={`Abrir ${x.label}`}><span className="u-mode-i">{Ico(ICONS[id])}</span><b>{id==='scrim'?'Scrim':id==='amistoso'?'Amistoso':id==='agentes'?'Agentes':'Atributos'}</b><small>{x.lead}</small><em className={on?'':'off'}>{STATE[id]} →</em></button></li>;})}</ul>
   <h2 className="u-h">Histórico de atividades</h2>
-  {condition.history.length?<ul className="u-events">{condition.history.slice().reverse().slice(0,10).map(e=><li key={e.day}><b>{dm(e.day)} · {e.kind==='rest'?'Descanso':e.kind==='agents'?'Agentes':e.kind==='ranked'?'Ranked':`Atributos: ${ATTRIBUTES[e.attribute!]}`}</b><span>{e.kind==='rest'?'Recuperação':e.kind==='ranked'?`${e.delta?`${e.delta>0?'+':''}${e.delta} NP`:'Partidas disputadas'}${e.points?` · +${e.points} no elenco`:''}`:e.points?`+${e.points} ponto${e.points>1?'s':''} no elenco`:'XP acumulado'}</span></li>)}</ul>:<p className="u-sub">Nenhuma atividade registrada ainda.</p>}
+  {condition.history.length?<ul className="u-events">{condition.history.slice().reverse().slice(0,10).map(e=><li key={e.day}><b>{dm(e.day)} · {e.kind==='rest'?'Descanso':e.kind==='agents'?'Agentes':e.kind==='ranked'?'Ranked':e.kind==='scrim'?'Scrim':e.kind==='amistoso'?'Amistoso':`Atributos: ${ATTRIBUTES[e.attribute!]}`}</b><span>{e.kind==='rest'?'Recuperação':e.kind==='scrim'||e.kind==='amistoso'?`Partidas simuladas${e.points?` · +${e.points} no elenco`:''}`:e.kind==='ranked'?`${e.delta?`${e.delta>0?'+':''}${e.delta} NP`:'Partidas disputadas'}${e.points?` · +${e.points} no elenco`:''}`:e.points?`+${e.points} ponto${e.points>1?'s':''} no elenco`:'XP acumulado'}</span></li>)}</ul>:<p className="u-sub">Nenhuma atividade registrada ainda.</p>}
  </section>;
 
  if(m.id==='ranked')return <>{ranked(()=>open(null))}</>;

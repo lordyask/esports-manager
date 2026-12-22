@@ -164,10 +164,11 @@ export default function App(){
  /** One atomic write for an agenda action and its notices. */
  async function agendaAction(run:(x:Ctx)=>Change){
   if(!org||!market?.roster||!clock||!inbox||!competition||!condition||busy)return;setBusy(true);setFailure('');
-  try{const r=run(ctx()),mail=withNew(inbox,unreadNotes(r));await queue.current;rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance,clock,inbox:mail,competition,condition:r.condition},rev.current,labBuild);setCondition(r.condition);setInbox(mail);}
+  try{await new Promise(done=>setTimeout(done,30));const r=run(ctx()),mail=withNew(inbox,unreadNotes(r));await queue.current;rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance,clock,inbox:mail,competition,condition:r.condition},rev.current,labBuild);setCondition(r.condition);setInbox(mail);}
   catch(e){setFailure(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  }
- const agendaActions:AgendaActions={onRequest:(kind,slot,date)=>void agendaAction(x=>request(x,kind,slot,date)),onRespond:(id,accept)=>void agendaAction(x=>respond(x,id,accept)),onCancel:id=>void agendaAction(x=>cancel(x,id))};
+ const simulateVoluntary=async(run:(v:typeof import('../../lib/b3/voluntary'))=>(x:Ctx)=>Change)=>agendaAction(run(await import('../../lib/b3/voluntary')));
+ const agendaActions:AgendaActions={onRequest:(kind,slot,date)=>void agendaAction(x=>request(x,kind,slot,date)),onRespond:(id,accept)=>void agendaAction(x=>respond(x,id,accept)),onCancel:id=>void agendaAction(x=>cancel(x,id)),onPlay:(id,d)=>void simulateVoluntary(v=>x=>v.playMap(x,id,d)),onFinish:id=>void simulateVoluntary(v=>x=>v.finishSession(x,id))};
  async function wipe(){
   if(!confirmReset)return;
   try{await queue.current;await reset(db.current!);rev.current=0;setOrg(null);setMarket(null);setFinance(null);setClock(null);setInbox(null);setCompetition(null);setCondition(null);setProgress('');setDraft(emptyDraft());setNotice('Carreira apagada. Você pode criar uma nova organização.');setConfirmReset(false);}

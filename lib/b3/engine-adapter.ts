@@ -2,9 +2,9 @@ import {MECHANICS} from '../../src/content.ts';
 import {AGENTS} from '../../src/abilities.ts';
 import type {Agent} from '../../src/abilities.ts';
 import type {Attributes} from '../../src/rules.ts';
-import type {Profile,TeamPlan} from '../../src/tactical-types.ts';
+import type {Profile,TeamPlan,SimEvent} from '../../src/tactical-types.ts';
 import {deciderFor} from './overtime.ts';
-import {createMap} from '../../src/map.ts';
+import {createMap,attackingTeam} from '../../src/map.ts';
 import {advanceSession,automaticBuys} from '../game.ts';
 import type {Session} from '../game.ts';
 import type {Athlete} from './athletes.ts';
@@ -28,18 +28,27 @@ export function pickAgents(team:readonly Athlete[]):{agent:Agent;familiarity:num
   used.add(order[i]);return {agent:order[i] as Agent,familiarity:FAMILIARITY[i]};
  });
 }
-export function toProfiles(team:readonly Athlete[],side:'A'|'B',fatigue?:(id:string)=>number,trained?:(id:string,agent:string)=>number):Profile[]{
- const picks=pickAgents(team);
+/** Agents picked by the manager, following the roster order: each from the athlete's own three and never repeated. */
+export function chosenAgents(team:readonly Athlete[],chosen:readonly string[]):{agent:Agent;familiarity:number}[]{
+ if(chosen.length!==team.length||new Set(chosen).size!==chosen.length)throw new Error('Cada titular precisa de um agente diferente.');
+ return team.map((a,i)=>{const at=[a.main,a.second,a.third].indexOf(chosen[i]);if(at<0||!known(chosen[i]))throw new Error(`Agente fora do repertório de ${a.nick}.`);return {agent:chosen[i] as Agent,familiarity:FAMILIARITY[at]};});
+}
+export function toProfiles(team:readonly Athlete[],side:'A'|'B',fatigue?:(id:string)=>number,trained?:(id:string,agent:string)=>number,chosen?:readonly string[]):Profile[]{
+ const picks=chosen?chosenAgents(team,chosen):pickAgents(team);
  return team.map((a,i)=>({id:`${side}:${a.id}`,team:side,agent:picks[i].agent,role:ROLE[a.role],igl:a.igl,attrs:[...a.attrs] as Attributes,agentFamiliarity:Math.min(100,picks[i].familiarity+(trained?.(a.id,picks[i].agent)??0)),mapFamiliarity:50,morale:70,fatigue:fatigue?.(a.id)??10,weapon:a.role==='Main OP'?'precision' as const:'basic' as const,shield:0,charges:[false,false,false] as [boolean,boolean,boolean],ult:0}));
 }
 export interface MapOutcome {session:Session;scoreA:number;scoreB:number;winner:'A'|'B';rounds:number;}
 /** Plays one full map between two athlete lists. Deterministic for the same inputs. `plan` is called each round for each side. */
-export function simulateMap(a:readonly Athlete[],b:readonly Athlete[],o:{id:string;seed:number;initialAttack?:'A'|'B';plan:(side:'A'|'B',round:number)=>TeamPlan;fatigue?:(id:string)=>number;trained?:(id:string,agent:string)=>number}):MapOutcome{
- const profiles=[...toProfiles(a,'A',o.fatigue,o.trained),...toProfiles(b,'B',o.fatigue,o.trained)];
+export function simulateMap(a:readonly Athlete[],b:readonly Athlete[],o:{id:string;seed:number;initialAttack?:'A'|'B';plan:(side:'A'|'B',round:number)=>TeamPlan;fatigue?:(id:string)=>number;trained?:(id:string,agent:string)=>number;/** Agents of team A. */agentsA?:readonly string[];onRound?:(attacking:'A'|'B',winner:'A'|'B',events:readonly SimEvent[])=>void}):MapOutcome{
+ const profiles=[...toProfiles(a,'A',o.fatigue,o.trained,o.agentsA),...toProfiles(b,'B',o.fatigue,o.trained)];
  const names=Object.fromEntries([...a.map(x=>[`A:${x.id}`,x.nick]),...b.map(x=>[`B:${x.id}`,x.nick])]);
  const accounts=(t:'A'|'B')=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
  let s:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(accounts('A'),accounts('B'),o.initialAttack??'A',undefined,deciderFor(o.seed)),records:[]};
- while(s.state.phase!=='finished')s=advanceSession(s,{id:`${o.id}:round:${s.state.rounds}`,revision:s.state.rounds,buys:automaticBuys(s),plans:{A:o.plan('A',s.state.rounds),B:o.plan('B',s.state.rounds)}});
+ while(s.state.phase!=='finished'){
+  const attacking=attackingTeam(s.state);
+  s=advanceSession(s,{id:`${o.id}:round:${s.state.rounds}`,revision:s.state.rounds,buys:automaticBuys(s),plans:{A:o.plan('A',s.state.rounds),B:o.plan('B',s.state.rounds)}});
+  if(o.onRound){const r=s.records[s.records.length-1].result;o.onRound(attacking,r.winner as 'A'|'B',r.events as SimEvent[]);}
+ }
  const sc=s.state.score as unknown as Record<'A'|'B',number>;
  return {session:s,scoreA:sc.A,scoreB:sc.B,winner:s.state.winner as 'A'|'B',rounds:s.state.rounds};
 }

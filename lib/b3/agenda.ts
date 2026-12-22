@@ -1,7 +1,7 @@
 /**
  * INC-09B.0 / 09B.1 · Scrim & Friendly agenda: AI management profiles, the three-day plan (SC-14), opportunities,
  * invitations, answers, reservations and cancellations. Pure and deterministic: the same save always gives the same
- * offers and answers, so reloading never re-rolls anything. Matches themselves arrive in 09B.2.
+ * offers and answers, so reloading never re-rolls anything. Simulated matches are in voluntary.ts (09B.2).
  */
 import {sha256} from '../../src/hash.ts';
 import {ATHLETES,CATALOG} from './catalog.ts';
@@ -40,11 +40,21 @@ export const PROFILES:Record<ProfileId,Manager>={
 export const PROFILE_OF:Record<string,ProfileId>={'N-T3-01':'A','N-T3-02':'B','N-T3-03':'C','N-T3-04':'D','N-T3-05':'A','N-T3-06':'B','S-T3-01':'C','S-T3-02':'D','S-T3-03':'A','S-T3-04':'B','S-T3-05':'C','S-T3-06':'D'};
 
 /* ---------------- State ---------------- */
-export type Status='recebido'|'confirmado'|'recusado'|'cancelado'|'expirado'|'encerrado'|'concluido';
+export type Status='recebido'|'confirmado'|'recusado'|'cancelado'|'expirado'|'encerrado'|'iniciado'|'parcial'|'concluido';
 export interface Invite {id:string;kind:Kind;slot:string;from:'manager'|'rival';created:number;date:number;status:Status;closed?:number;reason?:string;}
 export interface Offers {day:number;scrim:string[];amistoso:string[];}
-export interface Agenda {invites:Invite[];offers:Offers|null;}
-export const emptyAgenda=():Agenda=>({invites:[],offers:null});
+/** INC-09B.2: what the manager asks of the team in one simulated Scrim map (SC-07). */
+export type Directive={mode:'equilibrado'|'ofensivo'|'defensivo'}|{mode:'especifica';attack:string;defense:string}|{mode:'composicao';agents:string[]};
+export interface PlayerLine {id:string;team:'A'|'B';k:number;d:number;}
+/** One simulated map. Team A is always the manager's. `attack`/`defense` are the manager's rounds won and lost on each side. */
+export interface VMap {no:number;seed:number;attacker:'A'|'B';a:number;b:number;directive:Directive|null;attack:[number,number];defense:[number,number];players:PlayerLine[];points:number;}
+export interface MatchRecord {id:string;mechanics:string;engine:string;repertory:string;maps:VMap[];}
+export const MAPS:Record<Kind,number>={scrim:3,amistoso:1};
+export interface Agenda {invites:Invite[];offers:Offers|null;matches:MatchRecord[];}
+export const emptyAgenda=():Agenda=>({invites:[],offers:null,matches:[]});
+/** Statuses that keep a pair and a date taken. */
+const TAKEN:readonly Status[]=['confirmado','iniciado','parcial','concluido'];
+const HELD:readonly Status[]=['iniciado','parcial','concluido'];
 
 export interface Ctx {condition:Condition;day:number;competition:Competition;mine:string;roster:readonly string[];salt:string;}
 export interface Note {id:string;day:number;kind:'agenda';title:string;body:string;}
@@ -109,16 +119,17 @@ export function dateProblem(x:Ctx,kind:Kind,slot:string,date:number,skip?:string
  if(date<x.day||date>=x.day+HORIZON||date>=DAYS)return 'Fora da janela de agendamento.';
  if(date<TRAIN_FROM)return 'As atividades começam em 04/01.';
  if(officialFor(x,x.mine,date)||officialFor(x,slot,date))return 'Data reservada a competição oficial.';
- const booked=live(x).filter(i=>i.id!==skip),today=booked.filter(i=>i.date===date);
- if(date===x.day&&x.condition.lock?.day===date)return 'Sua equipe já fez a atividade de hoje.';
+ const today=x.condition.agenda.invites.filter(i=>TAKEN.includes(i.status)&&i.id!==skip&&i.date===date),lock=x.condition.lock;
+ // A second Amistoso on the same day is allowed; any other activity already done closes the day.
+ if(date===x.day&&lock?.day===date&&!(kind==='amistoso'&&lock.kind==='amistoso'))return 'Sua equipe já fez a atividade de hoje.';
  if(today.some(i=>i.kind!==kind))return 'Sua agenda já tem outra categoria nessa data.';
  if(today.filter(i=>i.kind===kind).length>=(kind==='scrim'?1:FRIENDLIES_PER_DAY))return 'Sua agenda está completa nessa data.';
  if(today.some(i=>i.slot===slot))return 'Já existe compromisso com este rival nessa data.';
- const mineBooked=today.reduce((n,i)=>n+COST[i.kind],0);
+ const mineBooked=today.filter(i=>i.status==='confirmado').reduce((n,i)=>n+COST[i.kind],0);
  if(projected(x,x.mine,date,skip)-mineBooked<=NEEDS_ABOVE[kind])return 'Sua equipe não terá energia suficiente.';
  if(projected(x,slot,date,skip)<=NEEDS_ABOVE[kind])return 'O rival não está disponível nessa data.';
  const same=x.condition.agenda.invites.filter(i=>i.slot===slot&&i.kind===kind&&i.id!==skip);
- if(same.some(i=>(i.status==='concluido'||i.status==='confirmado')&&Math.abs(date-i.date)<INTERVAL[kind]))return 'Intervalo de repetição contra este rival.';
+ if(same.some(i=>TAKEN.includes(i.status)&&Math.abs(date-i.date)<INTERVAL[kind]))return 'Intervalo de repetição contra este rival.';
  if(same.some(i=>i.status==='cancelado'&&i.date===date))return 'Esta data com o rival foi cancelada.';
  return null;
 }
@@ -137,7 +148,7 @@ export type Level='Neutro'|'Cordial'|'Parceiro de treino';
 /** One point per completed activity (a Scrim session is one), at most one per pair every seven days. */
 export function relationPoints(a:Agenda,slot:string):number{
  let points=0,last=-7;
- for(const d of a.invites.filter(i=>i.slot===slot&&i.status==='concluido').map(i=>i.date).sort((p,q)=>p-q))if(d-last>=7){points++;last=d;}
+ for(const d of a.invites.filter(i=>i.slot===slot&&(i.status==='concluido'||i.status==='parcial')).map(i=>i.date).sort((p,q)=>p-q))if(d-last>=7){points++;last=d;}
  return points;
 }
 export const levelOf=(points:number):Level=>points>=5?'Parceiro de treino':points>=2?'Cordial':'Neutro';
@@ -150,7 +161,7 @@ const form=(c:Competition,slot:string)=>{const r=[...c.results,...c.cup].filter(
  * The list ignores today's invitations, so answers never bring in a new name. No rival is invented when it is empty.
  */
 export function offersFor(x:Ctx,kind:Kind):string[]{
- const before={...x,condition:{...x.condition,agenda:{offers:null,invites:x.condition.agenda.invites.filter(i=>i.created<x.day)}}};
+ const before={...x,condition:{...x.condition,agenda:{...x.condition.agenda,offers:null,invites:x.condition.agenda.invites.filter(i=>i.created<x.day)}}};
  const mine=squadOvr(before,x.mine);
  const scored=FOUNDERS.filter(f=>f.slot!==x.mine).map(f=>{
   const dates=datesFor({...before,condition:{...before.condition,lock:null}},kind,f.slot);
@@ -190,7 +201,7 @@ export function request(x:Ctx,kind:Kind,slot:string,date:number):Change&{accepte
  const problem=requestProblem(x,kind,slot)??dateProblem(x,kind,slot,date);if(problem)throw new Error(problem);
  const accepted=hash(`answer:${x.salt}:${x.day}:${kind}:${slot}:${date}`)%100<acceptance(x,kind,slot,date);
  const invite:Invite={id:idOf(x.day,kind,slot,date),kind,slot,from:'manager',created:x.day,date,status:accepted?'confirmado':'recusado',...(accepted?{}:{closed:x.day})};
- const condition=withAgenda(x,{offers,invites:[...x.condition.agenda.invites,invite]});
+ const condition=withAgenda(x,{...x.condition.agenda,offers,invites:[...x.condition.agenda.invites,invite]});
  return {accepted,condition,notes:[note(x,`ag:${invite.id}`,accepted?`${KIND_LABEL[kind]} confirmado`:`Pedido de ${KIND_LABEL[kind]} recusado`,accepted?`${label(invite)}. A reserva não bloqueia sua agenda até a atividade começar.`:`${nameOf(slot)} não aceitou o pedido para ${dm(date)}. A recusa não tem custo.`)]};
 }
 function settle(x:Ctx,id:string,status:Status,reason?:string):Condition{
@@ -212,14 +223,15 @@ export function cancel(x:Ctx,id:string,reason='Cancelado pelo manager.'):Change{
 export const bookedOn=(c:Condition,day:number)=>c.agenda.invites.filter(i=>i.status==='confirmado'&&i.date===day);
 
 /* ---------------- Day turn ---------------- */
-/** Before the night: matches are not playable yet (09B.2), so today's reservations end without cost. */
+/** Before the night: a session left in the middle ends as partial; a reservation never played ends without cost. */
 export function endDay(x:Ctx):Change{
  let condition=x.condition;const notes:Note[]=[];
  for(const i of condition.agenda.invites){
   if(i.status==='recebido')condition=settle({...x,condition},i.id,'expirado');
+  if(i.status==='iniciado'&&i.date<=x.day)condition=settle({...x,condition},i.id,'parcial','Encerrada no fim do dia.');
   if(i.status==='confirmado'&&i.date<=x.day){
-   condition=settle({...x,condition},i.id,'encerrado','A execução das partidas ainda não está disponível.');
-   notes.push(note(x,`end:${i.id}`,`Reserva de ${KIND_LABEL[i.kind]} encerrada`,`${label(i)}: a execução das partidas chega no próximo pacote. Sem custo de energia, XP ou créditos.`));
+   condition=settle({...x,condition},i.id,'encerrado','Não disputada.');
+   notes.push(note(x,`end:${i.id}`,`Reserva de ${KIND_LABEL[i.kind]} encerrada`,`${label(i)}: a partida não foi disputada. Sem custo de energia, XP ou créditos.`));
   }
  }
  return {condition,notes};
@@ -240,7 +252,7 @@ export function startDay(x:Ctx):Change{
  const offers={day:now.day,scrim:offersFor(now,'scrim'),amistoso:offersFor(now,'amistoso')};
  let invites=now.condition.agenda.invites;
  for(const kind of KINDS){
-  const free={...now,condition:{...now.condition,lock:null,agenda:{offers,invites}}};
+  const free={...now,condition:{...now.condition,lock:null,agenda:{...now.condition.agenda,offers,invites}}};
   const found=FOUNDERS.filter(f=>f.slot!==now.mine&&!requestProblem(free,kind,f.slot)).flatMap(f=>{
    const window=plan(free,f.slot).find(d=>d.intent===kind&&!d.confirmed&&!dateProblem(free,kind,f.slot,d.date));
    return window?[{slot:f.slot as string,date:window.date,order:hash(`invite:${now.salt}:${now.day}:${kind}:${f.slot}`)}]:[];
@@ -251,16 +263,24 @@ export function startDay(x:Ctx):Change{
   invites=[...invites,invite];
   notes.push(note(now,`ag:${invite.id}`,`Convite de ${KIND_LABEL[kind]}: ${nameOf(found.slot)}`,`${nameOf(found.slot)} propõe ${KIND_LABEL[kind]} em ${dm(found.date)}. Responda hoje; recusar não tem custo.`));
  }
- return {condition:{...now.condition,agenda:{offers,invites}},notes};
+ return {condition:{...now.condition,agenda:{...now.condition.agenda,offers,invites}},notes};
 }
 
 /* ---------------- Integrity ---------------- */
-const STATUSES=['recebido','confirmado','recusado','cancelado','expirado','encerrado','concluido'];
+const STATUSES=['recebido','confirmado','recusado','cancelado','expirado','encerrado','iniciado','parcial','concluido'];
 export function agendaProblem(a:any,day:number):string|null{
  if(!a||typeof a!=='object'||!Array.isArray(a.invites))return 'Agenda de atividades inválida.';
  const slot=(s:unknown)=>FOUNDERS.some(f=>f.slot===s),int=(n:unknown)=>Number.isInteger(n)&&(n as number)>=1;
  for(const i of a.invites)if(!i||typeof i.id!=='string'||!KINDS.includes(i.kind)||!slot(i.slot)||(i.from!=='manager'&&i.from!=='rival')||!int(i.created)||i.created>day||!int(i.date)||i.date<i.created||i.date>=i.created+HORIZON||!STATUSES.includes(i.status))return 'Convite inválido.';
  if(new Set(a.invites.map((i:Invite)=>i.id)).size!==a.invites.length)return 'Convite repetido.';
+ if(!Array.isArray(a.matches))return 'Partidas de treino inválidas.';
+ const count=(n:unknown)=>Number.isInteger(n)&&(n as number)>=0,pair=(p:any)=>Array.isArray(p)&&p.length===2&&p.every(count);
+ for(const m of a.matches){
+  const i=m&&a.invites.find((v:Invite)=>v.id===m.id);
+  if(!i||!HELD.includes(i.status)||typeof m.mechanics!=='string'||typeof m.engine!=='string'||typeof m.repertory!=='string'||!Array.isArray(m.maps)||!m.maps.length||m.maps.length>MAPS[i.kind as Kind]||(i.status==='concluido'&&m.maps.length!==MAPS[i.kind as Kind])
+   ||m.maps.some((r:any,n:number)=>!r||r.no!==n+1||!count(r.a)||!count(r.b)||r.a===r.b||!pair(r.attack)||!pair(r.defense)||r.attack[0]+r.defense[0]!==r.a||r.attack[1]+r.defense[1]!==r.b||!count(r.points)||!Array.isArray(r.players)||r.players.length!==10||r.players.some((p:any)=>!p||!ATHLETES.has(p.id)||!count(p.k)||!count(p.d))))return 'Partida de treino inválida.';
+ }
+ if(new Set(a.matches.map((m:MatchRecord)=>m.id)).size!==a.matches.length||a.invites.some((i:Invite)=>HELD.includes(i.status)&&i.status!=='concluido'&&!a.matches.some((m:MatchRecord)=>m.id===i.id)))return 'Partida de treino sem registro.';
  const o=a.offers;
  if(o!==null&&(!o||!int(o.day)||o.day>day||![o.scrim,o.amistoso].every((l:unknown)=>Array.isArray(l)&&l.length<=OFFERS&&l.every(slot))))return 'Oportunidades inválidas.';
  return null;

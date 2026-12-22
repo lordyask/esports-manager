@@ -34,10 +34,12 @@ function aiActivity(c:Condition,day:number,slot:string,ids:readonly string[],sal
 export function settleNight(condition:Condition,day:number,competition:Competition,mine:string,roster:readonly string[],salt=''):Condition{
  const played=new Set([...competition.results,...competition.cup].filter(r=>r.day===day).flatMap(r=>[r.a,r.b]));
  let now=condition;
+ // Scrim and Amistoso partners already had their activity of the day.
+ const trained=new Set(condition.agenda.invites.filter(i=>i.date===day&&(i.status==='concluido'||i.status==='parcial'||i.status==='iniciado')).map(i=>i.slot));
  const clubs=FOUNDERS.map(f=>{
   const athletes=f.slot===mine?roster:CATALOG.clubs[f.slot]??[];
   let rest=false;
-  if(!played.has(f.slot)){
+  if(!played.has(f.slot)&&!trained.has(f.slot)){
    if(f.slot===mine)rest=condition.lock?.day===day&&condition.lock.kind==='rest';
    else{const x=aiActivity(now,day,f.slot,athletes,salt);now=x.condition;rest=x.rest;}
   }

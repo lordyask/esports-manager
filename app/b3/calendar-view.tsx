@@ -16,9 +16,9 @@ const payment=(finance:Finance|null,day:number)=>{
 const tag=(e:CalEvent)=>e.official==='all'?'Série oficial':e.official==='qualified'?'Oficial · classificados':e.optional?'Opcional':'';
 
 /** Calendar Hub (Umbra 07). Real calendar data and the manager's real payment schedule; nothing here is simulated. */
-const ANSWER:Record<string,string>={confirmado:'Convite aceito.',recusado:'Convite recusado.',cancelado:'Reserva cancelada.',expirado:'Convite expirado.',encerrado:'Reserva encerrada.',concluido:'Concluído.'};
+const ANSWER:Record<string,string>={confirmado:'Convite aceito.',recusado:'Convite recusado.',cancelado:'Reserva cancelada.',expirado:'Convite expirado.',encerrado:'Reserva encerrada.',iniciado:'Em andamento.',parcial:'Sessão parcial.',concluido:'Concluído.'};
 export function CalendarView({clock,finance,invites}:{clock:Clock;finance:Finance|null;invites:readonly Invite[]}){
- const reserved=(d:number)=>invites.filter(i=>i.status==='confirmado'&&i.date===d);
+ const reserved=(d:number)=>invites.filter(i=>(i.status==='confirmado'||i.status==='iniciado')&&i.date===d);
  const [page,setPage]=useState(Math.floor((clock.day-1)/28));
  const [sel,setSel]=useState(clock.day);
  const pages=Math.ceil(DAYS/28),from=page*28+1,to=Math.min(DAYS,from+27);

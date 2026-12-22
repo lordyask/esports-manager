@@ -63,10 +63,11 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
  const TODAY=clock.day,block=blocker(clock,competition),ended=TODAY>=SEASON_DAYS,n=unread(inbox);
  /** A reservation today never disappears silently: starting something else or advancing asks first. */
  const [pending,setPending]=useState<{text:string;ok:string;run:()=>void}|null>(null);
- const booked=bookedOn(condition,TODAY),bookedText=booked.map(i=>`${KIND_LABEL[i.kind]} contra ${clubName(i.slot)}`).join(', ');
+ const booked=bookedOn(condition,TODAY),started=condition.agenda.invites.filter(i=>i.status==='iniciado'&&i.date===TODAY),bookedText=booked.map(i=>`${KIND_LABEL[i.kind]} contra ${clubName(i.slot)}`).join(', ');
  const guard=(run:()=>void)=>{if(!booked.length)return run();setPending({text:`Você tem ${bookedText} confirmado para hoje. Iniciar outra atividade cancela a reserva, sem custo.`,ok:'Cancelar reserva e continuar',run});};
- const advance=()=>{if(!booked.length)return onAdvance();setPending({text:`Você tem ${bookedText} confirmado para hoje. As partidas chegam no próximo pacote: ao avançar, a reserva é encerrada sem custo.`,ok:'Avançar mesmo assim',run:onAdvance});};
- const go=(t:Tab)=>{setInboxOpen(false);setCompOpen(false);setFinView('hub');setTab(t);};
+ const advance=()=>{if(!booked.length&&!started.length)return onAdvance();setPending({text:[booked.length?`Você ainda não disputou: ${bookedText}. Ao avançar, a reserva é encerrada sem custo.`:'',started.length?'A Scrim em andamento será encerrada como parcial.':''].filter(Boolean).join(' '),ok:'Avançar mesmo assim',run:onAdvance});};
+ const [openMode,setOpenMode]=useState<Kind|null>(null),todayMatch=[...started,...booked][0];
+ const go=(t:Tab)=>{setInboxOpen(false);setCompOpen(false);setFinView('hub');setOpenMode(null);setTab(t);};
  const myId=replacedSlot(org.conference),nameOf=(id:string)=>id===myId?org.name:FOUNDERS.find(f=>f.slot===id)?.name??id;
  const done=played(competition),openToday=scheduleOn(TODAY,competition).filter(f=>!done.has(f.id));
  const nextFx=nextFor(myId,TODAY,competition),opponent=nextFx?(nextFx.a===myId?nextFx.b:nextFx.a):null,simPending=!!block&&openToday.length>0;
@@ -115,6 +116,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
   <div className="u-main" id="conteudo">
    {failure&&<p className="b3-err" role="alert">{failure}</p>}
    {block&&<div className="u-glass u-block" role="status"><b>Partida oficial pendente</b><span>{block.title} · {dm(block.day)}. {simPending?'Use "Simular rodada (provisório)" no cartão Próxima partida. A partida jogada pelo manager ainda não está disponível.':'O relógio fica parado aqui até o próximo incremento.'}</span></div>}
+   {todayMatch&&tab==='central'&&!compOpen&&!inboxOpen&&<div className="u-glass u-block" role="status"><b>Partida de hoje</b><span>{KIND_LABEL[todayMatch.kind]} contra {clubName(todayMatch.slot)}</span><button className="u-btn u-primary" onClick={()=>{go('treinamento');setOpenMode(todayMatch.kind);}}>Ir para a partida →</button></div>}
    {progress&&<p className="u-sub" role="status">{progress}</p>}
    {pending&&<div className="u-modal" role="alertdialog" aria-modal="true" aria-label="Reserva confirmada para hoje"><div className="u-glass"><p>{pending.text}</p><div className="u-actions"><button className="u-btn u-primary" onClick={()=>{const run=pending.run;setPending(null);run();}}>{pending.ok}</button><button className="u-btn" autoFocus onClick={()=>setPending(null)}>Voltar</button></div></div></div>}
    {compOpen&&<Competitions org={org} roster={roster} clock={clock} competition={competition} onClose={()=>setCompOpen(false)}/>}
@@ -160,7 +162,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
     <section className="u-glass u-train" aria-labelledby="u-tr-t">
      <div className="u-rowb"><h2 id="u-tr-t" className="u-h">Treinamento</h2></div>
      <div className="u-ring" role="img" aria-label={`Energia média do elenco: ${energy} de 100`}><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="#221C38" strokeWidth="8"/><circle cx="75" cy="75" r="64" fill="none" stroke={energy<60?'#F59E0B':'#8B5CF6'} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${energy*4.02} 402`} transform="rotate(-90 75 75)"/></svg><b>{energy}</b></div>
-     <div className="u-sub u-center">Energia média do elenco{resting?condition.lock?.kind==='rest'?' · descanso marcado hoje':condition.lock?.kind==='ranked'?' · Ranked jogada hoje':' · treino feito hoje':''}</div>
+     <div className="u-sub u-center">Energia média do elenco{resting?condition.lock?.kind==='rest'?' · descanso marcado hoje':condition.lock?.kind==='ranked'?' · Ranked jogada hoje':condition.lock?.kind==='scrim'?' · Scrim disputada hoje':condition.lock?.kind==='amistoso'?' · Amistoso disputado hoje':' · treino feito hoje':''}</div>
      <button className="u-btn u-primary" onClick={()=>go('treinamento')}>Ver Centro de treinamento →</button>
     </section>
 
@@ -176,7 +178,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
    {tab==='elenco'&&<><div className="u-glass u-bar-info"><h1 className="u-h1">Meu elenco</h1><span>5 atletas · Folha mensal <b>{fmt(payroll)} cr</b> · Idade média <b>{(ath.reduce((n,a)=>n+a.age,0)/(ath.length||1)).toFixed(0)} anos</b></span></div><Roster ids={roster} view={a=>effective(a,condition)}/></>}
    {tab==='financas'&&!compOpen&&<FinancialHub finance={finance} org={org} day={TODAY} view={finView} onView={setFinView} onCalendar={()=>go('calendario')}/>}
    {tab==='calendario'&&<CalendarView clock={clock} finance={finance} invites={condition.agenda.invites}/>}
-   {tab==='treinamento'&&<Training ath={ath} base={base} condition={condition} day={TODAY} restBlock={restBlock} trainBlock={trainBlock} onRest={()=>guard(onRest)} onTrain={c=>guard(()=>onTrain(c))} busy={busy} agenda={(kind:Kind,back:()=>void)=><AgendaScreen kind={kind} x={{condition,day:TODAY,competition,mine:myId,roster,salt:`${org.name}|${org.tag}`}} busy={busy} onBack={back} {...agenda}/>} ranked={back=><Ranked roster={roster} condition={condition} day={TODAY} table={nexusTable} block={rankedBlock} onPlay={()=>guard(onRanked)} onBack={back} busy={busy}/>}/>}
+   {tab==='treinamento'&&<Training start={openMode} ath={ath} base={base} condition={condition} day={TODAY} restBlock={restBlock} trainBlock={trainBlock} onRest={()=>guard(onRest)} onTrain={c=>guard(()=>onTrain(c))} busy={busy} agenda={(kind:Kind,back:()=>void)=><AgendaScreen kind={kind} x={{condition,day:TODAY,competition,mine:myId,roster,salt:`${org.name}|${org.tag}`}} busy={busy} onBack={back} {...agenda}/>} ranked={back=><Ranked roster={roster} condition={condition} day={TODAY} table={nexusTable} block={rankedBlock} onPlay={()=>guard(onRanked)} onBack={back} busy={busy}/>}/>}
    {tab==='mercado'&&<MarketHub/>}
    {tab==='staff'&&<StaffHub/>}
    <div className="u-foot">{reset}</div>

@@ -76,7 +76,7 @@ test('save 17: round trip, schema 14 starts unclassified, tampered NP is refused
  // the founding market keeps ids free, so the roster under test is a free-agent five
  const free=CATALOG.free.slice(0,5);
  const data={...emptyData(),organization:org,market:{...newMarket(),roster:free},finance:openFinance(free.map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)}))),...newProgress(org)};
- assert.equal(SAVE_SCHEMA,17);assert.equal(athletes.length,5);
+ assert.equal(SAVE_SCHEMA,18);assert.equal(athletes.length,5);
  assert.deepEqual(decodeSave(encodeSave(data,'t')).data.condition,data.condition);
  const {nexus,ai,...rest}=data.condition!;
  const old={...data,condition:rest};

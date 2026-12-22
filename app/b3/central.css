@@ -244,3 +244,17 @@
 }
 @media(max-width:759px){.u-fin .u-link{font-size:12px;letter-spacing:-.01em}}
 @media(max-width:359px){.u-head .u-chip small{display:none}.u-head .u-chip{padding:6px 7px}.u-head .u-season i{font-size:9px}.u-head .u-btn{padding:0 8px}}
+
+/* INC-09B.2 · partida simulada e relatório */
+.u-play,.u-report{border:1px solid #221c38;background:#120f1f;border-radius:14px;padding:14px;margin:0 0 12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.u-play .u-sub,.u-play small,.u-report .u-sub{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.u-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.u-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.u-field select{min-height:44px;border-radius:10px;border:1px solid #221c38;background:#0b0914;color:var(--text);padding:0 8px;font-size:13px;width:100%}
+.u-report{display:block}.u-report summary{cursor:pointer;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;min-height:32px;align-items:center}
+.u-report summary span{font-size:13px;color:var(--accent-text)}
+.u-report>.u-sub{margin:8px 0}
+.u-map{border-top:1px solid #221c38;padding:10px 0 0;margin-top:10px}.u-map h3{margin:0 0 4px;font-size:14px}
+.u-kds{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:8px}
+.u-kd{width:100%;border-collapse:collapse;font-size:12px}.u-kd caption{text-align:left;color:var(--accent-text);padding-bottom:4px}
+.u-kd th,.u-kd td{padding:4px 6px;border-bottom:1px solid #1c1730;text-align:right}.u-kd th:first-child{text-align:left}.u-kd thead th{color:var(--muted);font-weight:400}

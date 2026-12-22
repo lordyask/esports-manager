@@ -127,7 +127,7 @@ test('a full season of day turns keeps the agenda valid; invitations arrive and 
 test('save 17: the agenda survives a round trip and schema 16 migrates to an empty one',()=>{
  const org=confirmOrganization({...emptyDraft(),step:'review',conference:'north',country:'us',name:'Black Lynx',tag:'BLX'}),five=CATALOG.free.slice(0,5);
  const data={...emptyData(),organization:org,market:{...newMarket(),roster:five},finance:openFinance(five.map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)}))),...newProgress(org)};
- assert.equal(SAVE_SCHEMA,17);
+ assert.equal(SAVE_SCHEMA,18);
  const {agenda,...rest}=data.condition!,old={...data,condition:rest};
  assert.deepEqual(decodeSave(JSON.stringify({format:'ttt-save',schema:16,build:'t',digest:sha256(JSON.stringify(old)),data:old})).data.condition!.agenda,agenda);
  const bad={...data,condition:{...data.condition!,agenda:{offers:null,invites:[{id:'x',kind:'scrim',slot:'nope',from:'manager',created:1,date:1,status:'confirmado'}]}}};

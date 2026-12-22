@@ -27,7 +27,7 @@ export const MATCH_XP_PERCENT=20;
 
 export interface Mastery {up:number;xp:number;}
 export interface Vital {energy:number;xp:number[];up:number[];agents:Record<string,Mastery>;}
-export type Activity='rest'|'attributes'|'agents'|'ranked';
+export type Activity='rest'|'attributes'|'agents'|'ranked'|'scrim'|'amistoso';
 export interface Lock {day:number;kind:Activity;}
 /** One activity chosen by the manager. `points` = attribute or familiarity points the squad won in it. */
 export interface Entry {day:number;kind:Activity;points:number;attribute?:number;agents?:string[];delta?:number;}
@@ -106,7 +106,7 @@ export function closeDay(c:Condition,clubs:readonly Club[]):Condition{
  for(const club of clubs)for(const id of club.athletes){const v=out[id];if(v)out[id]={...v,energy:Math.min(ENERGY_MAX,v.energy+(club.rest?REST:NIGHT))};}
  return {...c,athletes:out,lock:null};
 }
-const KINDS=['rest','attributes','agents','ranked'];
+const KINDS=['rest','attributes','agents','ranked','scrim','amistoso'];
 /** Save-integrity check. */
 export function conditionProblem(c:any,day:number,known:(id:string)=>boolean):string|null{
  if(!c||typeof c!=='object'||c.rules!==CORE_RULES||!c.athletes||typeof c.athletes!=='object')return 'Condição do elenco inválida.';
