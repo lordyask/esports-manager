@@ -1,13 +1,16 @@
 /**
- * INC-08A — Training Core, first slice: energy, daily close, rest and XP from official series.
+ * Training Core (INC-08A/08B): energy, daily close, rest, XP from official series and the collective training sessions.
  * Pure rules. The catalog is never changed: a career stores only what is different from it
  * (energy, XP in progress and attribute points won). The engine is not changed either — it already
  * reads `fatigue` and `attrs` from the profile.
  */
 import type {Athlete} from './athletes.ts';
+import {agentCost} from '../development.ts';
 
 export const CORE_RULES='core-v1';
 export const ENERGY_MAX=100,NIGHT=8,REST=26,MATCH_MAP=10,AI_REST_BELOW=60;
+/** A collective session costs 14 energy. Training opens after the foundation days (01–03/01) and stops if any starter is at 30 or less. */
+export const SESSION_ENERGY=14,AGENT_XP=50,TRAIN_FROM=4,TRAIN_MIN_ABOVE=30;
 /** The engine only penalizes fatigue above 40, that is, energy below 60. */
 export const TIRED_BELOW=60;
 /** XP is stored in hundredths so every distribution is exact. */
@@ -17,11 +20,16 @@ export const XP_MAPS_PER_SERIES=3;
 export const MATCH_SHARE:readonly (readonly [number,number])[]=[[2,40],[3,30],[4,20],[5,10]];
 export const MATCH_XP_PERCENT=20;
 
-export interface Vital {energy:number;xp:number[];up:number[];}
-export interface Lock {day:number;kind:'rest';}
-export interface Condition {rules:typeof CORE_RULES;athletes:Record<string,Vital>;lock:Lock|null;}
-export const emptyCondition=():Condition=>({rules:CORE_RULES,athletes:{},lock:null});
-const fresh=():Vital=>({energy:ENERGY_MAX,xp:Array(8).fill(0),up:Array(8).fill(0)});
+export interface Mastery {up:number;xp:number;}
+export interface Vital {energy:number;xp:number[];up:number[];agents:Record<string,Mastery>;}
+export type Activity='rest'|'attributes'|'agents';
+export interface Lock {day:number;kind:Activity;}
+/** One activity chosen by the manager. `points` = attribute or familiarity points the squad won in it. */
+export interface Entry {day:number;kind:Activity;points:number;attribute?:number;agents?:string[];}
+export interface Condition {rules:typeof CORE_RULES;athletes:Record<string,Vital>;lock:Lock|null;history:Entry[];}
+export const emptyCondition=():Condition=>({rules:CORE_RULES,athletes:{},lock:null,history:[]});
+const fresh=():Vital=>({energy:ENERGY_MAX,xp:Array(8).fill(0),up:Array(8).fill(0),agents:{}});
+export const masteryOf=(c:Condition,id:string,agent:string):Mastery=>c.athletes[id]?.agents[agent]??{up:0,xp:0};
 export const vital=(c:Condition,id:string):Vital=>c.athletes[id]??fresh();
 export const energyOf=(c:Condition,id:string)=>c.athletes[id]?.energy??ENERGY_MAX;
 export const fatigueOf=(energy:number)=>ENERGY_MAX-energy;
@@ -66,25 +74,40 @@ export function spendMap(c:Condition,team:readonly Athlete[]):Condition{
 export function rewardSeries(c:Condition,team:readonly Athlete[],maps:number):Condition{
  return team.reduce((out,a)=>put(out,a.id,addXp(a,vital(out,a.id),matchGain(a,maps))),c);
 }
-export interface Club {id:string;athletes:readonly string[];played:boolean;manager:boolean;}
-/**
- * End of day `day`: everyone recovers overnight (+8). A rest day gives +26 instead. The manager rests only by
- * choosing it; AI clubs rest on a day without a series when any starter is under 60.
- */
-export function closeDay(c:Condition,day:number,clubs:readonly Club[]):Condition{
+/** Agent familiarity: `base` is the founding value (85 main, 65 second, 45 third). XP in hundredths, cost by the current level. */
+export function addAgentXp(m:Mastery,base:number,units:number):Mastery{
+ let {up,xp}=m;
+ if(base+up>=100)return m;
+ xp+=units;
+ while(base+up<100&&xp>=agentCost(base+up)*UNIT){xp-=agentCost(base+up)*UNIT;up++;}
+ return {up,xp};
+}
+const tire=(v:Vital):Vital=>({...v,energy:Math.max(0,v.energy-SESSION_ENERGY)});
+/** Collective attribute session: every participant gets their base XP in the same attribute. */
+export function attributeSession(c:Condition,team:readonly Athlete[],attribute:number):Condition{
+ return team.reduce((out,a)=>put(out,a.id,tire(addXp(a,vital(out,a.id),[[attribute,baseXp(a.potential)*UNIT]]))),c);
+}
+export interface Study {athlete:Athlete;agent:string;base:number;}
+/** Collective agent session: each participant studies one of their three agents. */
+export function agentSession(c:Condition,studies:readonly Study[]):Condition{
+ return studies.reduce((out,{athlete,agent,base})=>{const v=vital(out,athlete.id);return put(out,athlete.id,tire({...v,agents:{...v.agents,[agent]:addAgentXp(v.agents[agent]??{up:0,xp:0},base,AGENT_XP*UNIT)}}));},c);
+}
+export interface Club {id:string;athletes:readonly string[];rest:boolean;}
+/** End of day: everyone recovers overnight (+8); a club that rested gets +26 instead. */
+export function closeDay(c:Condition,clubs:readonly Club[]):Condition{
  const out:Record<string,Vital>={...c.athletes};
- for(const club of clubs){
-  const rest=!club.played&&(club.manager?c.lock?.day===day&&c.lock.kind==='rest':club.athletes.some(id=>energyOf(c,id)<AI_REST_BELOW));
-  for(const id of club.athletes){const v=out[id];if(v)out[id]={...v,energy:Math.min(ENERGY_MAX,v.energy+(rest?REST:NIGHT))};}
- }
+ for(const club of clubs)for(const id of club.athletes){const v=out[id];if(v)out[id]={...v,energy:Math.min(ENERGY_MAX,v.energy+(club.rest?REST:NIGHT))};}
  return {...c,athletes:out,lock:null};
 }
+const KINDS=['rest','attributes','agents'];
 /** Save-integrity check. */
 export function conditionProblem(c:any,day:number,known:(id:string)=>boolean):string|null{
  if(!c||typeof c!=='object'||c.rules!==CORE_RULES||!c.athletes||typeof c.athletes!=='object')return 'Condição do elenco inválida.';
- const eight=(x:unknown)=>Array.isArray(x)&&x.length===8&&x.every(n=>Number.isInteger(n)&&n>=0);
+ const count=(n:unknown)=>Number.isInteger(n)&&(n as number)>=0,eight=(x:unknown)=>Array.isArray(x)&&x.length===8&&x.every(count);
  for(const [id,v] of Object.entries<any>(c.athletes))
-  if(!known(id)||!v||!Number.isInteger(v.energy)||v.energy<0||v.energy>ENERGY_MAX||!eight(v.xp)||!eight(v.up))return 'Condição de atleta inválida.';
- if(c.lock!==null&&(!c.lock||c.lock.kind!=='rest'||c.lock.day!==day))return 'Agenda do dia inválida.';
+  if(!known(id)||!v||!count(v.energy)||v.energy>ENERGY_MAX||!eight(v.xp)||!eight(v.up)||!v.agents||typeof v.agents!=='object'||Object.values<any>(v.agents).some(m=>!m||!count(m.up)||!count(m.xp)))return 'Condição de atleta inválida.';
+ if(c.lock!==null&&(!c.lock||!KINDS.includes(c.lock.kind)||c.lock.day!==day))return 'Agenda do dia inválida.';
+ if(!Array.isArray(c.history)||c.history.some((e:any)=>!e||!KINDS.includes(e.kind)||!count(e.points)||!count(e.day)||e.day<1||e.day>day))return 'Histórico de treino inválido.';
+ if(new Set(c.history.map((e:any)=>e.day)).size!==c.history.length)return 'Histórico de treino inválido.';
  return null;
 }

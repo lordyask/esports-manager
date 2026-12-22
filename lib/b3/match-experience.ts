@@ -82,10 +82,10 @@ export const ECONOMY_LABEL:Record<Economy,string>={eco:'Eco',semi:'Semi',full:'F
 
 /* ---------------- Match run ---------------- */
 export interface Run {session:Session;mine:Slot[];opp:Athlete[];oppId:string;done:boolean;score:{mine:number;opp:number};history:('V'|'D')[];stats:Record<string,Kda>;}
-const profile=(team:'A'|'B',s:Slot|{athlete:Athlete;agent:Agent;role:Role;captain:boolean},fatigue=10):Profile=>({id:`${team}:${s.athlete.id}`,team,agent:s.agent,role:ROLE[s.role],igl:s.captain,attrs:attributesOf(s.athlete),agentFamiliarity:familiarityOf(s.athlete,s.agent),mapFamiliarity:50,morale:70,fatigue,weapon:s.role==='Main OP'?'precision':'basic',shield:0,charges:[false,false,false],ult:0});
-export function createRun(o:{id:string;seed:number;mine:readonly Slot[];opp:readonly Athlete[];oppId:string;initialAttack?:'A'|'B';fatigue?:(id:string)=>number}):Run{
+const profile=(team:'A'|'B',s:Slot|{athlete:Athlete;agent:Agent;role:Role;captain:boolean},fatigue=10,trained=0):Profile=>({id:`${team}:${s.athlete.id}`,team,agent:s.agent,role:ROLE[s.role],igl:s.captain,attrs:attributesOf(s.athlete),agentFamiliarity:Math.min(100,familiarityOf(s.athlete,s.agent)+trained),mapFamiliarity:50,morale:70,fatigue,weapon:s.role==='Main OP'?'precision':'basic',shield:0,charges:[false,false,false],ult:0});
+export function createRun(o:{id:string;seed:number;mine:readonly Slot[];opp:readonly Athlete[];oppId:string;initialAttack?:'A'|'B';fatigue?:(id:string)=>number;trained?:(id:string,agent:string)=>number}):Run{
  const oppSlots=defaultSlots(o.opp);
- const profiles=[...o.mine.map(s=>profile('A',s,o.fatigue?.(s.athlete.id))),...oppSlots.map(s=>profile('B',s,o.fatigue?.(s.athlete.id)))];
+ const profiles=[...o.mine.map(s=>profile('A',s,o.fatigue?.(s.athlete.id),o.trained?.(s.athlete.id,s.agent))),...oppSlots.map(s=>profile('B',s,o.fatigue?.(s.athlete.id),o.trained?.(s.athlete.id,s.agent)))];
  const names=Object.fromEntries([...o.mine.map(s=>[`A:${s.athlete.id}`,s.athlete.nick]),...oppSlots.map(s=>[`B:${s.athlete.id}`,s.athlete.nick])]);
  const acc=(t:'A'|'B')=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
  const session:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(acc('A'),acc('B'),o.initialAttack??'A',undefined,deciderFor(o.seed)),records:[]};

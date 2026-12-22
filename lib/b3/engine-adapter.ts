@@ -28,14 +28,14 @@ export function pickAgents(team:readonly Athlete[]):{agent:Agent;familiarity:num
   used.add(order[i]);return {agent:order[i] as Agent,familiarity:FAMILIARITY[i]};
  });
 }
-export function toProfiles(team:readonly Athlete[],side:'A'|'B',fatigue?:(id:string)=>number):Profile[]{
+export function toProfiles(team:readonly Athlete[],side:'A'|'B',fatigue?:(id:string)=>number,trained?:(id:string,agent:string)=>number):Profile[]{
  const picks=pickAgents(team);
- return team.map((a,i)=>({id:`${side}:${a.id}`,team:side,agent:picks[i].agent,role:ROLE[a.role],igl:a.igl,attrs:[...a.attrs] as Attributes,agentFamiliarity:picks[i].familiarity,mapFamiliarity:50,morale:70,fatigue:fatigue?.(a.id)??10,weapon:a.role==='Main OP'?'precision' as const:'basic' as const,shield:0,charges:[false,false,false] as [boolean,boolean,boolean],ult:0}));
+ return team.map((a,i)=>({id:`${side}:${a.id}`,team:side,agent:picks[i].agent,role:ROLE[a.role],igl:a.igl,attrs:[...a.attrs] as Attributes,agentFamiliarity:Math.min(100,picks[i].familiarity+(trained?.(a.id,picks[i].agent)??0)),mapFamiliarity:50,morale:70,fatigue:fatigue?.(a.id)??10,weapon:a.role==='Main OP'?'precision' as const:'basic' as const,shield:0,charges:[false,false,false] as [boolean,boolean,boolean],ult:0}));
 }
 export interface MapOutcome {session:Session;scoreA:number;scoreB:number;winner:'A'|'B';rounds:number;}
 /** Plays one full map between two athlete lists. Deterministic for the same inputs. `plan` is called each round for each side. */
-export function simulateMap(a:readonly Athlete[],b:readonly Athlete[],o:{id:string;seed:number;initialAttack?:'A'|'B';plan:(side:'A'|'B',round:number)=>TeamPlan;fatigue?:(id:string)=>number}):MapOutcome{
- const profiles=[...toProfiles(a,'A',o.fatigue),...toProfiles(b,'B',o.fatigue)];
+export function simulateMap(a:readonly Athlete[],b:readonly Athlete[],o:{id:string;seed:number;initialAttack?:'A'|'B';plan:(side:'A'|'B',round:number)=>TeamPlan;fatigue?:(id:string)=>number;trained?:(id:string,agent:string)=>number}):MapOutcome{
+ const profiles=[...toProfiles(a,'A',o.fatigue,o.trained),...toProfiles(b,'B',o.fatigue,o.trained)];
  const names=Object.fromEntries([...a.map(x=>[`A:${x.id}`,x.nick]),...b.map(x=>[`B:${x.id}`,x.nick])]);
  const accounts=(t:'A'|'B')=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
  let s:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(accounts('A'),accounts('B'),o.initialAttack??'A',undefined,deciderFor(o.seed)),records:[]};

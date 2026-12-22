@@ -13,7 +13,8 @@ import {marketFor} from '../../lib/b3/market';
 import Emblem from './emblem';
 import {effective,energyOf} from '../../lib/b3/condition';
 import type {Condition} from '../../lib/b3/condition';
-import {restProblem} from '../../lib/b3/day';
+import {restProblem,trainProblem} from '../../lib/b3/day';
+import type {Choice} from '../../lib/b3/day';
 import Training from './training';
 import {CalendarView,Inbox} from './calendar-view';
 import {Competitions} from './competitions';
@@ -45,7 +46,7 @@ const fmt=(n:number)=>n.toLocaleString('pt-BR');
 const Icon=({d,size=22}:{d:string;size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
 const Soon=({children='Em desenvolvimento'}:{children?:string})=><span className="u-soon">{children}</span>;
 
-export default function Central({org,roster,finance,clock,inbox,competition,condition,onRest,onSimulate,progress,onAdvance,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;condition:Condition;onRest:()=>void;onSimulate:()=>void;progress:string;onAdvance:()=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
+export default function Central({org,roster,finance,clock,inbox,competition,condition,onRest,onTrain,onSimulate,progress,onAdvance,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;condition:Condition;onRest:()=>void;onTrain:(c:Choice)=>void;onSimulate:()=>void;progress:string;onAdvance:()=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
  const [tab,setTab]=useState<Tab>('central');
  const [inboxOpen,setInboxOpen]=useState(false);
  const [compOpen,setCompOpen]=useState(false);
@@ -70,6 +71,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
  const base=roster.map(id=>athleteById(id)).filter((a):a is NonNullable<typeof a>=>!!a),ath=base.map(a=>effective(a,condition));
  const energy=Math.round(ath.reduce((n,a)=>n+energyOf(condition,a.id),0)/(ath.length||1));
  const resting=condition.lock?.day===TODAY,restBlock=ended?'A First Journey chegou ao fim.':restProblem(condition,TODAY,competition,myId);
+ const trainBlock=ended?'A First Journey chegou ao fim.':trainProblem(condition,TODAY,competition,myId,roster);
  const payroll=finance?finance.contracts.reduce((n,c)=>n+c.salary,0):base.reduce((n,a)=>n+salaryOf(a),0);
  const balance=finance?finance.balance:ECONOMY.capital;
  const conf=CONFERENCES[org.conference],c=countryById(org.country)!;
@@ -140,7 +142,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
     <section className="u-glass u-train" aria-labelledby="u-tr-t">
      <div className="u-rowb"><h2 id="u-tr-t" className="u-h">Treinamento</h2></div>
      <div className="u-ring" role="img" aria-label={`Energia média do elenco: ${energy} de 100`}><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="#221C38" strokeWidth="8"/><circle cx="75" cy="75" r="64" fill="none" stroke={energy<60?'#F59E0B':'#8B5CF6'} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${energy*4.02} 402`} transform="rotate(-90 75 75)"/></svg><b>{energy}</b></div>
-     <div className="u-sub u-center">Energia média do elenco{resting?' · descanso marcado hoje':''}</div>
+     <div className="u-sub u-center">Energia média do elenco{resting?condition.lock?.kind==='rest'?' · descanso marcado hoje':' · treino feito hoje':''}</div>
      <button className="u-btn u-primary" onClick={()=>go('treinamento')}>Ver Centro de treinamento →</button>
     </section>
 
@@ -156,7 +158,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
    {tab==='elenco'&&<><div className="u-glass u-bar-info"><h1 className="u-h1">Meu elenco</h1><span>5 atletas · Folha mensal <b>{fmt(payroll)} cr</b> · Idade média <b>{(ath.reduce((n,a)=>n+a.age,0)/(ath.length||1)).toFixed(0)} anos</b></span></div><Roster ids={roster} view={a=>effective(a,condition)}/></>}
    {tab==='financas'&&<Finance finance={finance} org={org}/>}
    {tab==='calendario'&&<CalendarView clock={clock} finance={finance}/>}
-   {tab==='treinamento'&&<Training ath={ath} rivals={rivals.map(r=>r.name)} condition={condition} day={TODAY} restBlock={restBlock} onRest={onRest} busy={busy}/>}
+   {tab==='treinamento'&&<Training ath={ath} base={base} rivals={rivals.map(r=>r.name)} condition={condition} day={TODAY} restBlock={restBlock} trainBlock={trainBlock} onRest={onRest} onTrain={onTrain} busy={busy}/>}
    {tab==='mercado'&&<MarketHub/>}
    {tab==='staff'&&<StaffHub/>}
    <div className="u-foot">{reset}</div>
