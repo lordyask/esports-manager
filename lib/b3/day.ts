@@ -7,36 +7,39 @@ import {officialOn} from './calendar.ts';
 import {scheduleOn} from './circuit.ts';
 import {pickAgents} from './engine-adapter.ts';
 import {aiRanked} from './ascension.ts';
-import {emptyNexus} from './nexus.ts';
+import {PLACEMENT_OPPONENTS,emptyNexus} from './nexus.ts';
+import {draw} from './agenda.ts';
 import {FOUNDERS} from './organization.ts';
 import type {Competition} from './standings.ts';
 
-/** AI routine: in every four voluntary activities, two attribute sessions, one agent session and one Ranked day. */
+/** AI routine: the day's intention comes from the management profile (agenda.ts). Attribute focus rotates. */
 export const AI_FOCUS=[0,2,3] as const;
 const squadOf=(ids:readonly string[])=>ids.map(id=>ATHLETES.get(id)!).filter(Boolean);
 /** The agents each starter plays in official series, with their founding familiarity. */
 const studiesOf=(team:readonly Athlete[]):Study[]=>pickAgents(team).map((p,i)=>({athlete:team[i],agent:p.agent,base:p.familiarity}));
 
 /** Rest when tired; otherwise, from 04/01 and never on an official day, the next activity of the routine. */
-function aiActivity(c:Condition,day:number,index:number,slot:string,ids:readonly string[],salt:string):{condition:Condition;rest:boolean}{
+function aiActivity(c:Condition,day:number,slot:string,ids:readonly string[],salt:string):{condition:Condition;rest:boolean}{
  if(ids.some(id=>energyOf(c,id)<AI_REST_BELOW))return {condition:c,rest:true};
  if(day<TRAIN_FROM||officialOn(day))return {condition:c,rest:false};
- const club=c.ai[slot]??{done:0,nexus:emptyNexus()},k=club.done+index,team=squadOf(ids);
+ // Scrim and Amistoso windows have no partner until AI matches exist (09B.3): they go to the Nexus placement while it
+ // is unfinished (so every organization gets classified) and to attribute training afterwards.
+ const club=c.ai[slot]??{done:0,nexus:emptyNexus()},intent=draw(salt,slot,day),team=squadOf(ids);
  let now=c,nexus=club.nexus;
- if(k%4===3){const x=aiRanked(c,nexus,day,ids,`${salt}|${slot}`,AI_REST_BELOW);now=x.condition;nexus=x.nexus;}
- else now=k%4===2?agentSession(c,studiesOf(team)):attributeSession(c,team,AI_FOCUS[Math.floor(k/4)%AI_FOCUS.length]);
+ if(intent==='ranked'||((intent==='scrim'||intent==='amistoso')&&club.nexus.placement.length<PLACEMENT_OPPONENTS.length)){const x=aiRanked(c,nexus,day,ids,`${salt}|${slot}`,AI_REST_BELOW);now=x.condition;nexus=x.nexus;}
+ else now=intent==='agents'?agentSession(c,studiesOf(team)):attributeSession(c,team,AI_FOCUS[Math.floor(club.done/2)%AI_FOCUS.length]);
  return {condition:{...now,ai:{...now.ai,[slot]:{done:club.done+1,nexus}}},rest:false};
 }
 /** Closes `day` for the 12 organizations. The manager's squad takes the slot `mine`; `salt` identifies the career. */
 export function settleNight(condition:Condition,day:number,competition:Competition,mine:string,roster:readonly string[],salt=''):Condition{
  const played=new Set([...competition.results,...competition.cup].filter(r=>r.day===day).flatMap(r=>[r.a,r.b]));
  let now=condition;
- const clubs=FOUNDERS.map((f,index)=>{
+ const clubs=FOUNDERS.map(f=>{
   const athletes=f.slot===mine?roster:CATALOG.clubs[f.slot]??[];
   let rest=false;
   if(!played.has(f.slot)){
    if(f.slot===mine)rest=condition.lock?.day===day&&condition.lock.kind==='rest';
-   else{const x=aiActivity(now,day,index,f.slot,athletes,salt);now=x.condition;rest=x.rest;}
+   else{const x=aiActivity(now,day,f.slot,athletes,salt);now=x.condition;rest=x.rest;}
   }
   return {id:f.slot,athletes,rest};
  });

@@ -1,3 +1,4 @@
+import {PROFILES,PROFILE_OF} from '../lib/b3/agenda.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ATHLETES,CATALOG} from '../lib/b3/catalog.ts';
@@ -70,12 +71,12 @@ test('playing: opens on day 4, one placement series a day, energy and XP, then t
  console.log('career ranked only:',end.nexus.matches.length,'matches, NP',end.nexus.np,RANKS[end.nexus.rank!][0],'strength',teamStrength(roster,end).toFixed(1),'points',roster.map(id=>vital(end,id).up.reduce((a,b)=>a+b,0)).join(','));
 });
 
-test('save 16: round trip, schema 14 starts unclassified, tampered NP is refused',()=>{
+test('save 17: round trip, schema 14 starts unclassified, tampered NP is refused',()=>{
  const athletes=roster.map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)}));
  // the founding market keeps ids free, so the roster under test is a free-agent five
  const free=CATALOG.free.slice(0,5);
  const data={...emptyData(),organization:org,market:{...newMarket(),roster:free},finance:openFinance(free.map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)}))),...newProgress(org)};
- assert.equal(SAVE_SCHEMA,16);assert.equal(athletes.length,5);
+ assert.equal(SAVE_SCHEMA,17);assert.equal(athletes.length,5);
  assert.deepEqual(decodeSave(encodeSave(data,'t')).data.condition,data.condition);
  const {nexus,ai,...rest}=data.condition!;
  const old={...data,condition:rest};
@@ -84,7 +85,7 @@ test('save 16: round trip, schema 14 starts unclassified, tampered NP is refused
  assert.throws(()=>decodeSave(encodeSave(bad,'t')),/Condição/);
 });
 
-test('AI organizations: own placement, one Ranked in four activities, never on official days, same energy and NP rules',()=>{
+test('AI organizations: own placement, Ranked share follows the management profile, never on official days, same energy and NP rules',()=>{
  let c=emptyCondition();const ranked=new Map<string,Set<number>>();
  for(let day=1;day<=71;day++){
   const before=c;c=settleNight(c,day,none,mine,roster,'t');
@@ -97,12 +98,13 @@ test('AI organizations: own placement, one Ranked in four activities, never on o
  assert.equal(Object.keys(c.ai).length,11);assert.equal(c.ai[mine],undefined);
  for(const [slot,x] of Object.entries(c.ai)){
   assert.equal(x.nexus.placement.length,5,slot);
-  assert.ok(Math.abs(ranked.get(slot)!.size-x.done/4)<=1,`${slot}: ${ranked.get(slot)!.size} ranked of ${x.done}`);
+  const share=(ranked.get(slot)?.size??0)/x.done,weight=PROFILES[PROFILE_OF[slot]].weights.ranked/100;
+ assert.ok(Math.abs(share-weight)<=.25,`${slot}: ${ranked.get(slot)?.size} ranked of ${x.done}, weight ${weight}`);
   const days=x.nexus.matches.map(m=>m.day);for(const d of days)assert.ok(days.filter(v=>v===d).length<=3);
  }
  const athletes=CATALOG.clubs[Object.keys(c.ai)[0]];for(const id of athletes)assert.ok(energyOf(c,id)>30);
  const list=Object.values(c.ai);
- console.log('AI: activities',list.map(x=>x.done).join(','),'| placement ends day',list.map(x=>x.nexus.placement[4].day).join(','),'| NP',list.map(x=>x.nexus.np).join(','),'| matches',list.map(x=>x.nexus.matches.length).join(','));
+ console.log('AI: activities',list.map(x=>x.done).join(','),'| placement ends day',list.map(x=>x.nexus.placement[4]?.day??'-').join(','),'| NP',list.map(x=>x.nexus.np).join(','),'| matches',list.map(x=>x.nexus.matches.length).join(','));
  const data={...emptyData(),organization:org,market:{...newMarket(),roster:CATALOG.free.slice(0,5)},finance:openFinance(CATALOG.free.slice(0,5).map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)}))),...newProgress(org)};
  const saved={...data,clock:data.clock,condition:{...data.condition!,ai:{[Object.keys(c.ai)[0]]:{done:1,nexus:data.condition!.nexus}}}};
  assert.equal(decodeSave(encodeSave(saved,'t')).data.condition!.ai[Object.keys(c.ai)[0]].done,1);

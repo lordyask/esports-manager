@@ -1,3 +1,4 @@
+import {draw} from '../lib/b3/agenda.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ATHLETES,CATALOG} from '../lib/b3/catalog.ts';
@@ -52,7 +53,9 @@ test('AI clubs rest under 60 on a free day, train otherwise and never on a match
  const tired=spendMap(spendMap(spendMap(spendMap(spendMap(emptyCondition(),squad(other,org,roster)),squad(other,org,roster)),squad(other,org,roster)),squad(other,org,roster)),squad(other,org,roster));
  assert.equal(energyOf(tired,ids[0]),50);
  assert.equal(energyOf(settleNight(tired,10,none,mine,roster),ids[0]),76);
- const fresh=settleNight(emptyCondition(),10,none,mine,roster);
+ // INC-09B: the day's activity comes from the management profile; pick a free day on which this club trains attributes.
+ const free=[5,6,7,8,9,10,11,12,13].find(d=>draw('',other,d)==='attributes')!;
+ const fresh=settleNight(emptyCondition(),free,none,mine,roster);
  assert.equal(energyOf(fresh,ids[0]),94);assert.ok(fresh.athletes[ids[0]]);
  assert.equal(fresh.athletes[roster[0]],undefined);
  assert.deepEqual(settleNight(emptyCondition(),2,none,mine,roster).athletes,{});

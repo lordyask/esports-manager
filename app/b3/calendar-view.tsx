@@ -4,6 +4,8 @@ import {CALENDAR,DAYS,dateOf,dm,eventsOn} from '../../lib/b3/calendar';
 import type {CalEvent,Category} from '../../lib/b3/calendar';
 import type {Clock,Message} from '../../lib/b3/clock';
 import type {Finance} from '../../lib/b3/finance';
+import {KIND_LABEL,nameOf} from '../../lib/b3/agenda';
+import type {Invite} from '../../lib/b3/agenda';
 
 const fmt=(n:number)=>n.toLocaleString('pt-BR');
 const CATS:Category[]=['Competição','Treinamento','Finanças'];
@@ -14,7 +16,9 @@ const payment=(finance:Finance|null,day:number)=>{
 const tag=(e:CalEvent)=>e.official==='all'?'Série oficial':e.official==='qualified'?'Oficial · classificados':e.optional?'Opcional':'';
 
 /** Calendar Hub (Umbra 07). Real calendar data and the manager's real payment schedule; nothing here is simulated. */
-export function CalendarView({clock,finance}:{clock:Clock;finance:Finance|null}){
+const ANSWER:Record<string,string>={confirmado:'Convite aceito.',recusado:'Convite recusado.',cancelado:'Reserva cancelada.',expirado:'Convite expirado.',encerrado:'Reserva encerrada.',concluido:'Concluído.'};
+export function CalendarView({clock,finance,invites}:{clock:Clock;finance:Finance|null;invites:readonly Invite[]}){
+ const reserved=(d:number)=>invites.filter(i=>i.status==='confirmado'&&i.date===d);
  const [page,setPage]=useState(Math.floor((clock.day-1)/28));
  const [sel,setSel]=useState(clock.day);
  const pages=Math.ceil(DAYS/28),from=page*28+1,to=Math.min(DAYS,from+27);
@@ -26,12 +30,13 @@ export function CalendarView({clock,finance}:{clock:Clock;finance:Finance|null})
   <div className="u-rowb"><button className="u-btn" disabled={page===0} onClick={()=>setPage(page-1)}>‹ Anterior</button><b className="u-lav">Dias {String(from).padStart(2,'0')} a {String(to).padStart(2,'0')}</b><button className="u-btn" disabled={page>=pages-1} onClick={()=>setPage(page+1)}>Próximo ›</button></div>
   <div className="u-legend" aria-hidden="true"><span className="d comp"/>Competição<span className="d trn"/>Treinamento<span className="d fin"/>Finanças</div>
   <div className="u-days" role="group" aria-label="Dias da temporada">{days.map(d=>{
-   const ev=eventsOn(d),cats=CATS.filter(c=>ev.some(e=>e.cat===c)||(c==='Finanças'&&payment(finance,d)>0));
+   const ev=eventsOn(d),cats=CATS.filter(c=>ev.some(e=>e.cat===c)||(c==='Finanças'&&payment(finance,d)>0)||(c==='Treinamento'&&reserved(d).length>0));
    return <button key={d} className={`u-day${d===clock.day?' today':''}${d<clock.day?' past':''}${d===sel?' sel':''}`} aria-pressed={d===sel} aria-label={`Dia ${d}, ${dm(d)}${d===clock.day?', hoje':''}${cats.length?`, ${cats.join(', ')}`:''}`} onClick={()=>setSel(d)}>
     <b>{d}</b><small>{dm(d)}</small><span className="u-dots" aria-hidden="true">{cats.map(c=><i key={c} className={c==='Competição'?'d comp':c==='Treinamento'?'d trn':'d fin'}/>)}</span></button>;})}</div>
   <h2 className="u-h">Dia {sel} · {dm(sel)}/2027{sel===clock.day?' · hoje':sel<clock.day?' · concluído':''}</h2>
-  {events.length===0&&pay===0?<p className="u-sub">Sem compromissos neste dia.</p>:<ul className="u-events">
+  {events.length===0&&pay===0&&!reserved(sel).length?<p className="u-sub">Sem compromissos neste dia.</p>:<ul className="u-events">
    {events.filter(e=>e.kind!=='payment').map(e=><li key={e.id}><b>{e.title}</b><span>{e.detail}{e.experimental?' Parâmetros experimentais.':''}</span><em>{tag(e)}</em></li>)}
+   {reserved(sel).map(i=><li key={i.id}><b>{KIND_LABEL[i.kind]} contra {nameOf(i.slot)}</b><span>Reserva confirmada.</span><em>{KIND_LABEL[i.kind]}</em></li>)}
    {pay>0&&<li><b>Pagamento de salários</b><span>Folha dos contratos do elenco.</span><em>{fmt(pay)} cr</em></li>}
   </ul>}
   <h2 className="u-h">Próximos compromissos</h2>
@@ -39,10 +44,11 @@ export function CalendarView({clock,finance}:{clock:Clock;finance:Finance|null})
  </section>;
 }
 
-export function Inbox({inbox,onReadAll,onClose}:{inbox:Message[];onReadAll:()=>void;onClose:()=>void}){
+export function Inbox({inbox,invites,busy,onRespond,onReadAll,onClose}:{inbox:Message[];invites:readonly Invite[];busy:boolean;onRespond:(id:string,accept:boolean)=>void;onReadAll:()=>void;onClose:()=>void}){
  const list=[...inbox].reverse(),n=inbox.filter(m=>!m.read).length;
  return <section className="u-glass u-locked" aria-labelledby="u-ib">
   <div className="u-rowb"><h1 id="u-ib" className="u-h1">Caixa de entrada</h1><div className="u-actions"><button className="u-btn" disabled={!n} onClick={onReadAll}>Marcar como lidas</button><button className="u-btn" onClick={onClose}>Fechar</button></div></div>
-  {list.length===0?<p className="u-sub">Nenhuma mensagem.</p>:<ul className="u-events u-inbox">{list.map(m=><li key={m.id} className={m.read?'':'new'}><b>{m.title}</b><span>{m.body}</span><em>Dia {m.day} · {dm(m.day)}</em></li>)}</ul>}
+  {list.length===0?<p className="u-sub">Nenhuma mensagem.</p>:<ul className="u-events u-inbox">{list.map(m=>{const inv=m.kind==='agenda'?invites.find(i=>`ag:${i.id}`===m.id):undefined,open=inv?.status==='recebido'?inv:undefined,done=inv&&!open?ANSWER[inv.status]:'';
+   return <li key={m.id} className={m.read?'':'new'}><b>{m.title}</b><span>{m.body}{open&&<span className="u-actions u-left"><button className="u-btn u-primary" disabled={busy} onClick={()=>onRespond(open.id,true)}>Aceitar</button><button className="u-btn" disabled={busy} onClick={()=>onRespond(open.id,false)}>Recusar</button></span>}{done&&<span className="u-answer">{done}</span>}</span><em>Dia {m.day} · {dm(m.day)}</em></li>;})}</ul>}
  </section>;
 }

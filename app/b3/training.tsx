@@ -3,28 +3,21 @@ import {useState} from 'react';
 import type {ReactNode} from 'react';
 import {ATTRIBUTES,familiarAgents} from '../../lib/b3/athletes';
 import type {Athlete} from '../../lib/b3/athletes';
-import {MODES,REGISTERABLE,planProblem} from '../../lib/b3/training';
-import type {ModeId,Plan} from '../../lib/b3/training';
+import {MODES,REGISTERABLE} from '../../lib/b3/training';
+import type {ModeId} from '../../lib/b3/training';
 import {AGENT_XP,ENERGY_MAX,MATCH_MAP,NIGHT,REST,SESSION_ENERGY,TIRED_BELOW,UNIT,atCeiling,baseXp,energyOf,masteryOf,pointCost,pointsWon,vital} from '../../lib/b3/condition';
 import type {Condition} from '../../lib/b3/condition';
 import type {Choice} from '../../lib/b3/day';
 import {agentCost} from '../../lib/development';
 import {dm} from '../../lib/b3/calendar';
 
-/** Hub de Treinamento (Umbra 03.x). INC-08B: energia, descanso, atributos, agentes e histórico são reais. Ranked, Scrim e Amistoso ainda não têm efeito. */
-export default function Training({ath,base,rivals,condition,day,restBlock,trainBlock,onRest,onTrain,busy,ranked}:{ath:Athlete[];base:Athlete[];rivals:string[];condition:Condition;day:number;restBlock:string|null;trainBlock:string|null;onRest:()=>void;onTrain:(c:Choice)=>void;busy:boolean;ranked:(back:()=>void)=>ReactNode}){
+/** Hub de Treinamento (Umbra 03.x). Energia, descanso, atributos, agentes, Ranked e histórico são reais; Scrim e Amistoso têm agenda (INC-09B.1), ainda sem partidas. */
+export default function Training({ath,base,condition,day,restBlock,trainBlock,onRest,onTrain,busy,ranked,agenda}:{ath:Athlete[];base:Athlete[];condition:Condition;day:number;restBlock:string|null;trainBlock:string|null;onRest:()=>void;onTrain:(c:Choice)=>void;busy:boolean;ranked:(back:()=>void)=>ReactNode;agenda:(kind:'scrim'|'amistoso',back:()=>void)=>ReactNode}){
  const [study,setStudy]=useState<Record<string,string>>({});
  const [mode,setMode]=useState<ModeId|null>(null);
- const [plans,setPlans]=useState<Plan[]>([]);
- const [picked,setPicked]=useState<string[]>([]);
  const [target,setTarget]=useState<string>('');
- const [msg,setMsg]=useState('');
- const open=(m:ModeId|null)=>{setMode(m);setPicked([]);setTarget('');setMsg('');};
+ const open=(m:ModeId|null)=>{setMode(m);setTarget('');};
  const m=MODES.find(x=>x.id===mode);
-  const plan:Plan|null=mode?{mode,athletes:picked,target:target||undefined}:null;
- const problem=plan?planProblem(plan):null,canRegister=!!plan&&!problem;
- const nick=(id:string)=>ath.find(a=>a.id===id)?.nick??id;
- const register=()=>{if(!plan||planProblem(plan))return;setPlans(p=>[...p,plan]);setMsg('Plano registrado nesta sessão. Ainda não há efeito sobre os atletas.');setTarget('');};
  const radio=(label:string,on:boolean,set:()=>void,key:string)=><button key={key} role="radio" aria-checked={on} className={`u-opt${on?' on':''}`} onClick={set}>{label}</button>;
 
  const resting=condition.lock?.day===day&&condition.lock.kind==='rest',trained=condition.lock?.day===day&&condition.lock.kind!=='rest';
@@ -35,9 +28,9 @@ export default function Training({ath,base,rivals,condition,day,restBlock,trainB
 
  const Ico=(d:string)=><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
  const ICONS:Record<string,string>={scrim:'M4 4l16 16M20 4L4 20M4 4h4M4 4v4M20 4h-4M20 4v4',amistoso:'M3 17l5-10 4 7 3-5 6 8',agentes:'M12 3l8 9-8 9-8-9z',atributos:'M5 19L19 5M10 5h9v9',descanso:'M20 14a8 8 0 1 1-10-10 6 6 0 0 0 10 10z'};
- const STATE:Record<ModeId,string>={ranked:'Jogar',scrim:'Depende das partidas',amistoso:'Depende das partidas',agentes:'Treinar',atributos:'Treinar',descanso:'Descansar'};
+ const STATE:Record<ModeId,string>={ranked:'Jogar',scrim:'Agendar',amistoso:'Agendar',agentes:'Treinar',atributos:'Treinar',descanso:'Descansar'};
  if(!m)return <section className="u-glass u-tr" aria-labelledby="u-trh">
-  <div className="u-rowb"><h1 id="u-trh" className="u-h1">Centro de treinamento</h1><span className="u-soon">Scrim e Amistoso em desenvolvimento</span></div>
+  <div className="u-rowb"><h1 id="u-trh" className="u-h1">Centro de treinamento</h1><span className="u-soon">Partidas de Scrim e Amistoso no próximo pacote</span></div>
   <div className="u-tr-top">
    <div className="u-ranked"><div className="u-ranked-art" aria-hidden="true"><svg width="120" height="120" viewBox="0 0 120 120" fill="none" stroke="currentColor" strokeWidth="3"><path d="M60 8l52 52-52 52L8 60z"/><path d="M60 34l26 26-26 26-26-26z" fill="currentColor" opacity=".55"/></svg></div>
     <div className="u-ranked-b"><div><h2 className="u-hero-h">Ranked</h2><p className="u-sub">Ascensão Nexus · ambiente competitivo ranqueado.</p></div><button className="u-btn u-primary" onClick={()=>open('ranked')}>Acessar lobby →</button></div></div>
@@ -48,7 +41,7 @@ export default function Training({ath,base,rivals,condition,day,restBlock,trainB
   </div>
   <h2 className="u-h">Energia e evolução dos titulares</h2>
   <ul className="u-vitals">{ath.map(a=><Vitals key={a.id} a={a} condition={condition}/>)}</ul>
-  <ul className="u-modegrid" aria-label="Modalidades">{(['scrim','amistoso','agentes','atributos'] as ModeId[]).map(id=>{const x=MODES.find(y=>y.id===id)!;const on=REGISTERABLE.includes(id);return <li key={id}><button onClick={()=>open(id)} aria-label={`Abrir ${x.label}`}><span className="u-mode-i">{Ico(ICONS[id])}</span><b>{id==='scrim'?'Scrim':id==='amistoso'?'Amistoso':id==='agentes'?'Agentes':'Atributos'}</b><small>{x.lead}</small><em className={on?'':'off'}>{STATE[id]} →</em></button></li>;})}</ul>
+  <ul className="u-modegrid" aria-label="Modalidades">{(['scrim','amistoso','agentes','atributos'] as ModeId[]).map(id=>{const x=MODES.find(y=>y.id===id)!;const on=REGISTERABLE.includes(id)||id==='scrim'||id==='amistoso';return <li key={id}><button onClick={()=>open(id)} aria-label={`Abrir ${x.label}`}><span className="u-mode-i">{Ico(ICONS[id])}</span><b>{id==='scrim'?'Scrim':id==='amistoso'?'Amistoso':id==='agentes'?'Agentes':'Atributos'}</b><small>{x.lead}</small><em className={on?'':'off'}>{STATE[id]} →</em></button></li>;})}</ul>
   <h2 className="u-h">Histórico de atividades</h2>
   {condition.history.length?<ul className="u-events">{condition.history.slice().reverse().slice(0,10).map(e=><li key={e.day}><b>{dm(e.day)} · {e.kind==='rest'?'Descanso':e.kind==='agents'?'Agentes':e.kind==='ranked'?'Ranked':`Atributos: ${ATTRIBUTES[e.attribute!]}`}</b><span>{e.kind==='rest'?'Recuperação':e.kind==='ranked'?`${e.delta?`${e.delta>0?'+':''}${e.delta} NP`:'Partidas disputadas'}${e.points?` · +${e.points} no elenco`:''}`:e.points?`+${e.points} ponto${e.points>1?'s':''} no elenco`:'XP acumulado'}</span></li>)}</ul>:<p className="u-sub">Nenhuma atividade registrada ainda.</p>}
  </section>;
@@ -112,19 +105,8 @@ export default function Training({ath,base,rivals,condition,day,restBlock,trainB
   </section>;
  }
 
- return <section className="u-glass u-locked" aria-labelledby="u-trm">
-  <button className="u-link" onClick={()=>open(null)}>← Centro de treinamento</button>
-  <div className="u-rowb"><h1 id="u-trm" className="u-h1">{m.label}</h1><span className="u-soon">Sem efeito nesta versão</span></div>
-  <p className="u-sub">{m.lead}</p>
-
-  {(m.needs==='opponent')&&<><h2 className="u-h">Organizações da conferência</h2><div role="radiogroup" aria-label="Adversário" className="u-opts">{rivals.map(r=>radio(r,target===r,()=>setTarget(r),r))}</div></>}
-
-  <div className="u-actions u-left">
-   <button className="u-btn u-primary" disabled={!canRegister} aria-disabled={!canRegister} onClick={register}>{REGISTERABLE.includes(m.id)?'Registrar plano':'Em desenvolvimento'}</button>
-   {problem&&picked.length+(target?1:0)>0&&REGISTERABLE.includes(m.id)&&<span className="u-sub" role="status">{problem}</span>}
-  </div>
-  {msg&&<p className="u-sub" role="status">{msg}</p>}
- </section>;
+ if(m.id==='scrim'||m.id==='amistoso')return <>{agenda(m.id,()=>open(null))}</>;
+ return null;
 }
 
 const FOCUS_LEAD:Record<string,string>={Mira:'Precisão',Movimentação:'Mobilidade',Posicionamento:'Controle espacial',Leitura:'Decisões de jogo',Utilitários:'Uso de habilidades',Comunicação:'Coordenação da equipe',Disciplina:'Consistência',Emocional:'Controle sob pressão'};

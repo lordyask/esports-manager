@@ -119,7 +119,7 @@ test('schema 11 career migrates with an empty cup record',()=>{
  const results=fixturesOnDay(15).map(f=>fake(f,f.a));
  const old={draft:null,organization:org,market:{catalog:CATALOG.id,selection:[],roster},finance:fin(),clock:{day:15,resolved:[15]},inbox:newProgress(org).inbox,competition:{results,confirmed:{}}};
  const env=JSON.stringify({format:'ttt-save',schema:11,build:'t',digest:sha256(JSON.stringify(old)),data:old});
- const m=decodeSave(env).data;assert.equal(SAVE_SCHEMA,16);assert.deepEqual(m.competition,{results,cup:[],confirmed:{}});
+ const m=decodeSave(env).data;assert.equal(SAVE_SCHEMA,17);assert.deepEqual(m.competition,{results,cup:[],confirmed:{}});
 });
 test('tiebreak: event tables are settled before the semifinals and head-to-head is ignored across groups',()=>{
  const j=journey(league(),byId);

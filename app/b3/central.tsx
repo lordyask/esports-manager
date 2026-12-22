@@ -29,6 +29,10 @@ import type {Clock,Message} from '../../lib/b3/clock';
 import {FinancePanel,Roster} from './market';
 import {MarketHub,StaffHub} from './hubs';
 import MatchExperience from './match';
+import AgendaScreen from './agenda';
+import type {AgendaActions} from './agenda';
+import {KIND_LABEL,bookedOn,nameOf as clubName} from '../../lib/b3/agenda';
+import type {Kind} from '../../lib/b3/agenda';
 import './central.css';
 
 /** Central de Comando, direção artística oficial Umbra (19/12/2026). Everything shown is real game data except what is explicitly marked "Em desenvolvimento". */
@@ -48,12 +52,17 @@ const fmt=(n:number)=>n.toLocaleString('pt-BR');
 const Icon=({d,size=22}:{d:string;size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
 const Soon=({children='Em desenvolvimento'}:{children?:string})=><span className="u-soon">{children}</span>;
 
-export default function Central({org,roster,finance,clock,inbox,competition,condition,onRest,onTrain,onRanked,onSimulate,progress,onAdvance,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;condition:Condition;onRest:()=>void;onTrain:(c:Choice)=>void;onRanked:()=>void;onSimulate:()=>void;progress:string;onAdvance:()=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
+export default function Central({org,roster,finance,clock,inbox,competition,condition,onRest,onTrain,onRanked,agenda,onSimulate,progress,onAdvance,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;condition:Condition;onRest:()=>void;onTrain:(c:Choice)=>void;onRanked:()=>void;agenda:AgendaActions;onSimulate:()=>void;progress:string;onAdvance:()=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
  const [tab,setTab]=useState<Tab>('central');
  const [inboxOpen,setInboxOpen]=useState(false);
  const [compOpen,setCompOpen]=useState(false);
  const [match,setMatch]=useState<'dossier'|'locker'|null>(null);
  const TODAY=clock.day,block=blocker(clock,competition),ended=TODAY>=SEASON_DAYS,n=unread(inbox);
+ /** A reservation today never disappears silently: starting something else or advancing asks first. */
+ const [pending,setPending]=useState<{text:string;ok:string;run:()=>void}|null>(null);
+ const booked=bookedOn(condition,TODAY),bookedText=booked.map(i=>`${KIND_LABEL[i.kind]} contra ${clubName(i.slot)}`).join(', ');
+ const guard=(run:()=>void)=>{if(!booked.length)return run();setPending({text:`Você tem ${bookedText} confirmado para hoje. Iniciar outra atividade cancela a reserva, sem custo.`,ok:'Cancelar reserva e continuar',run});};
+ const advance=()=>{if(!booked.length)return onAdvance();setPending({text:`Você tem ${bookedText} confirmado para hoje. As partidas chegam no próximo pacote: ao avançar, a reserva é encerrada sem custo.`,ok:'Avançar mesmo assim',run:onAdvance});};
  const go=(t:Tab)=>{setInboxOpen(false);setCompOpen(false);setTab(t);};
  const myId=replacedSlot(org.conference),nameOf=(id:string)=>id===myId?org.name:FOUNDERS.find(f=>f.slot===id)?.name??id;
  const done=played(competition),openToday=scheduleOn(TODAY,competition).filter(f=>!done.has(f.id));
@@ -96,7 +105,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
    <div className="u-tools">
     <div className="u-chip" aria-label={`Saldo ${fmt(balance)} créditos`}><Icon d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 8v8M9 10.5h6" size={20}/><b>{fmt(balance)} <small>cr</small></b></div>
     <button className={`u-icon-btn u-bell${n?' has':''}`} aria-label={n?`Caixa de entrada: ${n} não lidas`:'Caixa de entrada'} aria-pressed={inboxOpen} onClick={()=>setInboxOpen(o=>!o)}><Icon d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" size={21}/>{n>0&&<i className="u-badge" aria-hidden="true">{n}</i>}</button>
-    <button className="u-btn u-primary" disabled={!!block||ended||busy} aria-disabled={!!block||ended||busy} onClick={onAdvance}>{ended?'Fim da jornada':'Avançar dia'}</button>
+    <button className="u-btn u-primary" disabled={!!block||ended||busy} aria-disabled={!!block||ended||busy} onClick={advance}>{ended?'Fim da jornada':'Avançar dia'}</button>
    </div>
   </header>
 
@@ -104,8 +113,9 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
    {failure&&<p className="b3-err" role="alert">{failure}</p>}
    {block&&<div className="u-glass u-block" role="status"><b>Partida oficial pendente</b><span>{block.title} · {dm(block.day)}. {simPending?'Use "Simular rodada (provisório)" no cartão Próxima partida. A partida jogada pelo manager ainda não está disponível.':'O relógio fica parado aqui até o próximo incremento.'}</span></div>}
    {progress&&<p className="u-sub" role="status">{progress}</p>}
+   {pending&&<div className="u-modal" role="alertdialog" aria-modal="true" aria-label="Reserva confirmada para hoje"><div className="u-glass"><p>{pending.text}</p><div className="u-actions"><button className="u-btn u-primary" onClick={()=>{const run=pending.run;setPending(null);run();}}>{pending.ok}</button><button className="u-btn" autoFocus onClick={()=>setPending(null)}>Voltar</button></div></div></div>}
    {compOpen&&<Competitions org={org} roster={roster} clock={clock} competition={competition} onClose={()=>setCompOpen(false)}/>}
-   {inboxOpen&&<Inbox inbox={inbox} onReadAll={onReadAll} onClose={()=>setInboxOpen(false)}/>}
+   {inboxOpen&&<Inbox inbox={inbox} invites={condition.agenda.invites} busy={busy} onRespond={agenda.onRespond} onReadAll={onReadAll} onClose={()=>setInboxOpen(false)}/>}
    {tab==='central'&&!compOpen&&<div className="u-grid">
     <section className="u-glass u-org" aria-labelledby="u-org-t">
      <h2 id="u-org-t" className="u-h">Sua organização</h2>
@@ -162,8 +172,8 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
 
    {tab==='elenco'&&<><div className="u-glass u-bar-info"><h1 className="u-h1">Meu elenco</h1><span>5 atletas · Folha mensal <b>{fmt(payroll)} cr</b> · Idade média <b>{(ath.reduce((n,a)=>n+a.age,0)/(ath.length||1)).toFixed(0)} anos</b></span></div><Roster ids={roster} view={a=>effective(a,condition)}/></>}
    {tab==='financas'&&<Finance finance={finance} org={org}/>}
-   {tab==='calendario'&&<CalendarView clock={clock} finance={finance}/>}
-   {tab==='treinamento'&&<Training ath={ath} base={base} rivals={rivals.map(r=>r.name)} condition={condition} day={TODAY} restBlock={restBlock} trainBlock={trainBlock} onRest={onRest} onTrain={onTrain} busy={busy} ranked={back=><Ranked roster={roster} condition={condition} day={TODAY} table={nexusTable} block={rankedBlock} onPlay={onRanked} onBack={back} busy={busy}/>}/>}
+   {tab==='calendario'&&<CalendarView clock={clock} finance={finance} invites={condition.agenda.invites}/>}
+   {tab==='treinamento'&&<Training ath={ath} base={base} condition={condition} day={TODAY} restBlock={restBlock} trainBlock={trainBlock} onRest={()=>guard(onRest)} onTrain={c=>guard(()=>onTrain(c))} busy={busy} agenda={(kind:Kind,back:()=>void)=><AgendaScreen kind={kind} x={{condition,day:TODAY,competition,mine:myId,roster,salt:`${org.name}|${org.tag}`}} busy={busy} onBack={back} {...agenda}/>} ranked={back=><Ranked roster={roster} condition={condition} day={TODAY} table={nexusTable} block={rankedBlock} onPlay={()=>guard(onRanked)} onBack={back} busy={busy}/>}/>}
    {tab==='mercado'&&<MarketHub/>}
    {tab==='staff'&&<StaffHub/>}
    <div className="u-foot">{reset}</div>

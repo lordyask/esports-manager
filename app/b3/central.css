@@ -142,3 +142,12 @@
 .u-vitals summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:13px}
 .u-vitals dl{margin:0;display:grid;gap:4px;font-size:13px}.u-vitals dl div{display:flex;justify-content:space-between;gap:8px}.u-vitals dd{margin:0;color:var(--muted)}.u-vitals em{font-style:normal;color:#c4b5fd}
 .u-vitals summary::after{content:" ▾";margin-left:6px;color:#c4b5fd}.u-vitals details[open] summary::after{content:" ▴"}
+
+/* INC-09B.1: agenda de Scrim e Amistoso */
+.u-offers{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.u-offers li{display:flex;flex-direction:column;gap:10px;border:1px solid #221c38;background:#120f1f;border-radius:14px;padding:14px;min-width:0}
+.u-offers .u-sub,.u-offers small{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.u-rival-id{display:flex;gap:12px;align-items:center;min-width:0}.u-rival-id>div{display:flex;flex-direction:column;gap:3px;min-width:0}.u-rival-id b{font:700 15px var(--font-sora),sans-serif}.u-mono{flex-shrink:0}
+.u-dates{display:flex;flex-wrap:wrap;gap:8px}
+.u-answer{margin:0;font-size:13px}.u-answer.yes{color:#c4b5fd}.u-answer.no{color:#f5b35b}
+.u-modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgb(3 2 8 / .72)}.u-modal>div{max-width:420px;padding:18px;background:#141024;line-height:1.5}

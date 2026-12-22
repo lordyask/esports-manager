@@ -12,7 +12,7 @@ import type {Conference} from './countries.ts';
 
 /** The career clock. Independent from the real clock: it only moves when the manager advances a day. */
 export interface Clock {day:number;/** official days already settled; INC-05 fills this when series exist */resolved:number[];}
-export type MessageKind='welcome'|'event'|'payment';
+export type MessageKind='welcome'|'event'|'payment'|'agenda';
 export interface Message {id:string;day:number;kind:MessageKind;title:string;body:string;read:boolean;}
 export const newClock=():Clock=>({day:1,resolved:[]});
 const fmt=(n:number)=>n.toLocaleString('pt-BR');
@@ -109,7 +109,7 @@ export function clockProblem(c:any,finance:Finance|null,inbox:any):string|null{
  if(!Array.isArray(c.resolved)||c.resolved.some((d:unknown)=>!Number.isInteger(d)||(d as number)>c.day)||new Set(c.resolved).size!==c.resolved.length)return 'Partidas resolvidas inválidas.';
  for(const e of CALENDAR)if(e.official==='all'&&e.day<c.day&&!c.resolved.includes(e.day))return 'Partida oficial anterior sem resultado.';
  if(!Array.isArray(inbox)||new Set(inbox.map((m:any)=>m?.id)).size!==inbox.length)return 'Caixa de entrada inválida.';
- for(const m of inbox)if(!m||typeof m.id!=='string'||typeof m.title!=='string'||typeof m.body!=='string'||typeof m.read!=='boolean'||!['welcome','event','payment'].includes(m.kind)||!Number.isInteger(m.day)||m.day<1||m.day>c.day)return 'Mensagem inválida.';
+ for(const m of inbox)if(!m||typeof m.id!=='string'||typeof m.title!=='string'||typeof m.body!=='string'||typeof m.read!=='boolean'||!['welcome','event','payment','agenda'].includes(m.kind)||!Number.isInteger(m.day)||m.day<1||m.day>c.day)return 'Mensagem inválida.';
  if(finance&&processPayments(finance,dateOf(c.day)).paid>0)return 'Pagamentos vencidos não processados.';
  return null;
 }
