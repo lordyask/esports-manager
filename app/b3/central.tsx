@@ -11,6 +11,9 @@ import {status,totalCost} from '../../lib/b3/finance';
 import type {Finance} from '../../lib/b3/finance';
 import {marketFor} from '../../lib/b3/market';
 import Emblem from './emblem';
+import {effective,energyOf} from '../../lib/b3/condition';
+import type {Condition} from '../../lib/b3/condition';
+import {restProblem} from '../../lib/b3/day';
 import Training from './training';
 import {CalendarView,Inbox} from './calendar-view';
 import {Competitions} from './competitions';
@@ -42,7 +45,7 @@ const fmt=(n:number)=>n.toLocaleString('pt-BR');
 const Icon=({d,size=22}:{d:string;size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
 const Soon=({children='Em desenvolvimento'}:{children?:string})=><span className="u-soon">{children}</span>;
 
-export default function Central({org,roster,finance,clock,inbox,competition,onSimulate,progress,onAdvance,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;onSimulate:()=>void;progress:string;onAdvance:()=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
+export default function Central({org,roster,finance,clock,inbox,competition,condition,onRest,onSimulate,progress,onAdvance,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;condition:Condition;onRest:()=>void;onSimulate:()=>void;progress:string;onAdvance:()=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
  const [tab,setTab]=useState<Tab>('central');
  const [inboxOpen,setInboxOpen]=useState(false);
  const [compOpen,setCompOpen]=useState(false);
@@ -64,19 +67,21 @@ export default function Central({org,roster,finance,clock,inbox,competition,onSi
  const eventTable=myEvent&&competition.cup.some(r=>r.stage==='mr'&&r.group===myEvent)?phase(myEvent,competition):null;
  const sport=eventTable?eventTable.rows:competition.results.some(r=>r.conf===org.conference)?reg?.rows??standings(org.conference,competition.results):null;
  const eventName=myEvent==='masters'?'Masters':'Rivals';
- const ath=roster.map(id=>athleteById(id)).filter((a):a is NonNullable<typeof a>=>!!a);
- const payroll=finance?finance.contracts.reduce((n,c)=>n+c.salary,0):ath.reduce((n,a)=>n+salaryOf(a),0);
+ const base=roster.map(id=>athleteById(id)).filter((a):a is NonNullable<typeof a>=>!!a),ath=base.map(a=>effective(a,condition));
+ const energy=Math.round(ath.reduce((n,a)=>n+energyOf(condition,a.id),0)/(ath.length||1));
+ const resting=condition.lock?.day===TODAY,restBlock=ended?'A First Journey chegou ao fim.':restProblem(condition,TODAY,competition,myId);
+ const payroll=finance?finance.contracts.reduce((n,c)=>n+c.salary,0):base.reduce((n,a)=>n+salaryOf(a),0);
  const balance=finance?finance.balance:ECONOMY.capital;
  const conf=CONFERENCES[org.conference],c=countryById(org.country)!;
  const rivals=FOUNDERS.filter(f=>f.conference===org.conference&&f.slot!==marketFor(CATALOG,org.conference).replaced).map(f=>{
   const ids=CATALOG.clubs[f.slot]??[],list=ids.map(i=>ATHLETES.get(i)!).filter(Boolean);
-  return {name:f.name,tag:f.tag,ovr:list.reduce((n,a)=>n+ovr(a),0)/(list.length||1),payroll:list.reduce((n,a)=>n+salaryOf(a),0)};
+  return {name:f.name,tag:f.tag,ovr:list.reduce((n,a)=>n+ovr(effective(a,condition)),0)/(list.length||1),payroll:list.reduce((n,a)=>n+salaryOf(a),0)};
  });
  const myOvr=ath.reduce((n,a)=>n+ovr(a),0)/(ath.length||1);
  const table=[{name:org.name,tag:org.tag,ovr:myOvr,payroll,me:true},...rivals.map(r=>({...r,me:false}))].sort((a,b)=>b.ovr-a.ovr);
  const ticker=[`First Journey · 01/01/2027 a 12/03/2027 · ${SEASON_DAYS} dias`,`Conferência ${conf.name} · ${table.length} organizações`,`Capital inicial ${fmt(ECONOMY.capital)} cr · folha ${fmt(payroll)} cr/mês`,'Challenger League, Masters e Rivals simulados de forma provisória'];
  const pf=finance?profileOf(totalCost(finance)):null;
- if(match&&opponent)return <MatchExperience org={org} roster={roster} oppId={opponent} competition={competition} start={match} day={TODAY} onExit={()=>setMatch(null)}/>;
+ if(match&&opponent)return <MatchExperience org={org} roster={roster} condition={condition} oppId={opponent} competition={competition} start={match} day={TODAY} onExit={()=>setMatch(null)}/>;
  return <div className="u-app">
   <header className="u-glass u-head">
    <div className="u-brand"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 10-9 10-9-10z" fill="none" stroke="#C4B5FD" strokeWidth="1.6"/><path d="M12 7l4.5 5-4.5 5-4.5-5z" fill="#8B5CF6"/></svg><span>TTT</span></div>
@@ -133,9 +138,9 @@ export default function Central({org,roster,finance,clock,inbox,competition,onSi
     </section>
 
     <section className="u-glass u-train" aria-labelledby="u-tr-t">
-     <div className="u-rowb"><h2 id="u-tr-t" className="u-h">Treinamento</h2><Soon/></div>
-     <div className="u-ring" aria-hidden="true"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="#221C38" strokeWidth="8"/></svg><b>0</b></div>
-     <div className="u-sub u-center">Planeje descanso, agentes e atributos. Sem efeito nos atletas nesta versão.</div>
+     <div className="u-rowb"><h2 id="u-tr-t" className="u-h">Treinamento</h2></div>
+     <div className="u-ring" role="img" aria-label={`Energia média do elenco: ${energy} de 100`}><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="#221C38" strokeWidth="8"/><circle cx="75" cy="75" r="64" fill="none" stroke={energy<60?'#F59E0B':'#8B5CF6'} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${energy*4.02} 402`} transform="rotate(-90 75 75)"/></svg><b>{energy}</b></div>
+     <div className="u-sub u-center">Energia média do elenco{resting?' · descanso marcado hoje':''}</div>
      <button className="u-btn u-primary" onClick={()=>go('treinamento')}>Ver Centro de treinamento →</button>
     </section>
 
@@ -148,10 +153,10 @@ export default function Central({org,roster,finance,clock,inbox,competition,onSi
     </section>
    </div>}
 
-   {tab==='elenco'&&<><div className="u-glass u-bar-info"><h1 className="u-h1">Meu elenco</h1><span>5 atletas · Folha mensal <b>{fmt(payroll)} cr</b> · Idade média <b>{(ath.reduce((n,a)=>n+a.age,0)/(ath.length||1)).toFixed(0)} anos</b></span></div><Roster ids={roster}/></>}
+   {tab==='elenco'&&<><div className="u-glass u-bar-info"><h1 className="u-h1">Meu elenco</h1><span>5 atletas · Folha mensal <b>{fmt(payroll)} cr</b> · Idade média <b>{(ath.reduce((n,a)=>n+a.age,0)/(ath.length||1)).toFixed(0)} anos</b></span></div><Roster ids={roster} view={a=>effective(a,condition)}/></>}
    {tab==='financas'&&<Finance finance={finance} org={org}/>}
    {tab==='calendario'&&<CalendarView clock={clock} finance={finance}/>}
-   {tab==='treinamento'&&<Training ath={ath} rivals={rivals.map(r=>r.name)}/>}
+   {tab==='treinamento'&&<Training ath={ath} rivals={rivals.map(r=>r.name)} condition={condition} day={TODAY} restBlock={restBlock} onRest={onRest} busy={busy}/>}
    {tab==='mercado'&&<MarketHub/>}
    {tab==='staff'&&<StaffHub/>}
    <div className="u-foot">{reset}</div>

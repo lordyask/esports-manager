@@ -1,3 +1,4 @@
+import {emptyCondition} from '../lib/b3/condition.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CATALOG,ATHLETES} from '../lib/b3/catalog.ts';
@@ -50,7 +51,7 @@ function journey(results:SeriesResult[],pick:(f:AnyFixture)=>string){
  }
  return {clock,comp,finance,inbox,days};
 }
-const save=(j:ReturnType<typeof journey>)=>encodeSave({...emptyData(),organization:org,market:{catalog:CATALOG.id,selection:[],roster},finance:j.finance,clock:j.clock,inbox:j.inbox,competition:j.comp},'t');
+const save=(j:ReturnType<typeof journey>)=>encodeSave({...emptyData(),organization:org,market:{catalog:CATALOG.id,selection:[],roster},finance:j.finance,clock:j.clock,inbox:j.inbox,competition:j.comp,condition:emptyCondition()},'t');
 const byId=(f:AnyFixture)=>f.a<f.b?f.a:f.b;
 
 test('circuit: without ties the season runs regional → Masters and Rivals → semifinals → finals',()=>{
@@ -118,7 +119,7 @@ test('schema 11 career migrates with an empty cup record',()=>{
  const results=fixturesOnDay(15).map(f=>fake(f,f.a));
  const old={draft:null,organization:org,market:{catalog:CATALOG.id,selection:[],roster},finance:fin(),clock:{day:15,resolved:[15]},inbox:newProgress(org).inbox,competition:{results,confirmed:{}}};
  const env=JSON.stringify({format:'ttt-save',schema:11,build:'t',digest:sha256(JSON.stringify(old)),data:old});
- const m=decodeSave(env).data;assert.equal(SAVE_SCHEMA,12);assert.deepEqual(m.competition,{results,cup:[],confirmed:{}});
+ const m=decodeSave(env).data;assert.equal(SAVE_SCHEMA,13);assert.deepEqual(m.competition,{results,cup:[],confirmed:{}});
 });
 test('tiebreak: event tables are settled before the semifinals and head-to-head is ignored across groups',()=>{
  const j=journey(league(),byId);

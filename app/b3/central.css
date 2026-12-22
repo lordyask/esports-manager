@@ -126,3 +126,12 @@
 @media(min-width:760px){.u-tr-top{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.u-modegrid{grid-template-columns:repeat(4,minmax(0,1fr))}.u-attr{grid-template-columns:260px minmax(0,1fr)}.u-focus{max-height:420px}}
 .u-hero{position:relative}.u-ill{position:absolute;top:8px;left:12px;font:600 10px var(--font-sora),sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text);opacity:.85}
 .u-focus button{flex-shrink:0}
+
+/* INC-08A: energia e evolução */
+.u-vitals{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.u-vitals li{border:1px solid rgb(167 139 250 / .2);border-radius:14px;padding:12px;background:rgb(25 21 41 / .7);display:flex;flex-direction:column;gap:6px}
+.u-vh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.u-vh span,.u-vitals small{color:var(--muted);font-size:12px}
+.u-en{height:8px;border-radius:99px;background:#221c38;overflow:hidden}.u-en span{display:block;height:100%;background:var(--violet-deep)}.u-en.low span{background:#f59e0b}
+.u-vitals summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:13px}
+.u-vitals dl{margin:0;display:grid;gap:4px;font-size:13px}.u-vitals dl div{display:flex;justify-content:space-between;gap:8px}.u-vitals dd{margin:0;color:var(--muted)}.u-vitals em{font-style:normal;color:#c4b5fd}
+.u-vitals summary::after{content:" ▾";margin-left:6px;color:#c4b5fd}.u-vitals details[open] summary::after{content:" ▴"}

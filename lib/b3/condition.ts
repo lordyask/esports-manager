@@ -1,0 +1,90 @@
+/**
+ * INC-08A — Training Core, first slice: energy, daily close, rest and XP from official series.
+ * Pure rules. The catalog is never changed: a career stores only what is different from it
+ * (energy, XP in progress and attribute points won). The engine is not changed either — it already
+ * reads `fatigue` and `attrs` from the profile.
+ */
+import type {Athlete} from './athletes.ts';
+
+export const CORE_RULES='core-v1';
+export const ENERGY_MAX=100,NIGHT=8,REST=26,MATCH_MAP=10,AI_REST_BELOW=60;
+/** The engine only penalizes fatigue above 40, that is, energy below 60. */
+export const TIRED_BELOW=60;
+/** XP is stored in hundredths so every distribution is exact. */
+export const UNIT=100;
+export const XP_MAPS_PER_SERIES=3;
+/** Share of the base XP given per official map, per attribute (percent of 20%): Posicionamento 40, Leitura 30, Utilitários 20, Comunicação 10. */
+export const MATCH_SHARE:readonly (readonly [number,number])[]=[[2,40],[3,30],[4,20],[5,10]];
+export const MATCH_XP_PERCENT=20;
+
+export interface Vital {energy:number;xp:number[];up:number[];}
+export interface Lock {day:number;kind:'rest';}
+export interface Condition {rules:typeof CORE_RULES;athletes:Record<string,Vital>;lock:Lock|null;}
+export const emptyCondition=():Condition=>({rules:CORE_RULES,athletes:{},lock:null});
+const fresh=():Vital=>({energy:ENERGY_MAX,xp:Array(8).fill(0),up:Array(8).fill(0)});
+export const vital=(c:Condition,id:string):Vital=>c.athletes[id]??fresh();
+export const energyOf=(c:Condition,id:string)=>c.athletes[id]?.energy??ENERGY_MAX;
+export const fatigueOf=(energy:number)=>ENERGY_MAX-energy;
+export const pointsWon=(c:Condition,id:string)=>vital(c,id).up.reduce((n,x)=>n+x,0);
+
+/** The athlete as he is today in this career. */
+export function effective(a:Athlete,c:Condition):Athlete{
+ const v=c.athletes[a.id];
+ return v?{...a,attrs:a.attrs.map((x,i)=>x+v.up[i])}:a;
+}
+/** Base XP of an athlete: grows with potential. POT 80 → 100; limits 52 (POT ≤68) and 148 (POT ≥92). */
+export const baseXp=(potential:number)=>100+4*(Math.min(92,Math.max(68,Math.round(potential)))-80);
+/** XP needed for the next point of an attribute at `value` (H1 curve × 1.75). */
+export const pointCost=(value:number)=>value<60?350:value<70?525:value<80?700:value<90?1050:1400;
+export const atCeiling=(a:Athlete,attrs:readonly number[])=>attrs.reduce((n,x)=>n+x,0)+1>8*a.potential;
+
+/** Adds XP (hundredths) by attribute and turns it into points while the athlete has room. `a` is the catalog athlete. */
+export function addXp(a:Athlete,v:Vital,gain:readonly (readonly [number,number])[]):Vital{
+ const xp=[...v.xp],up=[...v.up];
+ for(const [i,units] of gain){
+  const attrs=a.attrs.map((x,k)=>x+up[k]);
+  if(attrs[i]>=100||atCeiling(a,attrs))continue;
+  xp[i]+=units;
+  for(;;){
+   const now=a.attrs.map((x,k)=>x+up[k]),need=pointCost(now[i])*UNIT;
+   if(xp[i]<need||now[i]>=100||atCeiling(a,now))break;
+   xp[i]-=need;up[i]++;
+  }
+ }
+ return {...v,xp,up};
+}
+/** XP of one official series: 20% of the base per map played, at most three maps, no bonus for winning. */
+export function matchGain(a:Athlete,maps:number):[number,number][]{
+ const n=Math.min(XP_MAPS_PER_SERIES,maps),perMap=baseXp(a.potential)*MATCH_XP_PERCENT;
+ return MATCH_SHARE.map(([i,share])=>[i,perMap*share/100*n]);
+}
+const put=(c:Condition,id:string,v:Vital):Condition=>({...c,athletes:{...c.athletes,[id]:v}});
+/** Energy spent by one map, applied to each of the athletes who played it. */
+export function spendMap(c:Condition,team:readonly Athlete[]):Condition{
+ return team.reduce((out,a)=>{const v=vital(out,a.id);return put(out,a.id,{...v,energy:Math.max(0,v.energy-MATCH_MAP)});},c);
+}
+export function rewardSeries(c:Condition,team:readonly Athlete[],maps:number):Condition{
+ return team.reduce((out,a)=>put(out,a.id,addXp(a,vital(out,a.id),matchGain(a,maps))),c);
+}
+export interface Club {id:string;athletes:readonly string[];played:boolean;manager:boolean;}
+/**
+ * End of day `day`: everyone recovers overnight (+8). A rest day gives +26 instead. The manager rests only by
+ * choosing it; AI clubs rest on a day without a series when any starter is under 60.
+ */
+export function closeDay(c:Condition,day:number,clubs:readonly Club[]):Condition{
+ const out:Record<string,Vital>={...c.athletes};
+ for(const club of clubs){
+  const rest=!club.played&&(club.manager?c.lock?.day===day&&c.lock.kind==='rest':club.athletes.some(id=>energyOf(c,id)<AI_REST_BELOW));
+  for(const id of club.athletes){const v=out[id];if(v)out[id]={...v,energy:Math.min(ENERGY_MAX,v.energy+(rest?REST:NIGHT))};}
+ }
+ return {...c,athletes:out,lock:null};
+}
+/** Save-integrity check. */
+export function conditionProblem(c:any,day:number,known:(id:string)=>boolean):string|null{
+ if(!c||typeof c!=='object'||c.rules!==CORE_RULES||!c.athletes||typeof c.athletes!=='object')return 'Condição do elenco inválida.';
+ const eight=(x:unknown)=>Array.isArray(x)&&x.length===8&&x.every(n=>Number.isInteger(n)&&n>=0);
+ for(const [id,v] of Object.entries<any>(c.athletes))
+  if(!known(id)||!v||!Number.isInteger(v.energy)||v.energy<0||v.energy>ENERGY_MAX||!eight(v.xp)||!eight(v.up))return 'Condição de atleta inválida.';
+ if(c.lock!==null&&(!c.lock||c.lock.kind!=='rest'||c.lock.day!==day))return 'Agenda do dia inválida.';
+ return null;
+}

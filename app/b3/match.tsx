@@ -13,6 +13,8 @@ import {PROVISIONAL} from '../../lib/b3/repertory';
 import type {Organization} from '../../lib/b3/organization';
 import type {Competition} from '../../lib/b3/standings';
 import {FOUNDERS,replacedSlot} from '../../lib/b3/organization';
+import {effective,energyOf,fatigueOf} from '../../lib/b3/condition';
+import type {Condition} from '../../lib/b3/condition';
 import {ECONOMY_LABEL,FORM_LENGTH,addTally,attackingNow,buildDossier,clock,createRun,defaultEconomy,defaultSlots,familiarityLabel,familiarityOf,lifeAt,roundNumber,slotsProblem,stepRound} from '../../lib/b3/match-experience';
 import type {Dossier,Economy,Replay,Run,Slot} from '../../lib/b3/match-experience';
 import DocaMap from './doca-map';
@@ -43,13 +45,14 @@ const Empty=({children,lock}:{children:ReactNode;lock?:boolean})=><div className
 const art=(a:Agent,k:'card'|'preview')=>artUrl(AGENT_ART[a][k]);
 const AgentImg=({agent,size}:{agent:Agent;size:number})=><img className="me-ag" src={art(agent,'preview')} alt={agent} width={size} height={size} loading="lazy"/>;
 
-export interface Props {org:Organization;roster:string[];oppId:string;competition:Competition;start:'dossier'|'locker';day:number;onExit:()=>void;}
-export default function MatchExperience({org,roster,oppId,competition,start,day,onExit}:Props){
+export interface Props {org:Organization;roster:string[];condition:Condition;oppId:string;competition:Competition;start:'dossier'|'locker';day:number;onExit:()=>void;}
+export default function MatchExperience({org,roster,condition,oppId,competition,start,day,onExit}:Props){
  const myId=replacedSlot(org.conference);
  const nameOf=(id:string)=>id===myId?org.name:FOUNDERS.find(f=>f.slot===id)?.name??id;
  const tagOf=(id:string)=>id===myId?org.tag:FOUNDERS.find(f=>f.slot===id)?.tag??id.slice(-2);
- const mine=useMemo(()=>squad(myId,org,roster),[myId,org,roster]);
- const theirs=useMemo(()=>squad(oppId,org,roster),[oppId,org,roster]);
+ const mine=useMemo(()=>squad(myId,org,roster).map(a=>effective(a,condition)),[myId,org,roster,condition]);
+ const theirs=useMemo(()=>squad(oppId,org,roster).map(a=>effective(a,condition)),[oppId,org,roster,condition]);
+ const fatigue=(id:string)=>fatigueOf(energyOf(condition,id));
  const dossier=useMemo(()=>buildDossier({mineId:myId,oppId,mine,opp:theirs,results:[...competition.results,...competition.cup],nameOf,tagOf}),[myId,oppId,mine,theirs,competition.results,competition.cup]);
  const [view,setView]=useState<View>(start==='locker'?'locker':'dossier');
  const [slots,setSlots]=useState<Slot[]>(()=>defaultSlots(mine));
@@ -62,7 +65,7 @@ export default function MatchExperience({org,roster,oppId,competition,start,day,
   {view==='dossier'&&<><Top right="First Journey" back={onExit} label="Central"/><Title eyebrow="Tactical Dossier" title="Análise do adversário" sub={sub}/><Dossier_ d={dossier} tab={tab} setTab={setTab} open={(a)=>setWho({a,side:'opp'})} toHistory={()=>setView('history')} toLocker={()=>setView('locker')} exit={onExit}/></>}
   {view==='history'&&<><Top right="First Journey" back={()=>setView('dossier')} label="Dossiê"/><Title eyebrow="Tactical Dossier" title="Histórico competitivo" sub="Dossiê do adversário · Challenger League"/><History d={dossier} back={()=>setView('dossier')} next={()=>setView('locker')}/></>}
   {view==='locker'&&<><Top right="First Journey" back={()=>setView('dossier')} label="Análise"/><Title eyebrow="Tactical Locker Room" title="Preparação da partida" sub={sub}/><Locker d={dossier} slots={slots} setSlots={setSlots} open={(a)=>setWho({a,side:'mine'})} back={()=>setView('dossier')} next={()=>setView('center')}/></>}
-  {view==='center'&&<MatchCenter key="mc" d={dossier} slots={slots} opp={theirs} oppId={oppId} back={()=>setView('locker')} exit={onExit}/>}
+  {view==='center'&&<MatchCenter key="mc" d={dossier} slots={slots} opp={theirs} oppId={oppId} fatigue={fatigue} back={()=>setView('locker')} exit={onExit}/>}
   {who&&<AthleteModal a={who.a} side={who.side} onClose={()=>setWho(null)}/>}
  </div>;
 }
@@ -146,8 +149,8 @@ function Locker({d,slots,setSlots,open,back,next}:{d:Dossier;slots:Slot[];setSlo
 
 /* ---------- ME-03 + ME-03.01 ---------- */
 const SPEED=4;// game milliseconds per real millisecond
-function MatchCenter({d,slots,opp,oppId,back,exit}:{d:Dossier;slots:Slot[];opp:Athlete[];oppId:string;back:()=>void;exit:()=>void}){
- const [run,setRun]=useState<Run>(()=>createRun({id:`me:${d.mine.id}:${oppId}`,seed:20270115,mine:slots,opp,oppId}));
+function MatchCenter({d,slots,opp,oppId,fatigue,back,exit}:{d:Dossier;slots:Slot[];opp:Athlete[];oppId:string;fatigue:(id:string)=>number;back:()=>void;exit:()=>void}){
+ const [run,setRun]=useState<Run>(()=>createRun({id:`me:${d.mine.id}:${oppId}`,seed:20270115,mine:slots,opp,oppId,fatigue}));
  const [phase,setPhase]=useState<'prep'|'live'|'result'>('prep');
  const [replay,setReplay]=useState<Replay|null>(null),[t,setT]=useState(0);
  const [plan,setPlan]=useState<{attack:TeamPlan['attack'];defense:TeamPlan['defense'];site:'A'|'B'}>({attack:'fast',defense:'balanced',site:'A'});

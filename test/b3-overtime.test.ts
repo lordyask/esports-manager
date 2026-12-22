@@ -1,3 +1,4 @@
+import {emptyCondition} from '../lib/b3/condition.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMap,beginRound,completeRound,attackingTeam} from '../src/map.ts';
@@ -65,7 +66,7 @@ test('real engine: every new map is within 41 rounds, records the rule and repla
 });
 
 const day15=fixturesOnDay(15).map(f=>playSeries(f,org,roster,PROVISIONAL));
-const career=(results:SeriesResult[])=>({draft:null,organization:org,market:{catalog:CATALOG.id,selection:[],roster},finance:openFinance(roster.map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)}))),clock:{day:16,resolved:[15]},inbox:newProgress(org).inbox!,competition:{...emptyCompetition(),results}});
+const career=(results:SeriesResult[])=>({draft:null,organization:org,market:{catalog:CATALOG.id,selection:[],roster},finance:openFinance(roster.map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)}))),clock:{day:16,resolved:[15]},inbox:newProgress(org).inbox!,competition:{...emptyCompetition(),results},condition:emptyCondition()});
 /** The same day with the first series replaced by hand-written maps. */
 const withMaps=(first:[number,number],extra:object={})=>day15.map((r,i)=>{
  if(i)return r;

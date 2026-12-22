@@ -2,11 +2,13 @@
 import {useState} from 'react';
 import {ATTRIBUTES,familiarAgents} from '../../lib/b3/athletes';
 import type {Athlete} from '../../lib/b3/athletes';
-import {MODES,REGISTERABLE,REST_LEVELS,planProblem} from '../../lib/b3/training';
+import {MODES,REGISTERABLE,planProblem} from '../../lib/b3/training';
 import type {ModeId,Plan} from '../../lib/b3/training';
+import {ENERGY_MAX,MATCH_MAP,NIGHT,REST,TIRED_BELOW,UNIT,energyOf,pointCost,pointsWon,vital} from '../../lib/b3/condition';
+import type {Condition} from '../../lib/b3/condition';
 
-/** Hub de Treinamento (Umbra 03.x). Estrutura apenas: nada aqui altera atributos, OVR, estamina ou saldo. Planos ficam só nesta sessão. */
-export default function Training({ath,rivals}:{ath:Athlete[];rivals:string[]}){
+/** Hub de Treinamento (Umbra 03.x). INC-08A: energia, descanso e XP das partidas oficiais são reais. As sessões de treino ainda são só planos desta sessão. */
+export default function Training({ath,rivals,condition,day,restBlock,onRest,busy}:{ath:Athlete[];rivals:string[];condition:Condition;day:number;restBlock:string|null;onRest:()=>void;busy:boolean}){
  const [mode,setMode]=useState<ModeId|null>(null);
  const [plans,setPlans]=useState<Plan[]>([]);
  const [picked,setPicked]=useState<string[]>([]);
@@ -22,23 +24,37 @@ export default function Training({ath,rivals}:{ath:Athlete[];rivals:string[]}){
  const register=()=>{if(!plan||planProblem(plan))return;setPlans(p=>[...p,plan]);setMsg('Plano registrado nesta sessão. Ainda não há efeito sobre os atletas.');setPicked(plan.mode==='atributos'?ath.map(a=>a.id):[]);setTarget('');};
  const radio=(label:string,on:boolean,set:()=>void,key:string)=><button key={key} role="radio" aria-checked={on} className={`u-opt${on?' on':''}`} onClick={set}>{label}</button>;
 
+ const resting=condition.lock?.day===day;
+ const energy=Math.round(ath.reduce((n,a)=>n+energyOf(condition,a.id),0)/(ath.length||1));
+ const restAction=<><button className="u-btn u-primary" disabled={!!restBlock||busy} aria-disabled={!!restBlock||busy} onClick={onRest}>{resting?'Descanso marcado ✓':'Descansar hoje'}</button>
+  <p className="u-sub" role="status" style={{margin:0}}>{resting?`Ao avançar o dia, cada titular recupera ${REST} de energia.`:restBlock??`Sem descanso, a noite devolve ${NIGHT}. Com descanso, ${REST}.`}</p></>;
+
  const Ico=(d:string)=><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
  const ICONS:Record<string,string>={scrim:'M4 4l16 16M20 4L4 20M4 4h4M4 4v4M20 4h-4M20 4v4',amistoso:'M3 17l5-10 4 7 3-5 6 8',agentes:'M12 3l8 9-8 9-8-9z',atributos:'M5 19L19 5M10 5h9v9',descanso:'M20 14a8 8 0 1 1-10-10 6 6 0 0 0 10 10z'};
  const STATE:Record<ModeId,string>={ranked:'Depende das partidas',scrim:'Depende das partidas',amistoso:'Depende das partidas',agentes:'Planejar',atributos:'Planejar',descanso:'Planejar'};
  if(!m)return <section className="u-glass u-tr" aria-labelledby="u-trh">
-  <div className="u-rowb"><h1 id="u-trh" className="u-h1">Centro de treinamento</h1><span className="u-soon">Estrutura · sem efeito nos atletas</span></div>
+  <div className="u-rowb"><h1 id="u-trh" className="u-h1">Centro de treinamento</h1><span className="u-soon">Treinos em desenvolvimento</span></div>
   <div className="u-tr-top">
    <div className="u-ranked"><div className="u-ranked-art" aria-hidden="true"><svg width="120" height="120" viewBox="0 0 120 120" fill="none" stroke="currentColor" strokeWidth="3"><path d="M60 8l52 52-52 52L8 60z"/><path d="M60 34l26 26-26 26-26-26z" fill="currentColor" opacity=".55"/></svg></div>
     <div className="u-ranked-b"><div><h2 className="u-hero-h">Ranked</h2><p className="u-sub">Ascensão Nexus · ambiente competitivo ranqueado.</p></div><button className="u-btn u-primary" onClick={()=>open('ranked')}>Acessar lobby →</button></div></div>
    <div className="u-cond"><small>Condição da equipe</small>
-    <div className="row"><span>Pontos de treinamento</span><b>Em desenvolvimento</b></div>
-    <div className="row"><span>Estamina coletiva</span><b>Em desenvolvimento</b></div>
-    <p className="u-sub" style={{margin:0}}>Estamina e pontos ainda não existem no jogo; nada é inventado aqui.</p>
-    <button className="u-btn" onClick={()=>open('descanso')}>Gerenciar descanso →</button></div>
+    <div className="row"><span>Energia média</span><b>{energy} / {ENERGY_MAX}</b></div>
+    <p className="u-sub" style={{margin:0}}>Cada mapa oficial gasta {MATCH_MAP} de energia. Abaixo de {TIRED_BELOW}, o rendimento na partida cai.</p>
+    {restAction}</div>
   </div>
+  <h2 className="u-h">Energia e evolução dos titulares</h2>
+  <ul className="u-vitals">{ath.map(a=><Vitals key={a.id} a={a} condition={condition}/>)}</ul>
   <ul className="u-modegrid" aria-label="Modalidades">{(['scrim','amistoso','agentes','atributos'] as ModeId[]).map(id=>{const x=MODES.find(y=>y.id===id)!;const on=REGISTERABLE.includes(id);return <li key={id}><button onClick={()=>open(id)} aria-label={`Abrir ${x.label}`}><span className="u-mode-i">{Ico(ICONS[id])}</span><b>{id==='scrim'?'Scrim':id==='amistoso'?'Amistoso':id==='agentes'?'Agentes':'Atributos'}</b><small>{x.lead}</small><em className={on?'':'off'}>{STATE[id]} →</em></button></li>;})}</ul>
   <div className="u-hist"><span>Histórico de treinamentos e evolução da equipe</span><span className="u-soon">Em breve</span></div>
   {plans.length>0&&<><h2 className="u-h">Planos desta sessão</h2><ul className="u-events">{plans.map((p,i)=><li key={i}><b>{MODES.find(x=>x.id===p.mode)!.label}</b><span>{p.athletes.map(nick).join(', ')}{p.target?` · ${p.target}`:''}</span></li>)}</ul></>}
+ </section>;
+
+ if(m.id==='descanso')return <section className="u-glass u-locked" aria-labelledby="u-trm">
+  <button className="u-link" onClick={()=>open(null)}>← Centro de treinamento</button>
+  <h1 id="u-trm" className="u-h1">Descanso</h1>
+  <p className="u-sub">Vale para os cinco titulares e não pode ser desfeito no mesmo dia.</p>
+  <ul className="u-vitals">{ath.map(a=><Vitals key={a.id} a={a} condition={condition}/>)}</ul>
+  <div className="u-actions u-left">{restAction}</div>
  </section>;
 
  if(m.id==='atributos'){
@@ -66,10 +82,9 @@ export default function Training({ath,rivals}:{ath:Athlete[];rivals:string[]}){
 
   {(m.needs==='opponent')&&<><h2 className="u-h">Organizações da conferência</h2><div role="radiogroup" aria-label="Adversário" className="u-opts">{rivals.map(r=>radio(r,target===r,()=>setTarget(r),r))}</div></>}
   {m.id==='ranked'&&<p className="u-sub">As partidas ranqueadas dependem da simulação de partidas, que chega em um próximo incremento.</p>}
-  {(m.needs==='attribute'||m.needs==='rest'||m.needs==='agent')&&<><h2 className="u-h">{m.needs==='agent'?'Atleta':'Atletas'}</h2><div role="group" aria-label="Atletas" className="u-opts">{ath.map(a=><button key={a.id} role="checkbox" aria-checked={picked.includes(a.id)} className={`u-opt${picked.includes(a.id)?' on':''}`} onClick={()=>m.needs==='agent'?setPicked(picked[0]===a.id?[]:[a.id]):toggle(a.id)}>{a.nick}<small>{a.role}</small></button>)}</div></>}
+  {(m.needs==='attribute'||m.needs==='agent')&&<><h2 className="u-h">{m.needs==='agent'?'Atleta':'Atletas'}</h2><div role="group" aria-label="Atletas" className="u-opts">{ath.map(a=><button key={a.id} role="checkbox" aria-checked={picked.includes(a.id)} className={`u-opt${picked.includes(a.id)?' on':''}`} onClick={()=>m.needs==='agent'?setPicked(picked[0]===a.id?[]:[a.id]):toggle(a.id)}>{a.nick}<small>{a.role}</small></button>)}</div></>}
   {m.needs==='attribute'&&<><h2 className="u-h">Atributo de foco</h2><div role="radiogroup" aria-label="Atributo" className="u-opts">{ATTRIBUTES.map(x=>radio(x,target===x,()=>setTarget(x),x))}</div></>}
   {m.needs==='agent'&&picked.length===1&&<><h2 className="u-h">Agente</h2><div role="radiogroup" aria-label="Agente" className="u-opts">{agents.map(x=>radio(x,target===x,()=>setTarget(x),x))}</div></>}
-  {m.needs==='rest'&&<><h2 className="u-h">Nível de descanso</h2><div role="radiogroup" aria-label="Nível" className="u-opts">{REST_LEVELS.map(x=>radio(x,target===x,()=>setTarget(x),x))}</div><p className="u-sub">A estamina dos atletas ainda não existe no jogo; o descanso por enquanto é só um plano.</p></>}
 
   <div className="u-actions u-left">
    <button className="u-btn u-primary" disabled={!canRegister} aria-disabled={!canRegister} onClick={register}>{REGISTERABLE.includes(m.id)?'Registrar plano':'Em desenvolvimento'}</button>
@@ -77,4 +92,16 @@ export default function Training({ath,rivals}:{ath:Athlete[];rivals:string[]}){
   </div>
   {msg&&<p className="u-sub" role="status">{msg}</p>}
  </section>;
+}
+
+/** One athlete: energy now and the official-match XP still to be turned into points. Every number comes from the save. */
+function Vitals({a,condition}:{a:Athlete;condition:Condition}){
+ const v=vital(condition,a.id),e=v.energy,won=pointsWon(condition,a.id);
+ const rows=ATTRIBUTES.map((name,i)=>({name,value:a.attrs[i],up:v.up[i],xp:Math.floor(v.xp[i]/UNIT),cost:pointCost(a.attrs[i])})).filter(r=>r.up||v.xp[ATTRIBUTES.indexOf(r.name)]);
+ return <li>
+  <div className="u-vh"><b>{a.nick}</b><span>{won?`+${won} ponto${won>1?'s':''}`:'sem pontos ainda'}</span></div>
+  <div className={`u-en${e<TIRED_BELOW?' low':''}`} role="meter" aria-label={`Energia de ${a.nick}`} aria-valuemin={0} aria-valuemax={ENERGY_MAX} aria-valuenow={e}><span style={{width:`${e}%`}}/></div>
+  <small>Energia {e}{e<TIRED_BELOW?' · cansado':''}</small>
+  {rows.length>0&&<details><summary>Evolução</summary><dl>{rows.map(r=><div key={r.name}><dt>{r.name} {r.value}{r.up?<em> +{r.up}</em>:null}</dt><dd>{r.xp} / {r.cost} XP</dd></div>)}</dl></details>}
+ </li>;
 }

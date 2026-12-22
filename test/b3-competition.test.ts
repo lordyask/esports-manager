@@ -1,3 +1,4 @@
+import {emptyCondition} from '../lib/b3/condition.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CATALOG,ATHLETES} from '../lib/b3/catalog.ts';
@@ -83,7 +84,7 @@ test('a day settles only with all six series; results are kept and the clock mov
  assert.throws(()=>recordDay(done.clock,done.competition,results,me),/já foi concluído/);
  assert.equal(blocker(done.clock),null);
  // the save keeps them; reopening neither duplicates nor changes anything
- const data={...emptyData(),organization:org,market:{catalog:CATALOG.id,selection:[],roster},finance:fin(),clock:done.clock,inbox:newProgress(org).inbox!,competition:done.competition};
+ const data={...emptyData(),organization:org,market:{catalog:CATALOG.id,selection:[],roster},finance:fin(),clock:done.clock,inbox:newProgress(org).inbox!,competition:done.competition,condition:emptyCondition()};
  const back=decodeSave(encodeSave(data,'t')).data;assert.deepEqual(back.competition,done.competition);
  // a later change of repertory never touches stored results
  const other:PlanProvider={id:'other-9',plan:(c,s,r)=>({attack:'fast',defense:'reading',site:r%2?'A':'B'})};
