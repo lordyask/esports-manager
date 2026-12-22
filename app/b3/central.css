@@ -208,3 +208,39 @@
  .u-fh-flow{grid-template-columns:minmax(0,1fr) minmax(0,2.6fr)}.u-fh-treasury{grid-row:span 2}
  .u-fh-money.big{font-size:72px}
 }
+/* Celular compacto (Direção, 22/12): topo em uma faixa, visão geral mais densa, navegação em uma linha um pouco maior e notícias com letra maior. */
+@media(max-width:759px){
+ .u-app{--gap:8px;padding:8px}
+ .u-app .u-head{flex-wrap:nowrap;gap:6px;padding:8px}
+ .u-head .u-brand{display:none}
+ .u-head .u-season{min-width:0;gap:0}.u-head .u-season .u-bar{display:none}
+ .u-head .u-season b{font-size:14px;line-height:1.3}.u-head .u-season i{display:block;font-size:10px}
+ .u-head .u-tools{gap:6px}
+ .u-head .u-chip{padding:6px 9px;white-space:nowrap}.u-head .u-chip svg{display:none}.u-head .u-chip b{font-size:13px}
+ .u-head .u-icon-btn{width:40px;height:44px}
+ .u-head .u-btn{padding:0 10px;font-size:12px;white-space:nowrap}
+ .u-app .u-main .u-glass{padding:12px;border-radius:14px}
+ .u-app .u-glass h2{margin-bottom:8px;font-size:13px}
+ .u-app .u-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .u-grid>section{grid-column:1/-1}.u-grid>.u-train,.u-grid>.u-fin{grid-column:span 1}
+ .u-org{display:grid;grid-template-columns:72px minmax(0,1fr);gap:6px 12px;align-items:center}
+ .u-org>h2,.u-org>.u-recent,.u-org>.u-link{grid-column:1/-1}.u-org>h2{margin:0}
+ .u-org .u-emblem{padding:0}.u-org .u-emblem svg{width:66px;height:73px}.u-org .u-aura{width:80px;height:80px}
+ .u-org .u-name{font-size:19px}.u-org .u-sub{font-size:12px}
+ .u-recent{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.u-recent .u-form{margin:0;gap:4px}.u-recent .u-form span{width:22px;height:22px}.u-recent>.u-sub:last-child{display:none}
+ .u-next{gap:8px}.u-next .u-bigtitle{font-size:18px}
+ .u-next .u-team{font-size:12px;gap:4px}.u-next .u-team svg{width:60px;height:66px}
+ .u-next .u-actions{gap:6px}.u-next .u-actions .u-btn{flex:1 1 40%;padding:0 8px;font-size:12px}
+ .u-table{gap:2px}.u-table li{padding:5px 8px}
+ .u-orb{width:48px;height:48px}.u-orbs{gap:4px;margin:0}
+ .u-link{min-height:40px;padding:4px 0;font-size:13px}
+ .u-train{gap:8px}.u-train .u-ring{width:76px;height:76px}.u-train .u-ring b{font-size:20px}.u-train .u-sub{font-size:11px}.u-train .u-btn{width:100%;padding:6px;font-size:12px}
+ .u-fin .u-money{font-size:24px}.u-fin .u-money small{font-size:12px;margin-left:3px}.u-fin .u-sub{font-size:11px;margin-top:4px}
+ .u-app .u-live{padding:14px 12px;gap:10px}.u-app .u-live-t{font-size:13px;letter-spacing:.08em}
+ .u-app .u-ticker{font-size:20px;line-height:1.5}.u-app .u-track{animation-duration:90s}
+ .u-app .u-nav{gap:0;padding:5px 1px calc(5px + env(safe-area-inset-bottom));bottom:0;background:#110d1f}
+ .u-app .u-tab{min-height:70px;gap:6px;font:600 clamp(10px,3vw,12px) var(--font-inter,system-ui),sans-serif;letter-spacing:-.02em}
+ .u-app .u-tab svg{width:28px;height:28px}
+}
+@media(max-width:759px){.u-fin .u-link{font-size:12px;letter-spacing:-.01em}}
+@media(max-width:359px){.u-head .u-chip small{display:none}.u-head .u-chip{padding:6px 7px}.u-head .u-season i{font-size:9px}.u-head .u-btn{padding:0 8px}}
