@@ -1,11 +1,12 @@
 /** Read-only views over the persisted finance state, for the Financial Hub screens. No economic rule lives here and nothing is written. */
+import {ledgerOrder} from './finance.ts';
 import type {Finance,LedgerEntry} from './finance.ts';
 
 export interface Movement {key:string;date:string;kind:LedgerEntry['kind'];amount:number;balance:number;entries:LedgerEntry[];}
 /** Ledger grouped by date and kind, oldest first, each row with the balance after it. */
 export function movements(f:Finance):Movement[]{
  const out:Movement[]=[];let balance=0;
- for(const e of [...f.ledger].sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==='capital'?-1:b.kind==='capital'?1:a.id.localeCompare(b.id)))){
+ for(const e of [...f.ledger].sort(ledgerOrder)){
   balance+=e.amount;
   const key=`${e.date}:${e.kind}`,last=out[out.length-1];
   if(last?.key===key){last.amount+=e.amount;last.balance=balance;last.entries.push(e);}

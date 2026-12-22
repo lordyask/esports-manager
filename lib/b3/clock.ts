@@ -60,7 +60,9 @@ export function advanceDay(clock:Clock,finance:Finance,inbox:readonly Message[],
  if(me&&!has('enroll')){const e=enrollment({name:me.name(me.id),conference:me.conf});add({id:e.id,day:e.day,kind:e.kind,title:e.title,body:e.body});}
  if(res.paid>0){
   const entries=res.finance.ledger.filter(e=>e.kind==='salary'&&!finance.ledger.some(x=>x.id===e.id)),total=-entries.reduce((n,e)=>n+e.amount,0);
-  add({id:`pay:${dateOf(day)}`,day,kind:'payment',title:'Folha salarial paga',body:`${fmt(total)} cr pagos em ${dm(day)}. Saldo: ${fmt(res.finance.balance)} cr.`});
+  const income=res.finance.ledger.filter(e=>e.kind==='sponsor'&&!finance.ledger.some(x=>x.id===e.id)),received=income.reduce((n,e)=>n+e.amount,0);
+  if(entries.length)add({id:`pay:${dateOf(day)}`,day,kind:'payment',title:'Folha salarial paga',body:`${fmt(total)} cr pagos em ${dm(day)}. Saldo: ${fmt(res.finance.balance)} cr.`});
+  if(received)add({id:`spn:${dateOf(day)}`,day,kind:'payment',title:'Patrocínio recebido',body:`${fmt(received)} cr creditados em ${dm(day)} (${income.map(e=>e.memo).join('; ')}).`});
  }
  for(const e of startsOn(day))if(e.notify)add({id:`evt:${e.id}`,day,kind:'event',title:e.title,body:e.detail});
  const comp=confirm(competition,day,me,add);

@@ -90,7 +90,7 @@ test('a schema 17 career opens with an empty match list, and a played match surv
  const {salaryOf}=await import('../lib/b3/economy.ts');
  const {athleteById}=await import('../lib/b3/catalog.ts');
  const {sha256}=await import('../src/hash.ts');
- assert.equal(SAVE_SCHEMA,18);
+ assert.equal(SAVE_SCHEMA,19);
  const o=confirmOrganization({...emptyDraft(),conference:'north',country:'us',name:'Time Teste',tag:'TTS'});
  const five=marketFor(CATALOG,'north').free.slice(0,5),p=newProgress(o);
  const data={...emptyData(),organization:o,market:{...newMarket(),roster:five},finance:openFinance(five.map(id=>({athlete:id,salary:salaryOf(athleteById(id)!)}))),...p};

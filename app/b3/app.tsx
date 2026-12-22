@@ -14,6 +14,9 @@ import {CATALOG,athleteById} from '../../lib/b3/catalog';
 import {marketFor} from '../../lib/b3/market';
 import {Market as MarketScreen,Roster,FinancePanel} from './market';
 import {openFinance} from '../../lib/b3/finance';
+import {SPONSORSHIP_ENABLED,brandOf,signPrincipal} from '../../lib/b3/commercial';
+import type {SponsorId} from '../../lib/b3/commercial';
+import SponsorFounding from './sponsor-founding';
 import {advanceDay,recordDay} from '../../lib/b3/clock';
 import type {Me} from '../../lib/b3/clock';
 import {played,scheduleOn} from '../../lib/b3/circuit';
@@ -56,7 +59,7 @@ export default function App(){
    try{
     const d=await openDb(localName('ttt-beta3'));db.current=d;
     const l=await load(d);rev.current=l.revision;
-    if(l.status==='reset')setNotice(`Esta versão inclui a economia fundadora e usa um novo formato de salvamento (${l.reason}). A carreira experimental anterior foi reiniciada; uma cópia foi preservada no navegador. Recrie sua organização e monte o elenco novamente.`);
+    if(l.status==='reset')setNotice(`As carreiras experimentais foram reiniciadas para o novo sistema de patrocínios (${l.reason}). Uma cópia da anterior foi preservada no navegador. Recrie sua organização e monte o elenco.`);
     setOrg(l.data.organization);setMarket(l.data.market);setFinance(l.data.finance);setClock(l.data.clock);setInbox(l.data.inbox);setCompetition(l.data.competition);setCondition(l.data.condition);setDraft(l.data.draft??emptyDraft());setPhase({kind:'ready'});
    }catch(e){setPhase({kind:'error',message:e instanceof Error?e.message:String(e)});}
   })();
@@ -87,8 +90,17 @@ export default function App(){
   if(!org||!market||busy)return;const free=marketFor(CATALOG,org.conference).free,picks=market.selection;
   const problem=rosterProblem(picks,free);if(problem){setFailure(problem);return;}
   setBusy(true);setFailure('');
-  try{await queue.current;const fin=openFinance(picks.map(id=>({athlete:id,salary:salaryOf(athleteById(id)!)})));await saveMarket({catalog:market.catalog,selection:[],roster:[...picks]},true,fin);}
+  try{await queue.current;const opened=openFinance(picks.map(id=>({athlete:id,salary:salaryOf(athleteById(id)!)}))),pending={...opened,commercial:{principal:'pending' as const,ai:{}}};const fin=SPONSORSHIP_ENABLED?pending:signPrincipal(pending,'none',org.conference);await saveMarket({catalog:market.catalog,selection:[],roster:[...picks]},true,fin);}
   catch(e){setFailure(e instanceof Error?e.message:String(e));setMarket(market);}finally{setBusy(false);}
+ }
+ /** Answers the founding offers: contract, AI choices and the notice are written together, once. */
+ async function sponsor(choice:SponsorId|'none'){
+  if(!org||!market?.roster||!finance||!clock||!inbox||busy)return;setBusy(true);setFailure('');
+  try{
+   await queue.current;const fin=signPrincipal(finance,choice,org.conference),brand=brandOf(choice);
+   const note:Message={id:'sponsor:founding',day:clock.day,kind:'event',title:brand?`Contrato assinado · ${brand.name}`:'Sem patrocinador principal',body:brand?`${brand.name} é o patrocinador principal até 12/03. A receita fixa é creditada junto com os pagamentos de 31/01, 28/02 e 12/03.`:'A organização segue a First Journey sem patrocinador principal.',read:false},mail=[...inbox,note];
+   rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance:fin,clock,inbox:mail,competition,condition},rev.current,labBuild);setFinance(fin);setInbox(mail);window.scrollTo(0,0);
+  }catch(e){setFailure(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  }
  /** Plays the official series still open today and records them in memory; the caller writes the result. */
  async function playToday(at:Clock,comp:Competition,start:Condition){
@@ -183,7 +195,7 @@ export default function App(){
  return <main className={inGame?'b3 b3-wide':'b3'}>
   {!inGame&&<header className="b3-top"><span className="b3-brand">TTT <small>Towards The Top · Beta 3.0 First Journey</small></span></header>}
   {notice&&<div className="b3-note" role="status">{notice} <button className="b3-link" onClick={()=>setNotice('')}>Dispensar</button></div>}
-  {org&&market&&!market.roster?<><MarketScreen org={org} selection={market.selection} onChange={select} onConfirm={hire} busy={busy} failure={failure}/><div className="b3-row b3-reset"><ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/></div></>:org&&market?.roster?<Command org={org} roster={market.roster} finance={finance} clock={clock} inbox={inbox} competition={competition} condition={condition} rest={rest} session={session} ranked={ranked} agenda={agendaActions} advance={advance} simulate={simulateRound} progress={progress} readAll={readAll} busy={busy} wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset} failure={failure}/>:
+  {org&&market&&!market.roster?<><MarketScreen org={org} selection={market.selection} onChange={select} onConfirm={hire} busy={busy} failure={failure}/><div className="b3-row b3-reset"><ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/></div></>:org&&market?.roster&&finance?.commercial.principal==='pending'?<SponsorFounding finance={finance} orgName={org.name} busy={busy} failure={failure} onChoose={sponsor} reset={<ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/>}/>:org&&market?.roster?<Command org={org} roster={market.roster} finance={finance} clock={clock} inbox={inbox} competition={competition} condition={condition} rest={rest} session={session} ranked={ranked} agenda={agendaActions} advance={advance} simulate={simulateRound} progress={progress} readAll={readAll} busy={busy} wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset} failure={failure}/>:
    <Wizard draft={draft} edit={edit} confirm={confirm} busy={busy} failure={failure}/>}
   <footer className="b3-sign"><b>MYXEN STUDIOS</b> · Beyond Worlds. Beyond Imagination.</footer>
  </main>;

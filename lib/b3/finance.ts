@@ -1,19 +1,32 @@
 import {ECONOMY,contractCost,contractPayments} from './economy.ts';
 import type {EconomyConfig} from './economy.ts';
+import {brandOf,commercialProblem,noCommercial} from './commercial.ts';
+import type {Commercial,SponsorContract} from './commercial.ts';
 
 /** Persistent financial state (Modelo B). Pure functions: nothing here reads a clock or mutates its input. */
 export interface InstallmentRef {date:string;label:string;amount:number;}
 export interface Contract {athlete:string;salary:number;start:string;end:string;installments:InstallmentRef[];}
-export interface LedgerEntry {id:string;date:string;kind:'capital'|'salary';amount:number;athlete?:string;memo:string;}
-export interface Finance {capital:number;balance:number;contracts:Contract[];ledger:LedgerEntry[];}
+export interface LedgerEntry {id:string;date:string;kind:'capital'|'salary'|'sponsor';amount:number;athlete?:string;brand?:string;memo:string;}
+export interface Finance {capital:number;balance:number;contracts:Contract[];ledger:LedgerEntry[];commercial:Commercial;}
 
 const CAPITAL_ENTRY='capital:initial';
 /** Opens the organization's books at signing: the initial capital is the first ledger entry and every salary is fixed for the whole contract. */
 export function openFinance(contracts:readonly {athlete:string;salary:number}[],cfg:EconomyConfig=ECONOMY):Finance{
  const cs:Contract[]=contracts.map(c=>({athlete:c.athlete,salary:c.salary,start:cfg.player.start,end:cfg.player.end,installments:contractPayments(c.salary,cfg.player)}));
- return {capital:cfg.capital,balance:cfg.capital,contracts:cs,ledger:[{id:CAPITAL_ENTRY,date:'2027-01-01',kind:'capital',amount:cfg.capital,memo:'Capital inicial da organização'}]};
+ return {capital:cfg.capital,balance:cfg.capital,contracts:cs,ledger:[{id:CAPITAL_ENTRY,date:'2027-01-01',kind:'capital',amount:cfg.capital,memo:'Capital inicial da organização'}],commercial:noCommercial()};
 }
 const entryId=(c:Contract,i:number)=>`salary:${c.athlete}:${c.installments[i].date}`;
+const sponsorId=(s:SponsorContract,i:number)=>`sponsor:${s.brand}:principal:${s.installments[i].date}`;
+export const principalOf=(f:Finance):SponsorContract|null=>typeof f.commercial.principal==='object'?f.commercial.principal:null;
+/** Order of the statement inside one day: opening capital, then money in, then money out. */
+export const ledgerOrder=(a:LedgerEntry,b:LedgerEntry)=>a.date.localeCompare(b.date)||rank(a)-rank(b)||a.id.localeCompare(b.id);
+const rank=(e:LedgerEntry)=>e.kind==='capital'?0:e.kind==='sponsor'?1:2;
+/** Fixed sponsorship still to be received on a signed contract. */
+export function guaranteed(f:Finance):number{
+ const s=principalOf(f);if(!s)return 0;
+ const ids=new Set(f.ledger.map(e=>e.id));
+ return s.installments.reduce((n,p,i)=>n+(ids.has(sponsorId(s,i))?0:p.amount),0);
+}
 /** Pays every installment due on or before asOf (ISO date) that is not yet in the ledger. Idempotent: running it twice, or out of order, never duplicates a payment. */
 export function processPayments(f:Finance,asOf:string):{finance:Finance;paid:number}{
  const seen=new Set(f.ledger.map(e=>e.id)),add:LedgerEntry[]=[];
@@ -21,8 +34,13 @@ export function processPayments(f:Finance,asOf:string):{finance:Finance;paid:num
   const id=entryId(c,i);
   if(p.date<=asOf&&!seen.has(id)){seen.add(id);add.push({id,date:p.date,kind:'salary',amount:-p.amount,athlete:c.athlete,memo:`Salário ${p.label}`});}
  });
+ const s=principalOf(f);
+ s?.installments.forEach((p,i)=>{
+  const id=sponsorId(s,i);
+  if(p.date<=asOf&&!seen.has(id)){seen.add(id);add.push({id,date:p.date,kind:'sponsor',amount:p.amount,brand:s.brand,memo:`${brandOf(s.brand)!.name} · parcela ${p.label}`});}
+ });
  if(!add.length)return {finance:f,paid:0};
- const ledger=[...f.ledger,...add].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+ const ledger=[...f.ledger,...add].sort(ledgerOrder);
  return {finance:{...f,ledger,balance:ledger.reduce((n,e)=>n+e.amount,0)},paid:add.length};
 }
 export interface Status {balance:number;due:number;available:number;insufficient:boolean;}
@@ -58,6 +76,12 @@ export function financeProblem(f:any,roster:readonly string[]):string|null{
  for(const e of f.ledger as LedgerEntry[])if(e.kind==='salary'&&!ids.has(e.id))return 'Extrato inválido.';
  for(const e of f.ledger as LedgerEntry[])if(e.kind==='salary'){
   const c=f.contracts.find((x:Contract)=>x.athlete===e.athlete);if(!c||!c.installments.some((_:InstallmentRef,i:number)=>entryId(c,i)===e.id))return 'Pagamento sem contrato correspondente.';
+ }
+ const bad=commercialProblem(f.commercial);if(bad)return bad;
+ const s=principalOf(f as Finance);
+ for(const e of f.ledger as LedgerEntry[])if(e.kind==='sponsor'){
+  const i=s?s.installments.findIndex((_,n)=>sponsorId(s,n)===e.id):-1;
+  if(i<0||e.amount!==s!.installments[i].amount||e.brand!==s!.brand)return 'Receita de patrocínio sem contrato correspondente.';
  }
  return null;
 }

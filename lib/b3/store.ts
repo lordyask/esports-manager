@@ -1,4 +1,4 @@
-import {decodeSave,emptyData,encodeSave} from './save.ts';
+import {MIN_CAREER_SCHEMA,decodeSave,emptyData,encodeSave} from './save.ts';
 import type {Data} from './save.ts';
 
 const STORE='save';
@@ -22,7 +22,8 @@ const get=(s:IDBObjectStore,key:string)=>new Promise<Row|undefined>((resolve,rej
 export async function load(db:IDBDatabase):Promise<Loaded>{
  const t=db.transaction(STORE,'readwrite'),s=t.objectStore(STORE),row=await get(s,'active');
  if(!row){await done(t);return {status:'empty',revision:0,data:emptyData()};}
- try{const {data}=decodeSave(row.text);await done(t);return {status:'ok',revision:row.revision,data};}
+ try{const {data}=decodeSave(row.text);
+  if(JSON.parse(row.text).schema<MIN_CAREER_SCHEMA)throw new Error('carreira anterior ao sistema de patrocínios');await done(t);return {status:'ok',revision:row.revision,data};}
  catch(e){
   s.put(row,'rejected');s.delete('active');await done(t);
   return {status:'reset',revision:0,data:emptyData(),reason:e instanceof Error?e.message:String(e)};

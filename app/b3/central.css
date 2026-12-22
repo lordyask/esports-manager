@@ -258,3 +258,10 @@
 .u-kds{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:8px}
 .u-kd{width:100%;border-collapse:collapse;font-size:12px}.u-kd caption{text-align:left;color:var(--accent-text);padding-bottom:4px}
 .u-kd th,.u-kd td{padding:4px 6px;border-bottom:1px solid #1c1730;text-align:right}.u-kd th:first-child{text-align:left}.u-kd thead th{color:var(--muted);font-weight:400}
+/* TTT-SP-09: founding sponsor offers. */
+.u-app.u-found{display:block}
+.u-found .u-fh{display:flex;flex-direction:column;gap:var(--gap)}
+.u-found-sum dl{display:flex;flex-wrap:wrap;gap:10px 28px;margin:10px 0 0}.u-found-sum dt{color:var(--muted);font-size:12px}.u-found-sum dd{margin:0;font:700 18px var(--font-sora),sans-serif}
+.u-found .u-fh-offers ul{max-height:none}.u-found .u-btn[aria-pressed=true]{border-color:#8b5cf6;background:rgb(109 40 217 / .28)}
+.u-found-confirm{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}.u-found-confirm p{flex:1 1 100%}.u-found-confirm .u-btn{flex:1 1 130px}
+.u-fh-detail dt{flex:1 1 40%}.u-fh-detail dd{white-space:normal;text-align:right;min-width:0}

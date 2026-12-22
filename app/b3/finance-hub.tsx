@@ -2,7 +2,8 @@
 import {useState} from 'react';
 import {athleteById} from '../../lib/b3/catalog';
 import {dayMonth} from '../../lib/b3/economy';
-import {status,totalCost} from '../../lib/b3/finance';
+import {guaranteed,principalOf,status,totalCost} from '../../lib/b3/finance';
+import {brandOf} from '../../lib/b3/commercial';
 import type {Finance} from '../../lib/b3/finance';
 import {movements,nextPayment,totals} from '../../lib/b3/finance-view';
 import type {Movement} from '../../lib/b3/finance-view';
@@ -15,7 +16,18 @@ export type FinView='hub'|'patrocinios'|'folha'|'fluxo';
 export type FlowFilter='todas'|'receitas'|'despesas';
 /** Shape the commercial system will have to provide. Nothing produces it yet, so both lists below are empty. */
 export interface SponsorView {id:string;brand:string;value:string;kind:string;details:{label:string;value:string}[];}
-const CONTRACTS:SponsorView[]=[],PROPOSALS:SponsorView[]=[];
+const PROPOSALS:SponsorView[]=[];
+/** The signed principal as the screen shows it: received and still guaranteed come from the ledger, never from expectations. */
+function contractsOf(f:Finance|null):SponsorView[]{
+ const s=f&&principalOf(f);if(!f||!s)return [];
+ const b=brandOf(s.brand)!,received=f.ledger.filter(e=>e.kind==='sponsor').reduce((n,e)=>n+e.amount,0);
+ return [{id:s.brand,brand:b.name,value:`${b.monthly.toLocaleString('pt-BR')} cr/mês`,kind:'Patrocinador principal',details:[
+  {label:'Vigência',value:`${dayMonth(s.signed)} a ${dayMonth(s.end)}`},
+  {label:'Receita já recebida',value:`${received.toLocaleString('pt-BR')} cr`},
+  {label:'Fixo ainda garantido',value:`${guaranteed(f).toLocaleString('pt-BR')} cr`},
+  {label:'Bônus por série vencida',value:b.winBonus?`${b.winBonus.toLocaleString('pt-BR')} cr (ainda não pago)`:'Sem bônus'},
+ ]}];
+}
 
 const fmt=(n:number)=>n.toLocaleString('pt-BR');
 const signed=(n:number)=>n>0?`+${fmt(n)}`:n<0?`−${fmt(-n)}`:'0';
@@ -40,7 +52,7 @@ export default function FinancialHub({finance,org,day,view,onView,onCalendar}:{f
  const [filter,setFilter]=useState<FlowFilter>('todas');
  const open=(v:FinView,f:FlowFilter='todas')=>{setFilter(f);onView(v);window.scrollTo(0,0);};
  const back=()=>open('hub');
- if(view==='patrocinios')return <Sponsors onBack={back}/>;
+ if(view==='patrocinios')return <Sponsors onBack={back} contracts={contractsOf(finance)}/>;
  if(!finance)return <><Head title="Financial Hub"/><section className="u-glass"><p className="u-sub">Sem estado financeiro nesta carreira.</p></section></>;
  if(view==='folha')return <Payroll finance={finance} onBack={back} onHistory={()=>open('fluxo','despesas')} onCalendar={onCalendar}/>;
  if(view==='fluxo')return <CashFlow finance={finance} org={org} day={day} filter={filter} onFilter={setFilter} onBack={back}/>;
@@ -52,7 +64,7 @@ export default function FinancialHub({finance,org,day,view,onView,onCalendar}:{f
     <h2 id="fh-bal">Saldo disponível da organização</h2><Money n={finance.balance} big/>
     <div className="u-fh-pair"><div><small>Receitas do período</small><b className="in">{signed(t.revenue)} cr</b></div><div><small>Despesas do período</small><b>{signed(-t.expense)} cr</b></div></div>
     {st.insufficient?<p className="b3-err" role="status">Caixa insuficiente: novos compromissos voluntários estão bloqueados. Contratos existentes e participações obrigatórias são preservados.</p>
-     :st.available<0&&<p className="b3-alerts" role="status">Alerta: os salários futuros superam o caixa atual (déficit projetado sem receitas).</p>}
+     :st.available+guaranteed(finance)<0&&<p className="b3-alerts" role="status">Alerta: os salários futuros superam o caixa atual (déficit projetado sem bônus).</p>}
    </section>
    <section className="u-glass u-fh-nextpay" aria-labelledby="fh-next">
     <h2 id="fh-next">Próximo compromisso</h2>
@@ -69,9 +81,9 @@ export default function FinancialHub({finance,org,day,view,onView,onCalendar}:{f
  </div>;
 }
 
-function Sponsors({onBack,contracts=CONTRACTS,proposals=PROPOSALS}:{onBack:()=>void;contracts?:SponsorView[];proposals?:SponsorView[]}){
+function Sponsors({onBack,contracts,proposals=PROPOSALS}:{onBack:()=>void;contracts:SponsorView[];proposals?:SponsorView[]}){
  const [picked,setPicked]=useState<string|null>(null);
- const current=proposals.find(p=>p.id===picked)??null;
+ const offer=proposals.find(p=>p.id===picked)??null,current=offer??contracts[0]??null;
  const rows=current?.details??['Valor inicial','Bônus por objetivo','Objetivo contratual','Valor total possível'].map(label=>({label,value:'—'}));
  return <div className="u-fh">
   <Head title="Patrocínios" onBack={onBack}/>
@@ -90,14 +102,14 @@ function Sponsors({onBack,contracts=CONTRACTS,proposals=PROPOSALS}:{onBack:()=>v
    <section className="u-glass u-fh-offers" aria-labelledby="sp-off">
     <div className="u-rowb"><h2 id="sp-off">Propostas comerciais</h2><button className="u-btn" disabled={proposals.length<2}>Ordenar</button></div>
     {proposals.length?<ul>{proposals.map(p=><li key={p.id}><button aria-pressed={p.id===picked} onClick={()=>setPicked(p.id)}><strong>{p.brand}</strong><b>{p.value}</b><small>{p.kind}</small></button></li>)}</ul>
-     :<div className="u-fh-empty" role="status"><b>Nenhuma proposta disponível</b><span>O sistema comercial está em desenvolvimento.</span></div>}
+     :<div className="u-fh-empty" role="status"><b>Nenhuma proposta disponível</b><span>Contratos secundários chegam em uma próxima versão.</span></div>}
    </section>
    <section className="u-glass u-fh-detail" aria-labelledby="sp-det">
-    <h2 id="sp-det">Detalhes da proposta</h2>
+    <h2 id="sp-det">{offer||!current?'Detalhes da proposta':'Contrato ativo'}</h2>
     <div className="u-fh-brand">{current?current.brand:'Nenhuma proposta selecionada'}</div>
     <dl>{rows.map(r=><div key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></div>)}</dl>
-    <button className="u-btn" disabled>Consultar condições contratuais</button>
-    <button className="u-btn u-primary" disabled>Aceitar proposta →</button>
+    {(offer||!current)&&<><button className="u-btn" disabled>Consultar condições contratuais</button>
+    <button className="u-btn u-primary" disabled>Aceitar proposta →</button></>}
    </section>
   </div>
  </div>;
@@ -141,7 +153,7 @@ function Payroll({finance,onBack,onHistory,onCalendar}:{finance:Finance;onBack:(
  </div>;
 }
 
-const TITLE={capital:'Saldo de abertura',salary:'Pagamento de salários'} as const;
+const TITLE={capital:'Saldo de abertura',salary:'Pagamento de salários',sponsor:'Receita de patrocínio'} as const;
 const PERIODS=[{id:'',label:'Todo o período'},{id:'2027-01',label:'Janeiro'},{id:'2027-02',label:'Fevereiro'},{id:'2027-03',label:'Março'}];
 const PAGE=6;
 
@@ -178,7 +190,7 @@ function CashFlow({finance,org,day,filter,onFilter,onBack}:{finance:Finance;org:
 function Row({m}:{m:Movement}){
  const capital=m.kind==='capital';
  return <tr><td>{dayMonth(m.date)}</td>
-  <th scope="row">{m.kind==='salary'?<details><summary>{TITLE.salary}</summary><ul>{m.entries.map(e=><li key={e.id}>{athleteById(e.athlete??'')?.nick??e.athlete}: {signed(e.amount)} cr</li>)}</ul></details>:TITLE.capital}</th>
+  <th scope="row">{capital?TITLE.capital:<details><summary>{TITLE[m.kind]}</summary><ul>{m.entries.map(e=><li key={e.id}>{e.kind==='sponsor'?brandOf(e.brand??'')?.name:athleteById(e.athlete??'')?.nick??e.athlete}: {signed(e.amount)} cr</li>)}</ul></details>}</th>
   <td className={!capital&&m.amount>0?'in':''}>{capital?'—':signed(m.amount)}</td><td><b>{fmt(m.balance)}</b></td></tr>;
 }
 /** Step line of the real balance from day 1 to today. */
