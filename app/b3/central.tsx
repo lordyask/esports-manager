@@ -6,8 +6,8 @@ import {FOUNDERS,replacedSlot} from '../../lib/b3/organization';
 import type {Organization} from '../../lib/b3/organization';
 import {ATHLETES,CATALOG,athleteById} from '../../lib/b3/catalog';
 import {ovr,ovrShown} from '../../lib/b3/athletes';
-import {ECONOMY,dayMonth,profileOf,salaryOf} from '../../lib/b3/economy';
-import {status,totalCost} from '../../lib/b3/finance';
+import {ECONOMY,profileOf,salaryOf} from '../../lib/b3/economy';
+import {totalCost} from '../../lib/b3/finance';
 import type {Finance} from '../../lib/b3/finance';
 import {marketFor} from '../../lib/b3/market';
 import Emblem from './emblem';
@@ -26,7 +26,9 @@ import {EVENTS,STAGE_LABEL,bracket,nextFor,phase,phaseFixtures,played,regional,s
 import type {Competition} from '../../lib/b3/standings';
 import {blocker,unread} from '../../lib/b3/clock';
 import type {Clock,Message} from '../../lib/b3/clock';
-import {FinancePanel,Roster} from './market';
+import {Roster} from './market';
+import FinancialHub from './finance-hub';
+import type {FinView} from './finance-hub';
 import {MarketHub,StaffHub} from './hubs';
 import MatchExperience from './match';
 import AgendaScreen from './agenda';
@@ -56,6 +58,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
  const [tab,setTab]=useState<Tab>('central');
  const [inboxOpen,setInboxOpen]=useState(false);
  const [compOpen,setCompOpen]=useState(false);
+ const [finView,setFinView]=useState<FinView>('hub');
  const [match,setMatch]=useState<'dossier'|'locker'|null>(null);
  const TODAY=clock.day,block=blocker(clock,competition),ended=TODAY>=SEASON_DAYS,n=unread(inbox);
  /** A reservation today never disappears silently: starting something else or advancing asks first. */
@@ -63,7 +66,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
  const booked=bookedOn(condition,TODAY),bookedText=booked.map(i=>`${KIND_LABEL[i.kind]} contra ${clubName(i.slot)}`).join(', ');
  const guard=(run:()=>void)=>{if(!booked.length)return run();setPending({text:`Você tem ${bookedText} confirmado para hoje. Iniciar outra atividade cancela a reserva, sem custo.`,ok:'Cancelar reserva e continuar',run});};
  const advance=()=>{if(!booked.length)return onAdvance();setPending({text:`Você tem ${bookedText} confirmado para hoje. As partidas chegam no próximo pacote: ao avançar, a reserva é encerrada sem custo.`,ok:'Avançar mesmo assim',run:onAdvance});};
- const go=(t:Tab)=>{setInboxOpen(false);setCompOpen(false);setTab(t);};
+ const go=(t:Tab)=>{setInboxOpen(false);setCompOpen(false);setFinView('hub');setTab(t);};
  const myId=replacedSlot(org.conference),nameOf=(id:string)=>id===myId?org.name:FOUNDERS.find(f=>f.slot===id)?.name??id;
  const done=played(competition),openToday=scheduleOn(TODAY,competition).filter(f=>!done.has(f.id));
  const nextFx=nextFor(myId,TODAY,competition),opponent=nextFx?(nextFx.a===myId?nextFx.b:nextFx.a):null,simPending=!!block&&openToday.length>0;
@@ -171,7 +174,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
    </div>}
 
    {tab==='elenco'&&<><div className="u-glass u-bar-info"><h1 className="u-h1">Meu elenco</h1><span>5 atletas · Folha mensal <b>{fmt(payroll)} cr</b> · Idade média <b>{(ath.reduce((n,a)=>n+a.age,0)/(ath.length||1)).toFixed(0)} anos</b></span></div><Roster ids={roster} view={a=>effective(a,condition)}/></>}
-   {tab==='financas'&&<Finance finance={finance} org={org}/>}
+   {tab==='financas'&&!compOpen&&<FinancialHub finance={finance} org={org} day={TODAY} view={finView} onView={setFinView} onCalendar={()=>go('calendario')}/>}
    {tab==='calendario'&&<CalendarView clock={clock} finance={finance} invites={condition.agenda.invites}/>}
    {tab==='treinamento'&&<Training ath={ath} base={base} condition={condition} day={TODAY} restBlock={restBlock} trainBlock={trainBlock} onRest={()=>guard(onRest)} onTrain={c=>guard(()=>onTrain(c))} busy={busy} agenda={(kind:Kind,back:()=>void)=><AgendaScreen kind={kind} x={{condition,day:TODAY,competition,mine:myId,roster,salt:`${org.name}|${org.tag}`}} busy={busy} onBack={back} {...agenda}/>} ranked={back=><Ranked roster={roster} condition={condition} day={TODAY} table={nexusTable} block={rankedBlock} onPlay={()=>guard(onRanked)} onBack={back} busy={busy}/>}/>}
    {tab==='mercado'&&<MarketHub/>}
@@ -183,32 +186,4 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
 
   <nav aria-label="Navegação principal" className="u-glass u-nav">{TABS.map(t=><button key={t.id} aria-label={t.label} className={`u-tab${tab===t.id?' on':''}`} aria-current={tab===t.id?'page':undefined} onClick={()=>go(t.id)}><Icon d={ICON[t.id]} size={24}/><span className="u-t-full">{t.label}</span><span className="u-t-short" aria-hidden="true">{t.short}</span></button>)}</nav>
  </div>;
-}
-
-function Locked({title,tag,lead,items}:{title:string;tag:string;lead:string;items:string[]}){
- return <section className="u-glass u-locked" aria-labelledby="u-lk"><div className="u-rowb"><h1 id="u-lk" className="u-h1">{title}</h1><Soon>{tag}</Soon></div><p className="u-sub">{lead}</p>
-  <ul className="u-cards">{items.map(i=><li key={i}><b>{i}</b><small>Indisponível</small></li>)}</ul></section>;
-}
-
-function Finance({finance,org}:{finance:Finance|null;org:Organization}){
- if(!finance)return <Locked title="Financial Hub" tag="Em desenvolvimento" lead="Sem estado financeiro nesta carreira." items={[]}/>;
- const st=status(finance),ids=new Set(finance.ledger.map(e=>e.id));
- const next=finance.contracts.flatMap(c=>c.installments.filter(p=>!ids.has(`salary:${c.athlete}:${p.date}`)));
- const first=next.length?next.reduce((m,p)=>p.date<m?p.date:m,next[0].date):null,due=next.filter(p=>p.date===first).reduce((n,p)=>n+p.amount,0);
- const payroll=finance.contracts.reduce((n,c)=>n+c.salary,0);
- return <>
-  <section className="u-glass u-locked" aria-labelledby="u-fh"><h1 id="u-fh" className="u-h1">Financial Hub</h1>
-   <div className="u-kpis"><div><small>Saldo disponível</small><div className="u-money">{fmt(finance.balance)}<small>cr</small></div></div>
-    <div><small>Folha mensal</small><b>{fmt(payroll)} cr</b></div>
-    <div><small>Próximo pagamento{first?` · ${dayMonth(first)}`:''}</small><b>{fmt(due)} cr</b></div>
-    <div><small>Saldo após os contratos*</small><b className={st.available<0?'u-neg':''}>{fmt(st.available)} cr</b></div></div>
-   <p className="u-sub">* Sem receitas: patrocínios, premiações e demais receitas ainda estão em desenvolvimento. {org.name} começa com {fmt(ECONOMY.capital)} cr.</p>
-  </section>
-  <section className="u-glass u-locked" aria-labelledby="u-fs"><h2 id="u-fs" className="u-h">Folha salarial</h2>
-   <div className="u-scroll"><table className="u-tbl"><thead><tr><th scope="col">Atleta</th><th scope="col">Função</th><th scope="col">Salário mensal</th><th scope="col">Custo do contrato</th></tr></thead><tbody>
-    {finance.contracts.map(c=>{const a=athleteById(c.athlete);return <tr key={c.athlete}><th scope="row">{a?.nick??c.athlete}</th><td>{a?.role}</td><td>{fmt(c.salary)} cr</td><td>{fmt(c.installments.reduce((n,p)=>n+p.amount,0))} cr</td></tr>;})}
-    </tbody><tfoot><tr><th scope="row" colSpan={2}>Total</th><td>{fmt(payroll)} cr</td><td>{fmt(totalCost(finance))} cr</td></tr></tfoot></table></div>
-  </section>
-  <FinancePanel finance={finance}/>
- </>;
 }
