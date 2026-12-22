@@ -45,7 +45,7 @@ test('save digest, schema and tampering',()=>{
  const text=encodeSave({...emptyData(),draft:good()},'t');
  assert.equal(decodeSave(text).data.draft?.name,'Black Lynx');
  assert.throws(()=>decodeSave(text.replace('Black Lynx','Black Lynz')),/modificado/);
- assert.throws(()=>decodeSave(text.replace('"schema":14','"schema":6')),/anterior/);
+ assert.throws(()=>decodeSave(text.replace('"schema":15','"schema":6')),/anterior/);
  assert.throws(()=>decodeSave('{'),/ilegível/);
 });
 test('persistence: draft survives reopen, confirm is atomic, stale revision refused',async()=>{

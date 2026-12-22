@@ -6,6 +6,8 @@
  */
 import type {Athlete} from './athletes.ts';
 import {agentCost} from '../development.ts';
+import {emptyNexus,nexusProblem} from './nexus.ts';
+import type {Nexus} from './nexus.ts';
 
 export const CORE_RULES='core-v1';
 export const ENERGY_MAX=100,NIGHT=8,REST=26,MATCH_MAP=10,AI_REST_BELOW=60;
@@ -22,12 +24,12 @@ export const MATCH_XP_PERCENT=20;
 
 export interface Mastery {up:number;xp:number;}
 export interface Vital {energy:number;xp:number[];up:number[];agents:Record<string,Mastery>;}
-export type Activity='rest'|'attributes'|'agents';
+export type Activity='rest'|'attributes'|'agents'|'ranked';
 export interface Lock {day:number;kind:Activity;}
 /** One activity chosen by the manager. `points` = attribute or familiarity points the squad won in it. */
-export interface Entry {day:number;kind:Activity;points:number;attribute?:number;agents?:string[];}
-export interface Condition {rules:typeof CORE_RULES;athletes:Record<string,Vital>;lock:Lock|null;history:Entry[];}
-export const emptyCondition=():Condition=>({rules:CORE_RULES,athletes:{},lock:null,history:[]});
+export interface Entry {day:number;kind:Activity;points:number;attribute?:number;agents?:string[];delta?:number;}
+export interface Condition {rules:typeof CORE_RULES;athletes:Record<string,Vital>;lock:Lock|null;history:Entry[];nexus:Nexus;}
+export const emptyCondition=():Condition=>({rules:CORE_RULES,athletes:{},lock:null,history:[],nexus:emptyNexus()});
 const fresh=():Vital=>({energy:ENERGY_MAX,xp:Array(8).fill(0),up:Array(8).fill(0),agents:{}});
 export const masteryOf=(c:Condition,id:string,agent:string):Mastery=>c.athletes[id]?.agents[agent]??{up:0,xp:0};
 export const vital=(c:Condition,id:string):Vital=>c.athletes[id]??fresh();
@@ -99,7 +101,7 @@ export function closeDay(c:Condition,clubs:readonly Club[]):Condition{
  for(const club of clubs)for(const id of club.athletes){const v=out[id];if(v)out[id]={...v,energy:Math.min(ENERGY_MAX,v.energy+(club.rest?REST:NIGHT))};}
  return {...c,athletes:out,lock:null};
 }
-const KINDS=['rest','attributes','agents'];
+const KINDS=['rest','attributes','agents','ranked'];
 /** Save-integrity check. */
 export function conditionProblem(c:any,day:number,known:(id:string)=>boolean):string|null{
  if(!c||typeof c!=='object'||c.rules!==CORE_RULES||!c.athletes||typeof c.athletes!=='object')return 'Condição do elenco inválida.';
@@ -109,5 +111,5 @@ export function conditionProblem(c:any,day:number,known:(id:string)=>boolean):st
  if(c.lock!==null&&(!c.lock||!KINDS.includes(c.lock.kind)||c.lock.day!==day))return 'Agenda do dia inválida.';
  if(!Array.isArray(c.history)||c.history.some((e:any)=>!e||!KINDS.includes(e.kind)||!count(e.points)||!count(e.day)||e.day<1||e.day>day))return 'Histórico de treino inválido.';
  if(new Set(c.history.map((e:any)=>e.day)).size!==c.history.length)return 'Histórico de treino inválido.';
- return null;
+ return nexusProblem(c.nexus,day);
 }

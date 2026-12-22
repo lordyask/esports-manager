@@ -17,6 +17,7 @@ import {played,scheduleOn} from '../../lib/b3/circuit';
 import type {Condition} from '../../lib/b3/condition';
 import {chooseRest,restProblem,settleNight,train} from '../../lib/b3/day';
 import type {Choice} from '../../lib/b3/day';
+import {playRanked} from '../../lib/b3/ascension';
 import type {Competition} from '../../lib/b3/standings';
 import type {Clock,Message} from '../../lib/b3/clock';
 import type {Finance} from '../../lib/b3/finance';
@@ -142,6 +143,11 @@ export default function App(){
   try{const next=train(condition,clock.day,competition,me().id,market.roster,choice);await queue.current;rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance,clock,inbox,competition,condition:next},rev.current,labBuild);setCondition(next);}
   catch(e){setFailure(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  }
+ async function ranked(){
+  if(!org||!market?.roster||!clock||!inbox||!competition||!condition||busy)return;setBusy(true);setFailure('');
+  try{const next=playRanked(condition,clock.day,competition,me().id,market.roster,`${org.name}|${org.tag}`);await queue.current;rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance,clock,inbox,competition,condition:next},rev.current,labBuild);setCondition(next);}
+  catch(e){setFailure(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+ }
  async function wipe(){
   if(!confirmReset)return;
   try{await queue.current;await reset(db.current!);rev.current=0;setOrg(null);setMarket(null);setFinance(null);setClock(null);setInbox(null);setCompetition(null);setCondition(null);setProgress('');setDraft(emptyDraft());setNotice('Carreira apagada. Você pode criar uma nova organização.');setConfirmReset(false);}
@@ -156,7 +162,7 @@ export default function App(){
  return <main className={inGame?'b3 b3-wide':'b3'}>
   {!inGame&&<header className="b3-top"><span className="b3-brand">TTT <small>Towards The Top · Beta 3.0 First Journey</small></span></header>}
   {notice&&<div className="b3-note" role="status">{notice} <button className="b3-link" onClick={()=>setNotice('')}>Dispensar</button></div>}
-  {org&&market&&!market.roster?<><MarketScreen org={org} selection={market.selection} onChange={select} onConfirm={hire} busy={busy} failure={failure}/><div className="b3-row b3-reset"><ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/></div></>:org&&market?.roster?<Command org={org} roster={market.roster} finance={finance} clock={clock} inbox={inbox} competition={competition} condition={condition} rest={rest} session={session} advance={advance} simulate={simulateRound} progress={progress} readAll={readAll} busy={busy} wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset} failure={failure}/>:
+  {org&&market&&!market.roster?<><MarketScreen org={org} selection={market.selection} onChange={select} onConfirm={hire} busy={busy} failure={failure}/><div className="b3-row b3-reset"><ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/></div></>:org&&market?.roster?<Command org={org} roster={market.roster} finance={finance} clock={clock} inbox={inbox} competition={competition} condition={condition} rest={rest} session={session} ranked={ranked} advance={advance} simulate={simulateRound} progress={progress} readAll={readAll} busy={busy} wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset} failure={failure}/>:
    <Wizard draft={draft} edit={edit} confirm={confirm} busy={busy} failure={failure}/>}
   <footer className="b3-sign"><b>MYXEN STUDIOS</b> · Beyond Worlds. Beyond Imagination.</footer>
  </main>;
@@ -169,8 +175,8 @@ function ResetBox({wipe,confirmReset,setConfirmReset}:{wipe:()=>void;confirmRese
  </>;
 }
 
-function Command({org,roster,finance,clock,inbox,competition,condition,rest,session,advance,simulate,progress,readAll,busy,wipe,confirmReset,setConfirmReset,failure}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock|null;inbox:Message[]|null;competition:Competition|null;condition:Condition|null;rest:()=>void;session:(c:Choice)=>void;advance:()=>void;simulate:()=>void;progress:string;readAll:()=>void;busy:boolean;wipe:()=>void;confirmReset:boolean;setConfirmReset:(v:boolean)=>void;failure:string}){
- return <Central org={org} roster={roster} finance={finance} clock={clock!} inbox={inbox!} competition={competition!} condition={condition!} onRest={rest} onTrain={session} onSimulate={simulate} progress={progress} onAdvance={advance} onReadAll={readAll} busy={busy} failure={failure} reset={<ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/>}/>;
+function Command({org,roster,finance,clock,inbox,competition,condition,rest,session,ranked,advance,simulate,progress,readAll,busy,wipe,confirmReset,setConfirmReset,failure}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock|null;inbox:Message[]|null;competition:Competition|null;condition:Condition|null;rest:()=>void;session:(c:Choice)=>void;ranked:()=>void;advance:()=>void;simulate:()=>void;progress:string;readAll:()=>void;busy:boolean;wipe:()=>void;confirmReset:boolean;setConfirmReset:(v:boolean)=>void;failure:string}){
+ return <Central org={org} roster={roster} finance={finance} clock={clock!} inbox={inbox!} competition={competition!} condition={condition!} onRest={rest} onTrain={session} onRanked={ranked} onSimulate={simulate} progress={progress} onAdvance={advance} onReadAll={readAll} busy={busy} failure={failure} reset={<ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/>}/>;
 }
 
 function Wizard({draft,edit,confirm,busy,failure}:{draft:Draft;edit:(d:Draft)=>void;confirm:()=>void;busy:boolean;failure:string}){

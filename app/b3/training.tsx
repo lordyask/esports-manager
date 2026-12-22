@@ -1,5 +1,6 @@
 'use client';
 import {useState} from 'react';
+import type {ReactNode} from 'react';
 import {ATTRIBUTES,familiarAgents} from '../../lib/b3/athletes';
 import type {Athlete} from '../../lib/b3/athletes';
 import {MODES,REGISTERABLE,planProblem} from '../../lib/b3/training';
@@ -11,7 +12,7 @@ import {agentCost} from '../../lib/development';
 import {dm} from '../../lib/b3/calendar';
 
 /** Hub de Treinamento (Umbra 03.x). INC-08B: energia, descanso, atributos, agentes e histórico são reais. Ranked, Scrim e Amistoso ainda não têm efeito. */
-export default function Training({ath,base,rivals,condition,day,restBlock,trainBlock,onRest,onTrain,busy}:{ath:Athlete[];base:Athlete[];rivals:string[];condition:Condition;day:number;restBlock:string|null;trainBlock:string|null;onRest:()=>void;onTrain:(c:Choice)=>void;busy:boolean}){
+export default function Training({ath,base,rivals,condition,day,restBlock,trainBlock,onRest,onTrain,busy,ranked}:{ath:Athlete[];base:Athlete[];rivals:string[];condition:Condition;day:number;restBlock:string|null;trainBlock:string|null;onRest:()=>void;onTrain:(c:Choice)=>void;busy:boolean;ranked:(back:()=>void)=>ReactNode}){
  const [study,setStudy]=useState<Record<string,string>>({});
  const [mode,setMode]=useState<ModeId|null>(null);
  const [plans,setPlans]=useState<Plan[]>([]);
@@ -27,15 +28,16 @@ export default function Training({ath,base,rivals,condition,day,restBlock,trainB
  const radio=(label:string,on:boolean,set:()=>void,key:string)=><button key={key} role="radio" aria-checked={on} className={`u-opt${on?' on':''}`} onClick={set}>{label}</button>;
 
  const resting=condition.lock?.day===day&&condition.lock.kind==='rest',trained=condition.lock?.day===day&&condition.lock.kind!=='rest';
+ const playedRanked=condition.lock?.day===day&&condition.lock.kind==='ranked';
  const energy=Math.round(ath.reduce((n,a)=>n+energyOf(condition,a.id),0)/(ath.length||1));
  const restAction=<><button className="u-btn u-primary" disabled={!!restBlock||busy} aria-disabled={!!restBlock||busy} onClick={onRest}>{resting?'Descanso marcado ✓':'Descansar hoje'}</button>
   <p className="u-sub" role="status" style={{margin:0}}>{resting?`Ao avançar o dia, cada titular recupera ${REST} de energia.`:restBlock??`Sem descanso, a noite devolve ${NIGHT}. Com descanso, ${REST}.`}</p></>;
 
  const Ico=(d:string)=><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
  const ICONS:Record<string,string>={scrim:'M4 4l16 16M20 4L4 20M4 4h4M4 4v4M20 4h-4M20 4v4',amistoso:'M3 17l5-10 4 7 3-5 6 8',agentes:'M12 3l8 9-8 9-8-9z',atributos:'M5 19L19 5M10 5h9v9',descanso:'M20 14a8 8 0 1 1-10-10 6 6 0 0 0 10 10z'};
- const STATE:Record<ModeId,string>={ranked:'Depende das partidas',scrim:'Depende das partidas',amistoso:'Depende das partidas',agentes:'Treinar',atributos:'Treinar',descanso:'Descansar'};
+ const STATE:Record<ModeId,string>={ranked:'Jogar',scrim:'Depende das partidas',amistoso:'Depende das partidas',agentes:'Treinar',atributos:'Treinar',descanso:'Descansar'};
  if(!m)return <section className="u-glass u-tr" aria-labelledby="u-trh">
-  <div className="u-rowb"><h1 id="u-trh" className="u-h1">Centro de treinamento</h1><span className="u-soon">Ranked, Scrim e Amistoso em desenvolvimento</span></div>
+  <div className="u-rowb"><h1 id="u-trh" className="u-h1">Centro de treinamento</h1><span className="u-soon">Scrim e Amistoso em desenvolvimento</span></div>
   <div className="u-tr-top">
    <div className="u-ranked"><div className="u-ranked-art" aria-hidden="true"><svg width="120" height="120" viewBox="0 0 120 120" fill="none" stroke="currentColor" strokeWidth="3"><path d="M60 8l52 52-52 52L8 60z"/><path d="M60 34l26 26-26 26-26-26z" fill="currentColor" opacity=".55"/></svg></div>
     <div className="u-ranked-b"><div><h2 className="u-hero-h">Ranked</h2><p className="u-sub">Ascensão Nexus · ambiente competitivo ranqueado.</p></div><button className="u-btn u-primary" onClick={()=>open('ranked')}>Acessar lobby →</button></div></div>
@@ -48,8 +50,10 @@ export default function Training({ath,base,rivals,condition,day,restBlock,trainB
   <ul className="u-vitals">{ath.map(a=><Vitals key={a.id} a={a} condition={condition}/>)}</ul>
   <ul className="u-modegrid" aria-label="Modalidades">{(['scrim','amistoso','agentes','atributos'] as ModeId[]).map(id=>{const x=MODES.find(y=>y.id===id)!;const on=REGISTERABLE.includes(id);return <li key={id}><button onClick={()=>open(id)} aria-label={`Abrir ${x.label}`}><span className="u-mode-i">{Ico(ICONS[id])}</span><b>{id==='scrim'?'Scrim':id==='amistoso'?'Amistoso':id==='agentes'?'Agentes':'Atributos'}</b><small>{x.lead}</small><em className={on?'':'off'}>{STATE[id]} →</em></button></li>;})}</ul>
   <h2 className="u-h">Histórico de atividades</h2>
-  {condition.history.length?<ul className="u-events">{condition.history.slice().reverse().slice(0,10).map(e=><li key={e.day}><b>{dm(e.day)} · {e.kind==='rest'?'Descanso':e.kind==='agents'?'Agentes':`Atributos: ${ATTRIBUTES[e.attribute!]}`}</b><span>{e.kind==='rest'?'Recuperação':e.points?`+${e.points} ponto${e.points>1?'s':''} no elenco`:'XP acumulado'}</span></li>)}</ul>:<p className="u-sub">Nenhuma atividade registrada ainda.</p>}
+  {condition.history.length?<ul className="u-events">{condition.history.slice().reverse().slice(0,10).map(e=><li key={e.day}><b>{dm(e.day)} · {e.kind==='rest'?'Descanso':e.kind==='agents'?'Agentes':e.kind==='ranked'?'Ranked':`Atributos: ${ATTRIBUTES[e.attribute!]}`}</b><span>{e.kind==='rest'?'Recuperação':e.kind==='ranked'?`${e.delta?`${e.delta>0?'+':''}${e.delta} NP`:'Partidas disputadas'}${e.points?` · +${e.points} no elenco`:''}`:e.points?`+${e.points} ponto${e.points>1?'s':''} no elenco`:'XP acumulado'}</span></li>)}</ul>:<p className="u-sub">Nenhuma atividade registrada ainda.</p>}
  </section>;
+
+ if(m.id==='ranked')return <>{ranked(()=>open(null))}</>;
 
  if(m.id==='descanso')return <section className="u-glass u-locked" aria-labelledby="u-trm">
   <button className="u-link" onClick={()=>open(null)}>← Centro de treinamento</button>
@@ -59,7 +63,7 @@ export default function Training({ath,base,rivals,condition,day,restBlock,trainB
   <div className="u-actions u-left">{restAction}</div>
  </section>;
 
- const run=(choice:Choice)=><><button className="u-btn u-primary" disabled={!!trainBlock||busy} aria-disabled={!!trainBlock||busy} onClick={()=>onTrain(choice)}>{trained?'Treino de hoje feito ✓':'Treinar hoje'}</button>
+ const run=(choice:Choice)=><><button className="u-btn u-primary" disabled={!!trainBlock||busy} aria-disabled={!!trainBlock||busy} onClick={()=>onTrain(choice)}>{playedRanked?'Ranked jogada hoje ✓':trained?'Treino de hoje feito ✓':'Treinar hoje'}</button>
   <p className="u-sub" role="status" style={{margin:0}}>{trained?'Avance o dia para treinar de novo.':trainBlock??`Uma atividade por dia. Cada titular gasta ${SESSION_ENERGY} de energia.`}</p></>;
 
  if(m.id==='atributos'){
@@ -99,7 +103,6 @@ export default function Training({ath,base,rivals,condition,day,restBlock,trainB
   <p className="u-sub">{m.lead}</p>
 
   {(m.needs==='opponent')&&<><h2 className="u-h">Organizações da conferência</h2><div role="radiogroup" aria-label="Adversário" className="u-opts">{rivals.map(r=>radio(r,target===r,()=>setTarget(r),r))}</div></>}
-  {m.id==='ranked'&&<p className="u-sub">As partidas ranqueadas dependem da simulação de partidas, que chega em um próximo incremento.</p>}
 
   <div className="u-actions u-left">
    <button className="u-btn u-primary" disabled={!canRegister} aria-disabled={!canRegister} onClick={register}>{REGISTERABLE.includes(m.id)?'Registrar plano':'Em desenvolvimento'}</button>
