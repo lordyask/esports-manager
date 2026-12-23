@@ -18,6 +18,22 @@ export function openFinance(contracts:readonly {athlete:string;salary:number}[],
 const entryId=(c:Contract,i:number)=>`salary:${c.athlete}:${c.installments[i].date}`;
 const sponsorId=(s:SponsorContract,i:number)=>`sponsor:${s.brand}:principal:${s.installments[i].date}`;
 export const principalOf=(f:Finance):SponsorContract|null=>typeof f.commercial.principal==='object'?f.commercial.principal:null;
+/** One receipt per contract and series: the id is what makes the bonus impossible to pay twice. */
+export const bonusId=(brand:string,fixture:string)=>`sponsor:${brand}:win:${fixture}`;
+export const isBonus=(e:LedgerEntry)=>e.kind==='sponsor'&&e.id.startsWith(`sponsor:${e.brand}:win:`);
+/** Pays the principal's bonus for each official series the organization won among the results just recorded (any format; never per map or round). Earlier results are not revisited, so nothing is retroactive. */
+export function payWinBonuses(f:Finance,results:readonly {id:string;winner:string}[],mine:string,date:string):{finance:Finance;paid:LedgerEntry[]}{
+ const s=principalOf(f),brand=s&&brandOf(s.brand);
+ if(!brand?.winBonus||date<s!.signed||date>s!.end)return {finance:f,paid:[]};
+ const seen=new Set(f.ledger.map(e=>e.id)),paid:LedgerEntry[]=[];
+ for(const r of results){
+  const id=bonusId(brand.id,r.id);
+  if(r.winner===mine&&!seen.has(id)){seen.add(id);paid.push({id,date,kind:'sponsor',amount:brand.winBonus,brand:brand.id,memo:`${brand.name} · bônus por vitória`});}
+ }
+ if(!paid.length)return {finance:f,paid};
+ const ledger=[...f.ledger,...paid].sort(ledgerOrder);
+ return {finance:{...f,ledger,balance:ledger.reduce((n,e)=>n+e.amount,0)},paid};
+}
 /** Order of the statement inside one day: opening capital, then money in, then money out. */
 export const ledgerOrder=(a:LedgerEntry,b:LedgerEntry)=>a.date.localeCompare(b.date)||rank(a)-rank(b)||a.id.localeCompare(b.id);
 const rank=(e:LedgerEntry)=>e.kind==='capital'?0:e.kind==='sponsor'?1:2;
@@ -80,8 +96,8 @@ export function financeProblem(f:any,roster:readonly string[]):string|null{
  const bad=commercialProblem(f.commercial);if(bad)return bad;
  const s=principalOf(f as Finance);
  for(const e of f.ledger as LedgerEntry[])if(e.kind==='sponsor'){
-  const i=s?s.installments.findIndex((_,n)=>sponsorId(s,n)===e.id):-1;
-  if(i<0||e.amount!==s!.installments[i].amount||e.brand!==s!.brand)return 'Receita de patrocínio sem contrato correspondente.';
+  const i=s?s.installments.findIndex((_,n)=>sponsorId(s,n)===e.id):-1,expected=!s||e.brand!==s.brand?null:isBonus(e)?brandOf(s.brand)!.winBonus:i<0?null:s.installments[i].amount;
+  if(!expected||e.amount!==expected)return 'Receita de patrocínio sem contrato correspondente.';
  }
  return null;
 }

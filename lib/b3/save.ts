@@ -1,10 +1,10 @@
 import {sha256} from '../../src/hash.ts';
-import {validDraft,validOrganization} from './organization.ts';
+import {replacedSlot,validDraft,validOrganization} from './organization.ts';
 import type {Draft,Organization} from './organization.ts';
 import {ATHLETES,CATALOG} from './catalog.ts';
 import {marketFor,rosterProblem} from './market.ts';
 import {ROSTER_SIZE} from './athletes.ts';
-import {financeProblem} from './finance.ts';
+import {bonusId,financeProblem,isBonus} from './finance.ts';
 import type {Finance} from './finance.ts';
 import {noCommercial} from './commercial.ts';
 import {clockProblem,enrollment,newClock,welcome} from './clock.ts';
@@ -81,6 +81,11 @@ export function decodeSave(text:string):{data:Data;build:string} {
  if(d.organization===null?(d.clock!==null||d.inbox!==null):clockProblem(d.clock,d.finance,d.inbox)!==null)throw new Error(`Relógio da carreira inválido: ${d.organization===null?'dados fora de uma carreira':clockProblem(d.clock,d.finance,d.inbox)}`);
  if(d.finance?.commercial.principal==='pending'&&d.clock.day!==1)throw new Error('Escolha de patrocinador pendente fora do primeiro dia.');
  if(d.organization===null?d.competition!==null:competitionProblem(d.competition,d.clock.day,d.clock.resolved)!==null)throw new Error(`Competição da carreira inválida: ${d.organization===null?'dados fora de uma carreira':competitionProblem(d.competition,d.clock.day,d.clock.resolved)}`);
+ if(d.finance){
+  // A bonus receipt is only valid for an official series this organization really won.
+  const mine=replacedSlot(d.organization.conference),won=new Set([...d.competition.results,...d.competition.cup].filter((r:any)=>r.winner===mine).map((r:any)=>r.id));
+  if(d.finance.ledger.some((e:any)=>isBonus(e)&&![...won].some(id=>e.id===bonusId(e.brand,id as string))))throw new Error('Bônus de patrocínio sem vitória oficial correspondente.');
+ }
  if(d.organization===null?d.condition!==null:conditionProblem(d.condition,d.clock.day,id=>ATHLETES.has(id))!==null)throw new Error('Condição do elenco inválida no salvamento.');
  return {data:{draft:d.draft,organization:d.organization,market:d.market,finance:d.finance,clock:d.clock,inbox:d.inbox,competition:d.competition,condition:d.condition},build:String(e.build??'')};
 }

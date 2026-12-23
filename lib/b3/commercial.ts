@@ -6,7 +6,7 @@ import {FOUNDERS,replacedSlot} from './organization.ts';
 import type {Conference} from './countries.ts';
 
 /** Sponsorship & Commercial Ecosystem, first increment (TTT-SP-09): the founding principal sponsor. Candidate values approved for LAB playtest only (Direction, 22/12).
- *  Only the fixed monthly revenue is paid here; the bonus per series won is part of the next increment. */
+ *  Fixed revenue is paid with payroll; the bonus per official series won is paid when the result is recorded. */
 export type SponsorId='wynx'|'skx'|'pulse';
 /** Kill switch: false stops new offers. Contracts already signed keep being read and paid. */
 export const SPONSORSHIP_ENABLED=true;

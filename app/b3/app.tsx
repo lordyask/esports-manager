@@ -98,17 +98,18 @@ export default function App(){
   if(!org||!market?.roster||!finance||!clock||!inbox||busy)return;setBusy(true);setFailure('');
   try{
    await queue.current;const fin=signPrincipal(finance,choice,org.conference),brand=brandOf(choice);
-   const note:Message={id:'sponsor:founding',day:clock.day,kind:'event',title:brand?`Contrato assinado · ${brand.name}`:'Sem patrocinador principal',body:brand?`${brand.name} é o patrocinador principal até 12/03. A receita fixa é creditada junto com os pagamentos de 31/01, 28/02 e 12/03.`:'A organização segue a First Journey sem patrocinador principal.',read:false},mail=[...inbox,note];
+   const note:Message={id:'sponsor:founding',day:clock.day,kind:'event',title:brand?`Contrato assinado · ${brand.name}`:'Sem patrocinador principal',body:brand?`${brand.name} é o patrocinador principal até 12/03. A receita fixa é creditada junto com os pagamentos de 31/01, 28/02 e 12/03.${brand.winBonus?' Cada série oficial vencida paga o bônus no mesmo dia.':''}`:'A organização segue a First Journey sem patrocinador principal.',read:false},mail=[...inbox,note];
    rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance:fin,clock,inbox:mail,competition,condition},rev.current,labBuild);setFinance(fin);setInbox(mail);window.scrollTo(0,0);
   }catch(e){setFailure(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  }
  /** Plays the official series still open today and records them in memory; the caller writes the result. */
- async function playToday(at:Clock,comp:Competition,start:Condition){
+ async function playToday(at:Clock,comp:Competition,start:Condition,fin:Finance){
   const done=played(comp),fx=scheduleOn(at.day,comp).filter(f=>!done.has(f.id));
   const [{playOfficial},{PROVISIONAL}]=await Promise.all([import('../../lib/b3/series'),import('../../lib/b3/repertory')]);
   const results=[];let squadNow=start;
   for(const f of fx){setProgress(`Simulando série ${results.length+1} de ${fx.length}…`);await new Promise(r=>setTimeout(r,30));const s=playOfficial(f,org!,market!.roster!,PROVISIONAL,squadNow);results.push(s.result);squadNow=s.condition;}
-  return {...recordDay(at,comp,results,me()),condition:squadNow,count:results.length};
+  const day=recordDay(at,comp,results,me(),fin);
+  return {...day,finance:day.finance??fin,condition:squadNow,count:results.length};
  }
  const unreadNotes=(c:Change):Message[]=>c.notes.map(n=>({...n,read:false}));
  const withNew=(list:Message[],add:Message[])=>[...list,...add.filter(m=>!list.some(x=>x.id===m.id))];
@@ -118,15 +119,15 @@ export default function App(){
   try{
    await queue.current;const r=advanceDay(clock,finance,inbox,competition,me());if(!r.ok){setFailure(r.reason);return;}
    const closing=endDay(ctx());
-   let at=r.clock,comp=r.competition,mail=withNew(r.inbox,unreadNotes(closing)),squadNow=settleNight(closing.condition,clock.day,competition,me().id,market.roster,`${org.name}|${org.tag}`);
+   let at=r.clock,fin=r.finance,comp=r.competition,mail=withNew(r.inbox,unreadNotes(closing)),squadNow=settleNight(closing.condition,clock.day,competition,me().id,market.roster,`${org.name}|${org.tag}`);
    const done=played(comp),open=scheduleOn(at.day,comp).filter(f=>!done.has(f.id)),mine=me().id;
    if(open.length&&!open.some(f=>f.a===mine||f.b===mine)){
-    const d=await playToday(at,comp,squadNow);at=d.clock;comp=d.competition;squadNow=d.condition;mail=withNew(mail,d.messages);
+    const d=await playToday(at,comp,squadNow,fin);at=d.clock;fin=d.finance;comp=d.competition;squadNow=d.condition;mail=withNew(mail,d.messages);
     setProgress(`${d.count} série(s) de outras organizações disputada(s) hoje. Resultados em Competições.`);
    }
    const opening=startDay({...ctx(),condition:squadNow,day:at.day,competition:comp});squadNow=opening.condition;mail=withNew(mail,unreadNotes(opening));
-   rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance:r.finance,clock:at,inbox:mail,competition:comp,condition:squadNow},rev.current,labBuild);
-   setFinance(r.finance);setClock(at);setInbox(mail);setCompetition(comp);setCondition(squadNow);
+   rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance:fin,clock:at,inbox:mail,competition:comp,condition:squadNow},rev.current,labBuild);
+   setFinance(fin);setClock(at);setInbox(mail);setCompetition(comp);setCondition(squadNow);
   }catch(e){setFailure(e instanceof Error?e.message:String(e));setProgress('');}finally{setBusy(false);}
  }
  const me=():Me=>({id:replacedSlot(org!.conference),conf:org!.conference,name:id=>id===replacedSlot(org!.conference)?org!.name:FOUNDERS.find(f=>f.slot===id)?.name??id});
@@ -137,9 +138,9 @@ export default function App(){
    await queue.current;
    const settled=played(competition);
    if(clock.resolved.includes(clock.day)||!scheduleOn(clock.day,competition).some(f=>!settled.has(f.id))){setFailure('Não há série oficial pendente hoje.');return;}
-   const t0=performance.now(),done=await playToday(clock,competition,condition),mail=withNew(inbox,done.messages);
-   rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance,clock:done.clock,inbox:mail,competition:done.competition,condition:done.condition},rev.current,labBuild);
-   setClock(done.clock);setInbox(mail);setCompetition(done.competition);setCondition(done.condition);
+   const t0=performance.now(),done=await playToday(clock,competition,condition,finance),mail=withNew(inbox,done.messages);
+   rev.current=await commit(db.current!,{...emptyData(),organization:org,market,finance:done.finance,clock:done.clock,inbox:mail,competition:done.competition,condition:done.condition},rev.current,labBuild);
+   setFinance(done.finance);setClock(done.clock);setInbox(mail);setCompetition(done.competition);setCondition(done.condition);
    setProgress(`Rodada simulada em ${((performance.now()-t0)/1000).toFixed(1).replace('.',',')} s (${done.count} séries).`);
   }catch(e){setFailure(e instanceof Error?e.message:String(e));setProgress('');}finally{setBusy(false);}
  }

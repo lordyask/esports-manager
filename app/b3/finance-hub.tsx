@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import {athleteById} from '../../lib/b3/catalog';
 import {dayMonth} from '../../lib/b3/economy';
-import {guaranteed,principalOf,status,totalCost} from '../../lib/b3/finance';
+import {guaranteed,isBonus,principalOf,status,totalCost} from '../../lib/b3/finance';
 import {brandOf} from '../../lib/b3/commercial';
 import type {Finance} from '../../lib/b3/finance';
 import {movements,nextPayment,totals} from '../../lib/b3/finance-view';
@@ -20,12 +20,13 @@ const PROPOSALS:SponsorView[]=[];
 /** The signed principal as the screen shows it: received and still guaranteed come from the ledger, never from expectations. */
 function contractsOf(f:Finance|null):SponsorView[]{
  const s=f&&principalOf(f);if(!f||!s)return [];
- const b=brandOf(s.brand)!,received=f.ledger.filter(e=>e.kind==='sponsor').reduce((n,e)=>n+e.amount,0);
+ const b=brandOf(s.brand)!,entries=f.ledger.filter(e=>e.kind==='sponsor'),wins=entries.filter(isBonus),received=entries.reduce((n,e)=>n+e.amount,0),bonus=wins.reduce((n,e)=>n+e.amount,0);
  return [{id:s.brand,brand:b.name,value:`${b.monthly.toLocaleString('pt-BR')} cr/mês`,kind:'Patrocinador principal',details:[
   {label:'Vigência',value:`${dayMonth(s.signed)} a ${dayMonth(s.end)}`},
   {label:'Receita já recebida',value:`${received.toLocaleString('pt-BR')} cr`},
   {label:'Fixo ainda garantido',value:`${guaranteed(f).toLocaleString('pt-BR')} cr`},
-  {label:'Bônus por série vencida',value:b.winBonus?`${b.winBonus.toLocaleString('pt-BR')} cr (ainda não pago)`:'Sem bônus'},
+  {label:'Bônus por série vencida',value:b.winBonus?`${b.winBonus.toLocaleString('pt-BR')} cr`:'Sem bônus'},
+  ...(b.winBonus?[{label:'Bônus já recebidos',value:`${bonus.toLocaleString('pt-BR')} cr (${wins.length} ${wins.length===1?'vitória':'vitórias'})`}]:[]),
  ]}];
 }
 
@@ -190,7 +191,7 @@ function CashFlow({finance,org,day,filter,onFilter,onBack}:{finance:Finance;org:
 function Row({m}:{m:Movement}){
  const capital=m.kind==='capital';
  return <tr><td>{dayMonth(m.date)}</td>
-  <th scope="row">{capital?TITLE.capital:<details><summary>{TITLE[m.kind]}</summary><ul>{m.entries.map(e=><li key={e.id}>{e.kind==='sponsor'?brandOf(e.brand??'')?.name:athleteById(e.athlete??'')?.nick??e.athlete}: {signed(e.amount)} cr</li>)}</ul></details>}</th>
+  <th scope="row">{capital?TITLE.capital:<details><summary>{TITLE[m.kind]}</summary><ul>{m.entries.map(e=><li key={e.id}>{e.kind==='sponsor'?`${brandOf(e.brand??'')?.name}${isBonus(e)?' (bônus)':''}`:athleteById(e.athlete??'')?.nick??e.athlete}: {signed(e.amount)} cr</li>)}</ul></details>}</th>
   <td className={!capital&&m.amount>0?'in':''}>{capital?'—':signed(m.amount)}</td><td><b>{fmt(m.balance)}</b></td></tr>;
 }
 /** Step line of the real balance from day 1 to today. */

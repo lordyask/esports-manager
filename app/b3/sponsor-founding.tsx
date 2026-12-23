@@ -18,7 +18,7 @@ export default function SponsorFounding({finance,orgName,busy,failure,onChoose,r
   ['Mensalidade',brand?`${fmt(brand.monthly)} cr`:'—'],
   ['Receita fixa garantida',picked?`${fmt(fixed)} cr`:'—'],
   ['Parcelas',brand?fixedPayments(brand.id).map(p=>`${p.label}: ${fmt(p.amount)}`).join(' · '):'—'],
-  ['Bônus por série oficial vencida',brand?(brand.winBonus?`${fmt(brand.winBonus)} cr (ainda não é pago nesta versão)`:'Sem bônus'):'—'],
+  ['Bônus por série oficial vencida',brand?(brand.winBonus?`${fmt(brand.winBonus)} cr`:'Sem bônus'):'—'],
   ['Saldo projetado sem bônus',picked?`${fmt(finance.capital-cost+fixed)} cr`:'—'],
  ];
  return <div className="u-app u-found"><div className="u-fh">

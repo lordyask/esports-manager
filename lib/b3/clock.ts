@@ -1,6 +1,6 @@
 import {CALENDAR,DAYS,dateOf,dm,eventsOn,nextOfficial,officialOn,startsOn} from './calendar.ts';
 import type {CalEvent} from './calendar.ts';
-import {processPayments} from './finance.ts';
+import {payWinBonuses,processPayments} from './finance.ts';
 import type {Finance} from './finance.ts';
 import {CONFERENCES} from './countries.ts';
 import {FOUNDERS,replacedSlot} from './organization.ts';
@@ -72,7 +72,7 @@ export function advanceDay(clock:Clock,finance:Finance,inbox:readonly Message[],
  return {ok:true,clock:{day,resolved:[...clock.resolved]},finance:res.finance,inbox:out,competition:comp,paid:res.paid};
 }
 /** Records the official series of the current day and settles the day. All of them must be present and new. */
-export function recordDay(clock:Clock,comp:Competition,results:readonly (SeriesResult|CupResult)[],me?:Me):{clock:Clock;competition:Competition;messages:Message[]}{
+export function recordDay(clock:Clock,comp:Competition,results:readonly (SeriesResult|CupResult)[],me?:Me,finance?:Finance):{clock:Clock;competition:Competition;messages:Message[];finance:Finance|undefined}{
  const fx=scheduleOn(clock.day,comp);
  if(!fx.length)throw new Error('Não há série oficial neste dia.');
  if(clock.resolved.includes(clock.day))throw new Error('O dia oficial já foi concluído.');
@@ -89,6 +89,9 @@ export function recordDay(clock:Clock,comp:Competition,results:readonly (SeriesR
   const where='stage' in mine?`: ${STAGE_LABEL(mine)}`:` na ${mine.round}ª rodada`;
   add({id:`res:${mine.id}`,day,kind:'event',title:`${won?'Vitória':'Derrota'}${where}`,body:`${me.name(me.id)} ${wm}–${lm} ${me.name(opp)} (${scores}). Simulação automática com o repertório provisório.`});
  }
+ // The only place official results enter the career, so the only place the win bonus is settled.
+ const bonus=me&&finance?payWinBonuses(finance,results,me.id,dateOf(day)):null;
+ if(bonus?.paid.length){const total=bonus.paid.reduce((n,e)=>n+e.amount,0);add({id:`spw:${dateOf(day)}`,day,kind:'payment',title:'Bônus de patrocínio',body:`${fmt(total)} cr por vitória oficial (${bonus.paid[0].memo.split(' · ')[0]}). Saldo: ${fmt(bonus.finance.balance)} cr.`});}
  next=confirm(next,day,me,add);
  if(me){
   const names=(ids:readonly string[])=>[...new Set(ids)].map(me.name).join(', ');
@@ -101,7 +104,7 @@ export function recordDay(clock:Clock,comp:Competition,results:readonly (SeriesR
    if(champ&&!bracket(e,comp).champion)add({id:`champ:${e}`,day,kind:'event',title:champ===me.id?`Campeão do ${label}!`:`${label}: temos um campeão`,body:`${me.name(champ)} venceu a final do ${label}.`});
   }
  }
- return {clock:{day,resolved:[...clock.resolved,day]},competition:next,messages};
+ return {clock:{day,resolved:[...clock.resolved,day]},competition:next,messages,finance:bonus?bonus.finance:finance};
 }
 export const unread=(inbox:readonly Message[])=>inbox.filter(m=>!m.read).length;
 
