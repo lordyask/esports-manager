@@ -15,6 +15,7 @@ import type {Condition} from './condition.ts';
 import {KIND_LABEL,MAPS,NEEDS_ABOVE,FRIENDLIES_PER_DAY,nameOf,officialFor} from './agenda.ts';
 import type {Ctx,Change,Directive,Invite,Kind,MatchRecord,PlayerLine,VMap} from './agenda.ts';
 import {simulateMap} from './engine-adapter.ts';
+import {B3_BALANCE} from './balance.ts';
 import {PROVISIONAL} from './repertory.ts';
 
 export const MAP_ENERGY:Record<Kind,number>={scrim:9,amistoso:10};
@@ -81,9 +82,10 @@ export function playMap(x:Ctx,id:string,directive:Directive|null):Change{
  const applied=kind==='scrim'?directive??{mode:'equilibrado' as const}:null;
  const baseMine=squad(x.roster),baseRival=squad(rosterOf(x,i.slot));
  const seed=hash(`voluntary:${x.salt}:${id}:M${no}`),attacker=(hash(`side:${x.salt}:${id}`)+no)%2===0?'A' as const:'B' as const;
+ const balance=prior?.maps.length?(prior.maps[0].balance===B3_BALANCE?B3_BALANCE??null:null):B3_BALANCE??null;
  const attack:[number,number]=[0,0],defense:[number,number]=[0,0],kills:Record<string,number>={},deaths:Record<string,number>={};
  const r=simulateMap(baseMine.map(a=>effective(a,x.condition)),baseRival.map(a=>effective(a,x.condition)),{
-  id:`${id}:M${no}`,seed,initialAttack:attacker,
+  id:`${id}:M${no}`,seed,initialAttack:attacker,balance,
   fatigue:a=>fatigueOf(energyOf(x.condition,a)),trained:(a,agent)=>masteryOf(x.condition,a,agent).up,
   agentsA:applied?.mode==='composicao'?applied.agents:undefined,
   plan:(side,round)=>side==='A'?planFor(applied,x.mine,round):PROVISIONAL.plan(i.slot,side,round),
@@ -95,7 +97,7 @@ export function playMap(x:Ctx,id:string,directive:Directive|null):Change{
  });
  const lines=(team:readonly Athlete[],side:'A'|'B'):PlayerLine[]=>team.map(a=>({id:a.id,team:side,k:kills[`${side}:${a.id}`]??0,d:deaths[`${side}:${a.id}`]??0}));
  const mineGain=train(x.condition,baseMine,kind),trained=train(mineGain.condition,baseRival,kind).condition;
- const map:VMap={no,seed,attacker,a:r.scoreA,b:r.scoreB,directive:applied,attack,defense,players:[...lines(baseMine,'A'),...lines(baseRival,'B')],points:mineGain.points};
+ const map:VMap={no,seed,attacker,a:r.scoreA,b:r.scoreB,directive:applied,attack,defense,players:[...lines(baseMine,'A'),...lines(baseRival,'B')],points:mineGain.points,...(balance?{balance}:{})};
  const record:MatchRecord={id,mechanics:MECHANICS_ID,engine:ENGINE_VERSION,repertory:PROVISIONAL.id,maps:[...(prior?.maps??[]),map]};
  const done=record.maps.length===MAPS[kind];
  const old=x.condition.history.find(e=>e.day===x.day);

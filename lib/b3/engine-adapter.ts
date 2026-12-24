@@ -4,6 +4,7 @@ import type {Agent} from '../../src/abilities.ts';
 import type {Attributes} from '../../src/rules.ts';
 import type {Profile,TeamPlan,SimEvent} from '../../src/tactical-types.ts';
 import {deciderFor} from './overtime.ts';
+import {B3_BALANCE} from './balance.ts';
 import {createMap,attackingTeam} from '../../src/map.ts';
 import {advanceSession,automaticBuys} from '../game.ts';
 import type {Session} from '../game.ts';
@@ -39,11 +40,12 @@ export function toProfiles(team:readonly Athlete[],side:'A'|'B',fatigue?:(id:str
 }
 export interface MapOutcome {session:Session;scoreA:number;scoreB:number;winner:'A'|'B';rounds:number;}
 /** Plays one full map between two athlete lists. Deterministic for the same inputs. `plan` is called each round for each side. */
-export function simulateMap(a:readonly Athlete[],b:readonly Athlete[],o:{id:string;seed:number;initialAttack?:'A'|'B';plan:(side:'A'|'B',round:number)=>TeamPlan;fatigue?:(id:string)=>number;trained?:(id:string,agent:string)=>number;/** Agents of team A. */agentsA?:readonly string[];onRound?:(attacking:'A'|'B',winner:'A'|'B',events:readonly SimEvent[])=>void}):MapOutcome{
+export function simulateMap(a:readonly Athlete[],b:readonly Athlete[],o:{id:string;seed:number;initialAttack?:'A'|'B';plan:(side:'A'|'B',round:number)=>TeamPlan;fatigue?:(id:string)=>number;trained?:(id:string,agent:string)=>number;/** Agents of team A. */agentsA?:readonly string[];/** `null` runs the engine without the balance rule (controls and tests). */balance?:typeof B3_BALANCE|null;onRound?:(attacking:'A'|'B',winner:'A'|'B',events:readonly SimEvent[])=>void}):MapOutcome{
  const profiles=[...toProfiles(a,'A',o.fatigue,o.trained,o.agentsA),...toProfiles(b,'B',o.fatigue,o.trained)];
  const names=Object.fromEntries([...a.map(x=>[`A:${x.id}`,x.nick]),...b.map(x=>[`B:${x.id}`,x.nick])]);
  const accounts=(t:'A'|'B')=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
  let s:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(accounts('A'),accounts('B'),o.initialAttack??'A',undefined,deciderFor(o.seed)),records:[]};
+ const balance=o.balance===undefined?B3_BALANCE:o.balance;if(balance)s.balance=balance;
  while(s.state.phase!=='finished'){
   const attacking=attackingTeam(s.state);
   s=advanceSession(s,{id:`${o.id}:round:${s.state.rounds}`,revision:s.state.rounds,buys:automaticBuys(s),plans:{A:o.plan('A',s.state.rounds),B:o.plan('B',s.state.rounds)}});

@@ -6,7 +6,7 @@ export const ROUND_DAYS=[15,18,21,24,27] as const;
 export const CONFIRM_DAY=28;
 export interface Fixture {id:string;conf:Conference;round:number;day:number;a:string;b:string;}
 /** `rule` names the overtime rule in force (absent on historical maps); `sd` is who attacked the 41st round, when there was one. */
-export interface MapResult {no:number;seed:number;attacker:'A'|'B';a:number;b:number;rule?:string;sd?:'A'|'B';}
+export interface MapResult {no:number;seed:number;attacker:'A'|'B';a:number;b:number;rule?:string;sd?:'A'|'B';/** Balance rule in force; absent before DBO-04-B. */balance?:string;}
 /** A settled official series. Results are records: they are never recomputed, even if the engine or the repertory change later. */
 export interface SeriesResult {id:string;conf:Conference;round:number;day:number;a:string;b:string;maps:MapResult[];winner:string;engine:string;repertory:string;human:boolean;}
 /** `legacy` marks a classification confirmed before the tiebreak series existed; it is kept as recorded. */

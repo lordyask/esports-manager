@@ -47,7 +47,7 @@ export interface Offers {day:number;scrim:string[];amistoso:string[];}
 export type Directive={mode:'equilibrado'|'ofensivo'|'defensivo'}|{mode:'especifica';attack:string;defense:string}|{mode:'composicao';agents:string[]};
 export interface PlayerLine {id:string;team:'A'|'B';k:number;d:number;}
 /** One simulated map. Team A is always the manager's. `attack`/`defense` are the manager's rounds won and lost on each side. */
-export interface VMap {no:number;seed:number;attacker:'A'|'B';a:number;b:number;directive:Directive|null;attack:[number,number];defense:[number,number];players:PlayerLine[];points:number;}
+export interface VMap {/** Balance rule of this map; absent before DBO-04-B. A session keeps the rule of its first map. */balance?:string;no:number;seed:number;attacker:'A'|'B';a:number;b:number;directive:Directive|null;attack:[number,number];defense:[number,number];players:PlayerLine[];points:number;}
 export interface MatchRecord {id:string;mechanics:string;engine:string;repertory:string;maps:VMap[];}
 export const MAPS:Record<Kind,number>={scrim:3,amistoso:1};
 export interface Agenda {invites:Invite[];offers:Offers|null;matches:MatchRecord[];}

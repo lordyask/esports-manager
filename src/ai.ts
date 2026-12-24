@@ -9,7 +9,7 @@ import {decideDocaV2,preserveRetreat} from './doca-v2-ai.ts';
 import {DEFENSE_BASE,docaSightLink,isDocaArea} from './doca-v2.ts';
 
 // Only an Observation enters this module. No access to hidden positions or future events.
-export function decide(view:Observation,random:Random,policy:TacticalPolicy=CURRENT_TACTICAL_POLICY):Decision {
+export function decide(view:Observation,random:Random,policy:TacticalPolicy=CURRENT_TACTICAL_POLICY,holdAssignment=false):Decision {
   const {self}=view;
   const attacking=self.team===view.attacking;
   const instruction=attacking?view.plan.attackInstruction:view.plan.defenseInstruction;
@@ -19,6 +19,14 @@ export function decide(view:Observation,random:Random,policy:TacticalPolicy=CURR
   const lurking=attacking&&self.role==='Lurker'&&view.now<22000&&!view.planted;
   const targetSite=(feint||lurking)?(view.attackTarget==='A'?'B':'A'):view.attackTarget;
   if(self.busy||!self.ready)return {kind:'wait'};
+  // DBO-04-B: with no observed or reported enemy before the plant, a defender finishes its own assignment before generic utility.
+  if(holdAssignment&&view.map==='doca-v2'&&!attacking&&!view.planted&&!view.visible.length&&!view.known.length){
+    const roster=[self,...view.allies].sort((a,b)=>(a.slot??0)-(b.slot??0));
+    const index=roster.findIndex(a=>a.id===self.id);
+    const defaults=view.plan.defense==='retake'?['A','B','gallery','gallery','gallery']:view.plan.defense==='aggressive'?['A','B','mid','mid','mid']:['A','B','A','B','mid'];
+    const assigned=view.plan.defenseAssignments?.[self.id]??defaults[index];
+    if(self.sector!==assigned)return decideDocaV2(view,policy);
+  }
   if(view.map==='doca-v2'&&policy==='doca-v2-tactical-r7'&&attacking&&!view.planted&&instruction==='preserve'&&self.life<3500&&view.visible.length){
     return preserveRetreat(view);
   }

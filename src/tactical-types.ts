@@ -21,5 +21,9 @@ export interface Observation {retreatEdge?:string;effects?:{id:string;kind:strin
 export type Decision={kind:'wait'}|{kind:'move';to:Sector;intent?:'preserve'}|{kind:'plant'|'defuse'}|{kind:'destroy';device:string}|{kind:'cast';slot:Slot;sector?:Sector;target?:string;edge?:[Sector,Sector];edges?:[Sector,Sector][]};
 export interface SimEvent extends RoundEvent {sector?:Sector;ability?:string;amount?:number;team?:Team;}
 export interface SimulationResult extends RoundResult {events:SimEvent[];kills:Record<string,number>;rng:{combat:number;decisions:number};processed:number;abilityUses:Record<string,number>;}
-export interface SimulationOptions {map:MapId;attacking:Team;seed:number;plans:Record<Team,TeamPlan>;tacticalPolicy?:TacticalPolicy;movementPolicy?:MovementPolicy;teamwork?:Partial<Record<Team,number>>;ai?:boolean;autoFire?:boolean;initial?:Partial<Record<string,{sector?:Sector;life?:number}>>;script?:{at:number;actor:string;decision:Decision}[];}
+/** Versioned balance rule of a session. Absent = the engine exactly as before. DBO-04-B (candidate, Doca V2 only). */
+export const BALANCE_DBO04B='dbo04-b-r1';
+export type Balance=typeof BALANCE_DBO04B;
+export const DBO04B={secondPreparationMs:2500,fastSpacingMs:650,defensiveRecoveryMs:500,defensivePositioning:1.05} as const;
+export interface SimulationOptions {balance?:Balance;map:MapId;attacking:Team;seed:number;plans:Record<Team,TeamPlan>;tacticalPolicy?:TacticalPolicy;movementPolicy?:MovementPolicy;teamwork?:Partial<Record<Team,number>>;ai?:boolean;autoFire?:boolean;initial?:Partial<Record<string,{sector?:Sector;life?:number}>>;script?:{at:number;actor:string;decision:Decision}[];}
 export const rangeFor=(map:MapId,sector:Sector):Range=>sector==='mid'?'medium':MAP_CATALOG[map].range;

@@ -2,6 +2,7 @@ import {AGENTS} from '../../src/abilities.ts';
 import type {Agent} from '../../src/abilities.ts';
 import {MECHANICS} from '../../src/content.ts';
 import {deciderFor} from './overtime.ts';
+import {B3_BALANCE} from './balance.ts';
 import {createMap,attackingTeam} from '../../src/map.ts';
 import type {Attributes} from '../../src/rules.ts';
 import type {Plan} from '../../src/economy.ts';
@@ -88,7 +89,7 @@ export function createRun(o:{id:string;seed:number;mine:readonly Slot[];opp:read
  const profiles=[...o.mine.map(s=>profile('A',s,o.fatigue?.(s.athlete.id),o.trained?.(s.athlete.id,s.agent))),...oppSlots.map(s=>profile('B',s,o.fatigue?.(s.athlete.id),o.trained?.(s.athlete.id,s.agent)))];
  const names=Object.fromEntries([...o.mine.map(s=>[`A:${s.athlete.id}`,s.athlete.nick]),...oppSlots.map(s=>[`B:${s.athlete.id}`,s.athlete.nick])]);
  const acc=(t:'A'|'B')=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
- const session:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(acc('A'),acc('B'),o.initialAttack??'A',undefined,deciderFor(o.seed)),records:[]};
+ const session:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(acc('A'),acc('B'),o.initialAttack??'A',undefined,deciderFor(o.seed)),records:[],...(B3_BALANCE?{balance:B3_BALANCE}:{})};
  return {session,mine:[...o.mine],opp:[...o.opp],oppId:o.oppId,done:false,score:{mine:0,opp:0},history:[],stats:{}};
 }
 /** Who attacks in the round that is about to be played. */

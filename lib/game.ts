@@ -13,7 +13,8 @@ import type {MapState} from '../src/map.ts';
 import {economicPlan} from '../src/autonomous.ts';
 import {simulateRound} from '../src/simulation.ts';
 import {roundSeed} from '../src/seed.ts';
-import type {Profile,SimulationResult,TeamPlan} from '../src/tactical-types.ts';
+import {BALANCE_DBO04B} from '../src/tactical-types.ts';
+import type {Balance,Profile,SimulationResult,TeamPlan} from '../src/tactical-types.ts';
 import type {Plan,BuyPlan,Purchase,Account} from '../src/economy.ts';
 import {halfReset,validateAccount} from '../src/economy.ts';
 import {sha256} from '../src/hash.ts';
@@ -44,7 +45,7 @@ export type Player=typeof PLAYERS[number];
 export interface Assignment {agent:Agent;role:Role;}
 export interface Draft {org:string;tag:string;color:string;crest:number;selected:string[];assignments:Record<string,Assignment>;igl:string;map:MapId;opponent:'development'|'balanced'|'experienced';seed:number;plan:TeamPlan;}
 export interface RoundRecord {command:RoundCommand;seed:number;result:SimulationResult;purchases:Record<Team,Purchase[]>;equipment:EquipmentByTeam;}
-export interface Session {mechanics:typeof MECHANICS;metadata?:MatchMetadata;id:string;map:MapId;seed:number;profiles:Profile[];names:Record<string,string>;state:MapState;records:RoundRecord[];}
+export interface Session {balance?:Balance;mechanics:typeof MECHANICS;metadata?:MatchMetadata;id:string;map:MapId;seed:number;profiles:Profile[];names:Record<string,string>;state:MapState;records:RoundRecord[];}
 export interface RoundCommand {id:string;revision:number;plans:Record<Team,TeamPlan>;buys:BuyPlan;}
 export interface Onboarding {stage:'organization'|'roster'|'registration';path:'balanced'|'economy'|'manual'|null;}
 export interface Workspace {onboarding?:Onboarding;career?:Career;history?:Session[];autoBuy?:boolean;trainingPreparation?:TrainingPreparation;draft:Draft;session:Session|null;development?:Development;buyPreparation?:Record<string,Plan>;previous?:Session;legacyReport?:{engine:string;session:Session};}
@@ -101,11 +102,12 @@ export function advanceSession(input:Session,command:RoundCommand):Session {
  if(limit!==undefined&&ready.state.rounds+1>=24+2*limit)delete ready.state.overtimePairLimit;
  const ps=input.profiles.map(p=>{const a=ready.state.teams[p.team].find(a=>a.id===p.id)!;return {...p,weapon:a.weapon,shield:a.shield,charges:a.charges,ult:a.ult};});
  const seed=roundSeed(input.id,input.seed,input.state.rounds);
- const result=simulateRound(ps,{map:input.map,attacking:ready.attacking,seed,plans:command.plans,tacticalPolicy:tacticalPolicyFor(input.mechanics),movementPolicy:movementPolicyFor(input.mechanics)});
+ const result=simulateRound(ps,{map:input.map,attacking:ready.attacking,seed,plans:command.plans,tacticalPolicy:tacticalPolicyFor(input.mechanics),movementPolicy:movementPolicyFor(input.mechanics),...(input.balance?{balance:input.balance}:{})});
  return {...input,state:completeRound(ready.state,result,result.kills),records:[...input.records,{command:structuredClone(command),seed,result,purchases:ready.purchases,equipment:snapshotEquipment(ps)}]};
 }
 export function validateSession(s:Session){
  if(!mechanicsMatch(s?.mechanics))throw new Error('Revisão mecânica da partida incompatível.');
+ if(s?.balance!==undefined&&s.balance!==BALANCE_DBO04B)throw new Error('Revisão de balanceamento desconhecida.');
  if(s?.metadata!==undefined)validateMetadata(s.metadata);
  if(!s||typeof s.id!=='string'||!s.id||!isActiveMapId(s.map)||!Array.isArray(s.records)||s.records.length!==s.state?.rounds||!['buy','finished'].includes(s.state.phase))throw new Error('Progresso de partida inválido.');
  integer(s.seed,1,0xffffffff,'seed');

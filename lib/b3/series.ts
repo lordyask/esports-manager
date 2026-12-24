@@ -4,6 +4,7 @@ import {ATHLETES,CATALOG} from './catalog.ts';
 import type {Athlete} from './athletes.ts';
 import {MAX_ROUNDS,OT_RULE,decisiveAttacker} from './overtime.ts';
 import {simulateMap} from './engine-adapter.ts';
+import {B3_BALANCE} from './balance.ts';
 import type {PlanProvider} from './repertory.ts';
 import {seriesWinner} from './standings.ts';
 import type {Fixture,MapResult,SeriesResult} from './standings.ts';
@@ -34,7 +35,7 @@ export function playOfficial<F extends Base=Fixture>(f:F,org:Organization,roster
  for(let no=1;wa<2&&wb<2;no++){
   const id=`${f.id}:M${no}`,seed=seedOf(id),attacker=no%2===1?'A' as const:'B' as const;
   const r=simulateMap(a,b,{id,seed,initialAttack:attacker,fatigue:x=>fatigueOf(energyOf(now,x)),trained:(x,agent)=>masteryOf(now,x,agent).up,plan:(side,round)=>provider.plan(side==='A'?f.a:f.b,side,round)});
-  maps.push({no,seed,attacker,a:r.scoreA,b:r.scoreB,rule:OT_RULE,...(r.rounds===MAX_ROUNDS?{sd:decisiveAttacker(seed)}:{})});if(r.scoreA>r.scoreB)wa++;else wb++;
+  maps.push({no,seed,attacker,a:r.scoreA,b:r.scoreB,rule:OT_RULE,...(B3_BALANCE?{balance:B3_BALANCE}:{}),...(r.rounds===MAX_ROUNDS?{sd:decisiveAttacker(seed)}:{})});if(r.scoreA>r.scoreB)wa++;else wb++;
   now=spendMap(now,[...baseA,...baseB]);
  }
  now=rewardSeries(now,[...baseA,...baseB],maps.length);

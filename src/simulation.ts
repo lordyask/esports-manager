@@ -11,7 +11,7 @@ import type {ReworkEffect} from './rework-effects.ts';
 import type {ReworkKind} from './abilities.ts';
 import {validateStrategy} from './strategies.ts';
 import type {Area,Buff,Decision,Observation,Profile,PublicSelf,Sighting,SimEvent,SimulationOptions,SimulationResult,Unit} from './tactical-types.ts';
-import {rangeFor} from './tactical-types.ts';
+import {rangeFor,BALANCE_DBO04B,DBO04B} from './tactical-types.ts';
 import {ATTACK_BASE,DEFENSE_BASE,docaCanFire,docaRange,docaSight,docaSightLink,isDocaArea} from './doca-v2.ts';
 import type {DocaPosition} from './doca-v2.ts';
 
@@ -33,6 +33,7 @@ export class TacticalRound {
   readonly abilityUses:Record<string,number>={};
   readonly rng:ReturnType<typeof randomStreams>;
   now=0;processed=0;
+  #firstCross=new Map<string,number>();
   result:SimulationResult|null=null;
   planted:{sector:Sector;deadline:number}|null=null;
   #queue:Scheduled[]=[];
@@ -94,6 +95,7 @@ export class TacticalRound {
     if(x!==null)return -1;if(y!==null)return 1;return compareIds(a,b);
   }
   get(id:string){return this.units.find(u=>u.id===id);}
+  #dbo04b(){return this.options.balance===BALANCE_DBO04B&&this.options.map==='doca-v2';}
   alive(team?:Team){return this.units.filter(u=>u.vital.life>0&&(!team||u.team===team));}
   #emit(e:Omit<SimEvent,'at'>){this.events.push({at:this.now,...e});}
   #schedule(e:Scheduled){integer(e.at,this.now,200000,'scheduled time');this.#queue.push(e);}
@@ -230,7 +232,8 @@ export class TacticalRound {
   #arrive(u:Unit,to:Sector,step=false){
     u.sector=to;u.movement=null;u.action=null;
     const noDelay=u.buffs.some(b=>b.kind==='speed'&&b.value===.6&&b.until>this.now);
-    u.readyAt=this.now+(noDelay?0:1000);this.#schedule({at:u.readyAt,phase:1,kind:'ready',actor:u.id});
+    const settled=this.#dbo04b()&&u.team!==this.options.attacking&&!this.planted&&this.now>=PREPARATION_MS;
+    u.readyAt=this.now+(noDelay?0:settled?DBO04B.defensiveRecoveryMs:1000);this.#schedule({at:u.readyAt,phase:1,kind:'ready',actor:u.id});
     this.#emit({kind:'arrived',actor:u.id,sector:to});
     if(step){this.#presence[other(u.team)].set(to,{present:true,until:this.now+1000});this.#emit({kind:'arrival_signal',actor:u.id,sector:to});}
     for(const a of this.areas.filter(a=>this.#active(a)&&a.team!==u.team&&a.sector===to)){
@@ -242,7 +245,8 @@ export class TacticalRound {
   #score(u:Unit){
     const active=u.buffs.filter(b=>b.until>this.now);
     const impairment=Math.max(0,...active.filter(b=>b.kind==='blind'||b.kind==='disorient').map(b=>b.value),...this.areas.filter(a=>this.#active(a)&&a.team!==u.team&&a.sector===u.sector&&a.kind==='confinement').map(a=>a.value));
-    return professionalScore(u.attrs,{agent:u.agentFamiliarity,map:u.mapFamiliarity,morale:u.morale,fatigue:u.fatigue,impairment,positioning:Math.max(0,...active.filter(b=>b.kind==='position').map(b=>b.value))});
+    const attrs=this.#dbo04b()&&u.team!==this.options.attacking?u.attrs.map((v,i)=>i===2?Math.min(100,v*DBO04B.defensivePositioning):v) as typeof u.attrs:u.attrs;
+    return professionalScore(attrs,{agent:u.agentFamiliarity,map:u.mapFamiliarity,morale:u.morale,fatigue:u.fatigue,impairment,positioning:Math.max(0,...active.filter(b=>b.kind==='position').map(b=>b.value))});
   }
   #refreshShots(){
     if(this.options.autoFire===false)return;
@@ -325,7 +329,9 @@ export class TacticalRound {
     if(this.options.map==='doca-v2'&&this.now<PREPARATION_MS){
       if(d.kind==='wait')return true;
       const base=u.team===this.options.attacking?ATTACK_BASE:DEFENSE_BASE;
-      if(d.kind!=='move'||!isDocaArea(u.sector)||!isDocaArea(d.to)||!base.includes(u.sector)||!base.includes(d.to))return false;
+      // DBO-04-B: during preparation the defense may also walk the legal links towards the gallery.
+      const staging=this.#dbo04b()&&u.team!==this.options.attacking&&d.kind==='move'&&(u.sector==='defense'&&d.to==='gallery'||u.sector==='gallery'&&(d.to==='gallery_a'||d.to==='gallery_b'));
+      if(!staging&&(d.kind!=='move'||!isDocaArea(u.sector)||!isDocaArea(d.to)||!base.includes(u.sector)||!base.includes(d.to)))return false;
     }
     if(d.kind==='move'&&u.action?.kind==='destroy'&&this.#adjacent(u.sector,d.to)){const device=u.action.device;u.action=null;this.#emit({kind:'destroy_cancelled',actor:id,detail:device});}
     if(u.movement&&d.kind==='move'&&d.to!==u.movement.to){
@@ -432,7 +438,16 @@ export class TacticalRound {
     }
     for(const u of this.alive()){
       if(u.nextDecision>this.now||!this.#canAct(u))continue;
-      const decision=decide(this.observeFor(u.id),this.rng.decisions,this.options.tacticalPolicy);this.issue(u.id,decision);
+      const view=this.observeFor(u.id);
+      let decision=decide(view,this.rng.decisions,this.options.tacticalPolicy,this.#dbo04b());
+      // DBO-04-B: in a fast execution each attacker waits its turn before crossing into the site.
+      if(this.#dbo04b()&&u.team===this.options.attacking&&view.plan.attack==='fast'&&decision.kind==='move'&&(u.sector==='reception'&&decision.to==='corridor_a'||u.sector==='maintenance'&&decision.to==='corridor_b')){
+        const first=this.#firstCross.get(u.id)??this.now;this.#firstCross.set(u.id,first);
+        const lead=(x:Unit)=>x.role==='Entry'?-2:x.role==='Second'?-1:0;
+        const rank=this.units.filter(x=>x.team===u.team).sort((a,b)=>lead(a)-lead(b)||AGENTS.indexOf(a.agent)-AGENTS.indexOf(b.agent)).indexOf(u);
+        if(this.now<first+rank*DBO04B.fastSpacingMs)decision={kind:'wait'};
+      }
+      this.issue(u.id,decision);
       // Professional discipline affects execution timing; no hidden attribute bonuses.
       u.nextDecision=this.now+Math.round(300+(100-u.attrs[6])*3+(100-u.attrs[5])*2);
     }
@@ -464,11 +479,25 @@ export class TacticalRound {
   }
   #process(e:Scheduled){
     if(e.kind==='organize'){
+      if(this.#dbo04b()){
+        for(const u of this.alive(other(this.options.attacking)))this.issue(u.id,{kind:'move',to:'gallery'});
+        this.#schedule({at:DBO04B.secondPreparationMs,phase:4,kind:'stage'});
+      }
       const plan=this.options.plans[this.options.attacking];
       for(const u of this.alive(this.options.attacking)){
         const index=AGENTS.indexOf(u.agent),site=plan.attack==='feint'?(plan.site==='A'?'B':'A'):plan.site;
         if(plan.attack==='control'&&index%2===0||plan.attack==='split'&&index%2===0)continue;
         this.issue(u.id,{kind:'move',to:site==='A'?'attack_west':'attack_east'});
+      }
+      return;
+    }
+    if(e.kind==='stage'){
+      const defending=other(this.options.attacking),plan=this.options.plans[defending];
+      const roster=this.alive(defending).sort((a,b)=>AGENTS.indexOf(a.agent)-AGENTS.indexOf(b.agent));
+      const defaults=plan.defense==='retake'?['A','B','gallery','gallery','gallery']:plan.defense==='aggressive'?['A','B','mid','mid','mid']:['A','B','A','B','mid'];
+      for(const [i,u] of roster.entries()){
+        const next=shortestPath('doca-v2',u.sector,(plan.defenseAssignments?.[u.id]??defaults[i]) as Sector)?.path[1];
+        if(next==='gallery_a'||next==='gallery_b')this.issue(u.id,{kind:'move',to:next});
       }
       return;
     }
