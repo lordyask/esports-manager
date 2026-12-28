@@ -29,7 +29,9 @@ import type {Clock,Message} from '../../lib/b3/clock';
 import type {Finance} from '../../lib/b3/finance';
 import {salaryOf} from '../../lib/b3/economy';
 import {commit,load,openDb,reset} from '../../lib/b3/store';
-import {labBuild,localName} from '../../lib/local-environment';
+import {experimental,labBuild,localName} from '../../lib/local-environment';
+import {HUB} from '../../lib/hub';
+import HubBar,{useHub} from './hub-bar';
 import Emblem,{metal} from './emblem';
 import Central from './central';
 import './b3.css';
@@ -51,7 +53,7 @@ export default function App(){
  const [notice,setNotice]=useState('');
  const [failure,setFailure]=useState('');
  const [busy,setBusy]=useState(false);
- const db=useRef<IDBDatabase|null>(null),rev=useRef(0),queue=useRef(Promise.resolve()),ticket=useRef(0),started=useRef(false);
+ const db=useRef<IDBDatabase|null>(null),rev=useRef(0),queue=useRef(Promise.resolve()),ticket=useRef(0),started=useRef(false),unsaved=useRef(false),wasReset=useRef(false);
 
  useEffect(()=>{
   if(started.current)return;started.current=true;
@@ -59,6 +61,7 @@ export default function App(){
    try{
     const d=await openDb(localName('ttt-beta3'));db.current=d;
     const l=await load(d);rev.current=l.revision;
+    if(l.status==='reset')wasReset.current=true;
     if(l.status==='reset')setNotice(`As carreiras experimentais foram reiniciadas para o novo sistema de patrocínios (${l.reason}). Uma cópia da anterior foi preservada no navegador. Recrie sua organização e monte o elenco.`);
     setOrg(l.data.organization);setMarket(l.data.market);setFinance(l.data.finance);setClock(l.data.clock);setInbox(l.data.inbox);setCompetition(l.data.competition);setCondition(l.data.condition);setDraft(l.data.draft??emptyDraft());setPhase({kind:'ready'});
    }catch(e){setPhase({kind:'error',message:e instanceof Error?e.message:String(e)});}
@@ -68,8 +71,8 @@ export default function App(){
  // Every edit is saved; writes are serialized so a late write never overwrites a newer one.
  const edit=useCallback((next:Draft)=>{
   setDraft(next);setFailure('');const mine=++ticket.current;
-  queue.current=queue.current.then(async()=>{rev.current=await commit(db.current!,{...emptyData(),draft:next},rev.current,labBuild);})
-   .catch(e=>{if(mine===ticket.current)setFailure(e instanceof Error?e.message:String(e));});
+  queue.current=queue.current.then(async()=>{rev.current=await commit(db.current!,{...emptyData(),draft:next},rev.current,labBuild);unsaved.current=false;})
+   .catch(e=>{unsaved.current=true;if(mine===ticket.current)setFailure(e instanceof Error?e.message:String(e));});
  },[]);
 
  async function confirm(){
@@ -81,8 +84,8 @@ export default function App(){
  }
  async function saveMarket(next:Market,rethrow=false,fin:Finance|null=null){
   if(!org)return;const mine=++ticket.current;setMarket(next);setFailure('');
-  const job=queue.current.then(async()=>{rev.current=await commit(db.current!,{...emptyData(),organization:org,market:next,finance:fin,clock,inbox,competition,condition},rev.current,labBuild);if(fin)setFinance(fin);});
-  queue.current=job.catch(e=>{if(mine===ticket.current)setFailure(e instanceof Error?e.message:String(e));});
+  const job=queue.current.then(async()=>{rev.current=await commit(db.current!,{...emptyData(),organization:org,market:next,finance:fin,clock,inbox,competition,condition},rev.current,labBuild);unsaved.current=false;if(fin)setFinance(fin);});
+  queue.current=job.catch(e=>{unsaved.current=true;if(mine===ticket.current)setFailure(e instanceof Error?e.message:String(e));});
   if(rethrow)await job;
  }
  function select(selection:string[]){if(market)void saveMarket({...market,selection});}
@@ -188,12 +191,14 @@ export default function App(){
   catch(e){setFailure(e instanceof Error?e.message:String(e));}
  }
  const [confirmReset,setConfirmReset]=useState(false);
+ const hub=useHub({ready:phase.kind==='ready',db,queue,unsaved,wasReset,version:labBuild,environment:experimental?'lab':'beta',key:localName,changes:[org,market,finance,clock,competition,condition]});
 
  if(phase.kind==='loading')return <main className="b3"><p className="b3-muted" role="status">Carregando…</p></main>;
  if(phase.kind==='error')return <main className="b3"><div className="b3-card b3-error" role="alert"><h1>Não foi possível abrir o jogo</h1><p>{phase.message}</p></div></main>;
 
  const inGame=!!(org&&market?.roster);
  return <main className={inGame?'b3 b3-wide':'b3'}>
+  {HUB&&<HubBar {...hub} busy={busy}/>}
   {!inGame&&<header className="b3-top"><span className="b3-brand">TTT <small>Towards The Top · Beta 3.0 First Journey</small></span></header>}
   {notice&&<div className="b3-note" role="status">{notice} <button className="b3-link" onClick={()=>setNotice('')}>Dispensar</button></div>}
   {org&&market&&!market.roster?<><MarketScreen org={org} selection={market.selection} onChange={select} onConfirm={hire} busy={busy} failure={failure}/><div className="b3-row b3-reset"><ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/></div></>:org&&market?.roster&&finance?.commercial.principal==='pending'?<SponsorFounding finance={finance} orgName={org.name} busy={busy} failure={failure} onChoose={sponsor} reset={<ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/>}/>:org&&market?.roster?<Command org={org} roster={market.roster} finance={finance} clock={clock} inbox={inbox} competition={competition} condition={condition} rest={rest} session={session} ranked={ranked} agenda={agendaActions} advance={advance} simulate={simulateRound} progress={progress} readAll={readAll} busy={busy} wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset} failure={failure}/>:
