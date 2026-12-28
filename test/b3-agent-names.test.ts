@@ -12,7 +12,7 @@ test('agent identities: official names are displayed and internal ids are unchan
 test('agent identities: no screen prints a raw agent id and no old art file remains',()=>{
  for(const f of readdirSync('app/b3').filter(f=>f.endsWith('.tsx'))){
   const s=readFileSync(`app/b3/${f}`,'utf8');
-  for(const raw of ['>{ag}<','>{g}<','>{x}</figcaption>','>{agent} {','>{s.agent}<','[g,g]'])assert.ok(!s.includes(raw),`${f}: ${raw}`);
+  for(const raw of ['>{ag}<','>{g}<','>{x}</figcaption>','>{agent} {','>{s.agent}<','· {s.agent}','· {u.agent}','radio(x,','[g,g]'])assert.ok(!s.includes(raw),`${f}: ${raw}`);
  }
  for(const a of AGENTS)for(const k of ['card','keyart','preview'] as const){const src=AGENT_ART[a][k].src;assert.ok(existsSync('public'+src),src);assert.ok(!/impeto|farol|pulso|trava|bastiao/.test(src),src);}
 });
