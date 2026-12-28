@@ -1,4 +1,5 @@
 'use client';
+import {agentName} from '../../lib/agent-names';
 import {useEffect,useRef} from 'react';
 import {ATTRIBUTES,ovrShown} from '../../lib/b3/athletes';
 import type {Athlete} from '../../lib/b3/athletes';
@@ -50,7 +51,7 @@ export function AthleteDetail({a,selected,full,onToggle,onClose}:{a:Athlete;sele
     </details>;})}
    </div>
    <h3>Agentes familiares</h3>
-   <p className="b3-agents" style={{margin:0}}>{[['Principal',a.main],['Segundo',a.second],['Terceiro',a.third]].map(([l,g])=><span key={l} className={l==='Principal'?'main':''}>{l}: {g}</span>)}</p>
+   <p className="b3-agents" style={{margin:0}}>{[['Principal',a.main],['Segundo',a.second],['Terceiro',a.third]].map(([l,g])=><span key={l} className={l==='Principal'?'main':''}>{l}: {agentName(g)}</span>)}</p>
    <div className="b3-footer b3-sheet-footer">
     <button type="button" className="b3-secondary" onClick={close}>Fechar</button>
     {onToggle&&<button type="button" className="b3-primary" disabled={!selected&&full} onClick={()=>{onToggle();close();}}>{selected?'Remover do elenco':full?'Elenco completo':'Escolher atleta'}</button>}

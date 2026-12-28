@@ -6,6 +6,7 @@ import type {Agent} from '../../src/abilities.ts';
 import {ATTACKS,DEFENSES} from '../../src/strategies.ts';
 import type {TeamPlan} from '../../src/tactical-types.ts';
 import {AGENT_ART,artUrl} from '../../lib/agent-art';
+import {agentName} from '../../lib/agent-names';
 import {ATTRIBUTES,ROLES,ovrShown} from '../../lib/b3/athletes';
 import type {Athlete,Role} from '../../lib/b3/athletes';
 import {squad} from '../../lib/b3/series';
@@ -46,7 +47,7 @@ const Title=({eyebrow,title,sub}:{eyebrow:string;title:string;sub:string})=><div
 const Chips=({form}:{form:boolean[]})=><div className="me-chips" aria-label="Últimos resultados">{Array.from({length:FORM_LENGTH},(_,i)=>{const r=form[i];return <span key={i} className={r===undefined?'':r?'w':'l'}>{r===undefined?'–':r?'V':'D'}</span>;})}</div>;
 const Empty=({children,lock}:{children:ReactNode;lock?:boolean})=><div className="me-empty">{lock?<Lock/>:<Graph/>}<span>{children}</span></div>;
 const art=(a:Agent,k:'card'|'preview')=>artUrl(AGENT_ART[a][k]);
-const AgentImg=({agent,size}:{agent:Agent;size:number})=><img className="me-ag" src={art(agent,'preview')} alt={agent} width={size} height={size} loading="lazy"/>;
+const AgentImg=({agent,size}:{agent:Agent;size:number})=><img className="me-ag" src={art(agent,'preview')} alt={agentName(agent)} width={size} height={size} loading="lazy"/>;
 
 export interface Props {org:Organization;roster:string[];condition:Condition;oppId:string;competition:Competition;start:'dossier'|'locker';day:number;onExit:()=>void;}
 export default function MatchExperience({org,roster,condition,oppId,competition,start,day,onExit}:Props){
@@ -106,7 +107,7 @@ function AthleteModal({a,side,onClose}:{a:Athlete;side:'mine'|'opp';onClose:()=>
   <div className="me-dlg-g">
    <div className="me-card me-prof"><Person size={120}/><h2>{a.nick}</h2><span className="me-sub">{side==='opp'?'Adversário':'Seu clube'}</span><div className="me-ovrbox"><small>Overall</small><b>{ovrShown(a)}</b></div>
     <div className="me-kv"><span>Função tática</span><b>{a.role}{a.igl?' · IGL':''}</b></div><div className="me-kv"><span>Arquétipo</span><b className="dim"><Lock/> Indisponível</b></div>
-    <h3 className="me-eyebrow">Agentes preferenciais</h3><div className="me-prefs">{[a.main,a.second,a.third].map(x=><figure key={x}><img src={art(x as Agent,'preview')} alt={x} loading="lazy"/><figcaption>{x}</figcaption></figure>)}</div></div>
+    <h3 className="me-eyebrow">Agentes preferenciais</h3><div className="me-prefs">{[a.main,a.second,a.third].map(x=><figure key={x}><img src={art(x as Agent,'preview')} alt={agentName(x)} loading="lazy"/><figcaption>{agentName(x)}</figcaption></figure>)}</div></div>
    <div className="me-col"><section className="me-card"><h3 className="me-h">Atributos disponíveis</h3>{ATTRIBUTES.map((n,i)=><div className="me-attr" key={n}><span>{n==='Emocional'?'Controle emocional':n}</span><i className="me-bar opp"><u style={{width:`${a.attrs[i]}%`}}/></i><b>{a.attrs[i]}</b></div>)}</section>
     <section className="me-card"><h3 className="me-h">Desempenho recente</h3><p className="me-note">Estatísticas públicas das partidas registradas.</p><Empty>Sem dados disponíveis.</Empty></section></div>
   </div>
@@ -139,10 +140,10 @@ function Locker({d,slots,setSlots,open,back,next}:{d:Dossier;slots:Slot[];setSlo
    <div className="me-cfg-h"><Person size={84}/><div><h2>{cur.athlete.nick}</h2><span className="me-sub"><b className="acc">{cur.captain?'Capitão':'Titular'}</b> · OVR {ovrShown(cur.athlete)}</span></div><button className={`me-toggle${cur.captain?' on':''}`} aria-pressed={cur.captain} onClick={()=>set({captain:!cur.captain})}>{cur.captain?'Capitão ✓':'Definir capitão'}</button></div>
    <label className="me-label" htmlFor="me-role">Função tática</label><select id="me-role" className="me-select" value={cur.role} onChange={e=>set({role:e.target.value as Role})}>{ROLES.map(r=><option key={r}>{r}</option>)}</select>
    <span className="me-label">Agente selecionado</span>
-   <div className="me-agcards">{AGENTS.map(ag=>{const on=cur.agent===ag,off=taken(ag);return <button key={ag} className={`me-agcard${on?' on':''}`} aria-pressed={on} disabled={off} onClick={()=>set({agent:ag})}><img src={art(ag,'preview')} alt="" loading="lazy"/><span><b>{ag}</b><small>{off?'Em uso':familiarityLabel(cur.athlete,ag)} · {familiarityOf(cur.athlete,ag)}</small></span>{on&&<i className="me-ck"><Check/></i>}</button>;})}</div>
+   <div className="me-agcards">{AGENTS.map(ag=>{const on=cur.agent===ag,off=taken(ag);return <button key={ag} className={`me-agcard${on?' on':''}`} aria-pressed={on} disabled={off} onClick={()=>set({agent:ag})}><img src={art(ag,'preview')} alt="" loading="lazy"/><span><b>{agentName(ag)}</b><small>{off?'Em uso':familiarityLabel(cur.athlete,ag)} · {familiarityOf(cur.athlete,ag)}</small></span>{on&&<i className="me-ck"><Check/></i>}</button>;})}</div>
    <div className="me-cfg-f"><span className="me-note">Cada atleta usa um agente diferente. A familiaridade segue a ordem de agentes do atleta.</span><button className="me-link" onClick={()=>open(cur.athlete)}>Consultar ficha completa <Chev/></button></div></section>
   <div className="me-col">
-   <section className="me-card"><h3 className="me-h">Composição da equipe</h3><div className="me-comp">{slots.map(s=><figure key={s.athlete.id}><img src={art(s.agent,'preview')} alt={s.agent}/><figcaption>{s.agent}</figcaption></figure>)}</div>
+   <section className="me-card"><h3 className="me-h">Composição da equipe</h3><div className="me-comp">{slots.map(s=><figure key={s.athlete.id}><img src={art(s.agent,'preview')} alt={agentName(s.agent)}/><figcaption>{agentName(s.agent)}</figcaption></figure>)}</div>
     <div className="me-kv"><span>Atletas definidos</span><b>{slots.length}/5</b></div><div className="me-kv"><span>Agentes distintos</span><b>{new Set(slots.map(s=>s.agent)).size}/5</b></div></section>
    <section className="me-card"><h3 className="me-h">Dados do confronto</h3><div className="me-kv"><span>Mapa</span><b>Doca V2</b></div><div className="me-kv"><span>Formato</span><b>Mapa 1 · BO3</b></div><div className={`me-ready${problem?' bad':''}`} role="status">{problem?problem:<><i className="me-ck"><Check/></i> Equipe preparada</>}</div></section>
   </div>

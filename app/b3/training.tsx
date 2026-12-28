@@ -1,4 +1,5 @@
 'use client';
+import {agentName} from '../../lib/agent-names';
 import {useState} from 'react';
 import type {ReactNode} from 'react';
 import {ATTRIBUTES,familiarAgents} from '../../lib/b3/athletes';
@@ -97,8 +98,8 @@ export default function Training({start,ath,base,condition,day,restBlock,trainBl
    <h1 id="u-trm" className="u-h1">Treinamento de agentes</h1>
    <p className="u-sub">Cada titular estuda um dos seus três agentes (+{AGENT_XP} XP). Nas partidas oficiais, o jogo escala o principal sempre que possível.</p>
    <ul className="u-vitals">{base.map((b,k)=>{const agent=chosen[k],at=familiarAgents(b).indexOf(agent),mast=masteryOf(condition,b.id,agent),value=Math.min(100,[85,65,45][at]+mast.up);
-    return <li key={b.id}><div className="u-vh"><b>{b.nick}</b><span>{agent} {value}</span></div>
-     <div role="radiogroup" aria-label={`Agente de ${b.nick}`} className="u-opts">{familiarAgents(b).map(x=>radio(x,agent===x,()=>setStudy(s=>({...s,[b.id]:x})),x))}</div>
+    return <li key={b.id}><div className="u-vh"><b>{b.nick}</b><span>{agentName(agent)} {value}</span></div>
+     <div role="radiogroup" aria-label={`Agente de ${b.nick}`} className="u-opts">{familiarAgents(b).map(x=>radio(x,agent===x,()=>setStudy(s=>({...s,[b.id]:x})),agentName(x)))}</div>
      <div className="u-en" aria-hidden="true"><span style={{width:`${value>=100?100:Math.floor(mast.xp/UNIT)/agentCost(value)*100}%`}}/></div>
      <small>{value>=100?'Domínio máximo':`${Math.floor(mast.xp/UNIT)} / ${agentCost(value)} XP para o próximo ponto`} · Energia {energyOf(condition,b.id)}</small></li>;})}</ul>
    <div className="u-actions u-left">{run({kind:'agents',agents:chosen})}</div>

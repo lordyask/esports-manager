@@ -50,153 +50,6 @@
       ]
     },
     {
-      "agent": "Ímpeto",
-      "slug": "impeto",
-      "kind": "keyart",
-      "bytes": 2475279,
-      "id": "1wsBZtyQN0yhoi8oTFGukWgJb5dFohG9k",
-      "title": "IMPETO_03_Key_Art_Cinematografica_Aprovada.png",
-      "source": "https://drive.google.com/file/d/1wsBZtyQN0yhoi8oTFGukWgJb5dFohG9k/view?usp=drivesdk",
-      "sha256": "b17dc73d37ce6d0ff40ce2bf37e4a0280f5f02929d8fe91ed663b2722ff44917",
-      "sourceWidth": 1122,
-      "sourceHeight": 1402,
-      "deployed": [
-        {
-          "path": "public/agents/impeto-keyart.webp",
-          "bytes": 317912,
-          "sha256": "bbd8f97a09b81bf234960c17464ad07e4848859d3dc3cf2f124066ea3a966d0a",
-          "width": 1122,
-          "height": 1402
-        },
-        {
-          "path": "public/agents/impeto-preview.webp",
-          "bytes": 78460,
-          "sha256": "1e4222e947e89606644e79b55d4315c5bed606afc1194f9b9d7c27c6d73340cf",
-          "width": 480,
-          "height": 600
-        }
-      ]
-    },
-    {
-      "agent": "Ímpeto",
-      "slug": "impeto",
-      "kind": "card",
-      "bytes": 2260227,
-      "id": "1OjtzxDQO7KypZjziEA-FEiTNwCb3Qc7-",
-      "title": "IMPETO_02_Agent_Card_Oficial.png",
-      "source": "https://drive.google.com/file/d/1OjtzxDQO7KypZjziEA-FEiTNwCb3Qc7-/view?usp=drivesdk",
-      "sha256": "4ad0be4aea672982e0bfbd4d420e5948054890ee51f7b6a7c3b47e504f6bbfb8",
-      "sourceWidth": 1122,
-      "sourceHeight": 1402,
-      "deployed": [
-        {
-          "path": "public/agents/impeto-card.webp",
-          "bytes": 254794,
-          "sha256": "56acd379e26d5b38e74ecbf1f7b0045c1d2d791a1d7db915ba2e97da44c3e77f",
-          "width": 1122,
-          "height": 1402
-        }
-      ]
-    },
-    {
-      "agent": "Farol",
-      "slug": "farol",
-      "kind": "keyart",
-      "bytes": 2516244,
-      "id": "1BoFQ0vp-VTDMtSLdWDkhwlg_s6agXU7s",
-      "title": "FAROL_03_Key_Art_Cinematografica_Aprovada.png",
-      "source": "https://drive.google.com/file/d/1BoFQ0vp-VTDMtSLdWDkhwlg_s6agXU7s/view?usp=drivesdk",
-      "sha256": "ebbdf067f6145e156575343b6ec5736307369be7f2dac49dd5e30797a46f5b93",
-      "sourceWidth": 1122,
-      "sourceHeight": 1402,
-      "deployed": [
-        {
-          "path": "public/agents/farol-keyart.webp",
-          "bytes": 298294,
-          "sha256": "b47d15f1bdce5a5a2ceb036b5c0dbae631fdb24f7b221fb161fdfb7b19de5cb9",
-          "width": 1122,
-          "height": 1402
-        },
-        {
-          "path": "public/agents/farol-preview.webp",
-          "bytes": 65694,
-          "sha256": "000bfa732e5ea41858382c5a1a3d38cdc926b1956395b653648053899cb22259",
-          "width": 480,
-          "height": 600
-        }
-      ]
-    },
-    {
-      "agent": "Farol",
-      "slug": "farol",
-      "kind": "card",
-      "bytes": 2315136,
-      "id": "1ocJRkd_76j71pDrY5c2U8G_YDvs8oIC8",
-      "title": "FAROL_02_Agent_Card_Oficial.png",
-      "source": "https://drive.google.com/file/d/1ocJRkd_76j71pDrY5c2U8G_YDvs8oIC8/view?usp=drivesdk",
-      "sha256": "05c99f386634dc1370e940440dd5b4dd656342dc50253e4e685cd103fea7af6d",
-      "sourceWidth": 1122,
-      "sourceHeight": 1402,
-      "deployed": [
-        {
-          "path": "public/agents/farol-card.webp",
-          "bytes": 258290,
-          "sha256": "bda5a08e125e21849c0de43ab2b858124d8963e3eb715932e71791ed236024ae",
-          "width": 1122,
-          "height": 1402
-        }
-      ]
-    },
-    {
-      "agent": "Pulso",
-      "slug": "pulso",
-      "kind": "keyart",
-      "bytes": 2461933,
-      "id": "1QS98zBJPiUl9e3yoe4adkxPEQG1canRi",
-      "title": "PULSO_03_Key_Art_Cinematografica_Aprovada.png",
-      "source": "https://drive.google.com/file/d/1QS98zBJPiUl9e3yoe4adkxPEQG1canRi/view?usp=drivesdk",
-      "sha256": "1f02b115df76db3c73b2dda45c7315e41ee9a534f57426764418ba06182d2360",
-      "sourceWidth": 1190,
-      "sourceHeight": 1322,
-      "deployed": [
-        {
-          "path": "public/agents/pulso-keyart.webp",
-          "bytes": 336232,
-          "sha256": "c20afae3189b61d9fef193ab9b2f83e6bee475ad5922cae4d1e3f16b34b55ed1",
-          "width": 1190,
-          "height": 1322
-        },
-        {
-          "path": "public/agents/pulso-preview.webp",
-          "bytes": 66634,
-          "sha256": "009bf666069a9cda4091131f82bd5c27d776b1ae9665e6c135c3e72235b7bc07",
-          "width": 480,
-          "height": 533
-        }
-      ]
-    },
-    {
-      "agent": "Pulso",
-      "slug": "pulso",
-      "kind": "card",
-      "bytes": 2364799,
-      "id": "1FxeDYLFaD0-efxSd2-7wW_0Ywfbh4SR5",
-      "title": "PULSO_02_Agent_Card_Oficial_NX-UI01.png",
-      "source": "https://drive.google.com/file/d/1FxeDYLFaD0-efxSd2-7wW_0Ywfbh4SR5/view?usp=drivesdk",
-      "sha256": "f682e4bab7270a95cde0c59b8c09f05101b0d324acbe1c6d8b067da853e82f12",
-      "sourceWidth": 1122,
-      "sourceHeight": 1402,
-      "deployed": [
-        {
-          "path": "public/agents/pulso-card.webp",
-          "bytes": 290760,
-          "sha256": "3b50a118b18244bed6b5539dff8415ce253a4756b8165a2d562b14da09ee2dd4",
-          "width": 1122,
-          "height": 1402
-        }
-      ]
-    },
-    {
       "agent": "Bruma",
       "slug": "bruma",
       "kind": "keyart",
@@ -246,55 +99,6 @@
       ]
     },
     {
-      "agent": "Trava",
-      "slug": "trava",
-      "kind": "keyart",
-      "bytes": 3044310,
-      "id": "1rOHoReVKRdlR07RURRRW-eQ8abhRV-7X",
-      "title": "TRAVA_03_Key_Art_NX-UI02_Aprovada.png",
-      "source": "https://drive.google.com/file/d/1rOHoReVKRdlR07RURRRW-eQ8abhRV-7X/view?usp=drivesdk",
-      "sha256": "8d1745bd9c6a8e6a366366d38c4956114882158acc4454b804c8135a144d0333",
-      "sourceWidth": 2172,
-      "sourceHeight": 2715,
-      "deployed": [
-        {
-          "path": "public/agents/trava-keyart.webp",
-          "bytes": 148840,
-          "sha256": "482eeb7f27a2e6dde3d0f81fc32740b2b8c44b5847e971fa956dc56cb00431f7",
-          "width": 1200,
-          "height": 1500
-        },
-        {
-          "path": "public/agents/trava-preview.webp",
-          "bytes": 34350,
-          "sha256": "d0a5981c2b76b9ef28a89bf58cc34763ba6d1a67b3af2b76cc08b0ae676cd2e0",
-          "width": 480,
-          "height": 600
-        }
-      ]
-    },
-    {
-      "agent": "Trava",
-      "slug": "trava",
-      "kind": "card",
-      "bytes": 2067016,
-      "id": "1iqWOqhsJ4vn3HHLOukwZSqVj0vhznHSH",
-      "title": "TRAVA_02_Agent_Card_NX-UI01.png",
-      "source": "https://drive.google.com/file/d/1iqWOqhsJ4vn3HHLOukwZSqVj0vhznHSH/view?usp=drivesdk",
-      "sha256": "7ec296ebaa9992a36c9e2cbfd1e4f358f7cb9633205c6eee54170ad3a962e9a0",
-      "sourceWidth": 1086,
-      "sourceHeight": 1448,
-      "deployed": [
-        {
-          "path": "public/agents/trava-card.webp",
-          "bytes": 236480,
-          "sha256": "c8575c4263f40a857b67cb8f7c4bb957803970058a8e176e49cb73384c094c1a",
-          "width": 1086,
-          "height": 1448
-        }
-      ]
-    },
-    {
       "agent": "Prisma",
       "slug": "prisma",
       "kind": "keyart",
@@ -323,34 +127,6 @@
       ]
     },
     {
-      "agent": "Bastião",
-      "slug": "bastiao",
-      "kind": "keyart",
-      "bytes": 1967634,
-      "id": "12LXxBKQits_hfCQihKgUMoAWOQjQOdpc",
-      "title": "BASTIAO_03_Key_Art_NX-UI02_Aprovada.png",
-      "source": "https://drive.google.com/file/d/12LXxBKQits_hfCQihKgUMoAWOQjQOdpc/view?usp=drivesdk",
-      "sha256": "6d9a10b61e37a93e6368069da388c193073e47e9728523f2fcadb5e98a597a20",
-      "sourceWidth": 1448,
-      "sourceHeight": 1810,
-      "deployed": [
-        {
-          "path": "public/agents/bastiao-keyart.webp",
-          "bytes": 191052,
-          "sha256": "4ac74afab9dfdb8750ebb4d98ad5372db197d05d6326bc2d0949346e7a289467",
-          "width": 1200,
-          "height": 1500
-        },
-        {
-          "path": "public/agents/bastiao-preview.webp",
-          "bytes": 43462,
-          "sha256": "81f8a101101bf8d3c2439bc08b22cd43b67448e2afa5eea51b2d47fc3b236791",
-          "width": 480,
-          "height": 600
-        }
-      ]
-    },
-    {
       "agent": "Prisma",
       "slug": "prisma",
       "kind": "card",
@@ -372,23 +148,52 @@
       ]
     },
     {
-      "agent": "Bastião",
-      "slug": "bastiao",
-      "kind": "card",
-      "bytes": 1970290,
-      "id": "1xhZIUYhmlHrvm1V8TnNY8IxmJgjPQSCS",
-      "title": "BASTIAO_02_Agent_Card_NX-UI01.png",
-      "source": "https://drive.google.com/file/d/1xhZIUYhmlHrvm1V8TnNY8IxmJgjPQSCS/view",
-      "sha256": "d715ac1aa57542dc05ec4c64c4d21e70f97908531b64280e9e46308d85615558",
-      "sourceWidth": 1122,
-      "sourceHeight": 1402,
+      "note": "Identidades 28/12/2026: recorte de impeto-keyart",
       "deployed": [
         {
-          "path": "public/agents/bastiao-card.webp",
-          "bytes": 221330,
-          "sha256": "46a9e525f9aa54c920d23c2e446aa0ae5c933c9d268d44800f3edd390e3c3990",
-          "width": 1122,
-          "height": 1402
+          "path": "public/agents/zaya-preview.webp",
+          "bytes": 71352,
+          "sha256": "c3b4caa11f626bef510cdd26e2f45742f892074de3444816609e92f54b397492"
+        }
+      ]
+    },
+    {
+      "note": "Identidades 28/12/2026: recorte de farol-keyart",
+      "deployed": [
+        {
+          "path": "public/agents/naeli-preview.webp",
+          "bytes": 61654,
+          "sha256": "2aa34080c384ccf047234bbf8ad93e13cbba4811fdbb265b97dee0a2e7381176"
+        }
+      ]
+    },
+    {
+      "note": "Identidades 28/12/2026: recorte de pulso-keyart",
+      "deployed": [
+        {
+          "path": "public/agents/ryker-preview.webp",
+          "bytes": 66230,
+          "sha256": "eb85997bc59faa38ecc744a4ad07723e5813f6d796ec8cff6f4c3b1c345ee387"
+        }
+      ]
+    },
+    {
+      "note": "Identidades 28/12/2026: Drive 1mM28aE9uoLaM5zLckDwxeTlFnSzCs8pm (TRAVA_Rebranding_02_Agent_Card), recorte sem texto",
+      "deployed": [
+        {
+          "path": "public/agents/dagan-preview.webp",
+          "bytes": 65840,
+          "sha256": "31a65ba16addbad03e4426e06f553358444cbe0e820374b303288605015c634d"
+        }
+      ]
+    },
+    {
+      "note": "Identidades 28/12/2026: recorte de bastiao-keyart",
+      "deployed": [
+        {
+          "path": "public/agents/rovan-preview.webp",
+          "bytes": 43142,
+          "sha256": "af674736f40f83869f8a18f9dd243681ed8d01b4e9f5e2e624ebd33bdcc3e315"
         }
       ]
     }

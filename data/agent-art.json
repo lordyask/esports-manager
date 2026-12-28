@@ -20,55 +20,55 @@
   "Ímpeto": {
     "classLabel": "Duelista",
     "keyart": {
-      "src": "/agents/impeto-keyart.webp",
-      "width": 1122,
-      "height": 1402
+      "src": "/agents/zaya-preview.webp",
+      "width": 480,
+      "height": 600
     },
     "preview": {
-      "src": "/agents/impeto-preview.webp",
+      "src": "/agents/zaya-preview.webp",
       "width": 480,
       "height": 600
     },
     "card": {
-      "src": "/agents/impeto-card.webp",
-      "width": 1122,
-      "height": 1402
+      "src": "/agents/zaya-preview.webp",
+      "width": 480,
+      "height": 600
     }
   },
   "Farol": {
     "classLabel": "Iniciadora",
     "keyart": {
-      "src": "/agents/farol-keyart.webp",
-      "width": 1122,
-      "height": 1402
+      "src": "/agents/naeli-preview.webp",
+      "width": 480,
+      "height": 600
     },
     "preview": {
-      "src": "/agents/farol-preview.webp",
+      "src": "/agents/naeli-preview.webp",
       "width": 480,
       "height": 600
     },
     "card": {
-      "src": "/agents/farol-card.webp",
-      "width": 1122,
-      "height": 1402
+      "src": "/agents/naeli-preview.webp",
+      "width": 480,
+      "height": 600
     }
   },
   "Pulso": {
     "classLabel": "Iniciador",
     "keyart": {
-      "src": "/agents/pulso-keyart.webp",
-      "width": 1190,
-      "height": 1322
+      "src": "/agents/ryker-preview.webp",
+      "width": 480,
+      "height": 600
     },
     "preview": {
-      "src": "/agents/pulso-preview.webp",
+      "src": "/agents/ryker-preview.webp",
       "width": 480,
-      "height": 533
+      "height": 600
     },
     "card": {
-      "src": "/agents/pulso-card.webp",
-      "width": 1122,
-      "height": 1402
+      "src": "/agents/ryker-preview.webp",
+      "width": 480,
+      "height": 600
     }
   },
   "Bruma": {
@@ -110,37 +110,37 @@
   "Trava": {
     "classLabel": "Sentinela",
     "keyart": {
-      "src": "/agents/trava-keyart.webp",
-      "width": 1200,
-      "height": 1500
+      "src": "/agents/dagan-preview.webp",
+      "width": 480,
+      "height": 600
     },
     "preview": {
-      "src": "/agents/trava-preview.webp",
+      "src": "/agents/dagan-preview.webp",
       "width": 480,
       "height": 600
     },
     "card": {
-      "src": "/agents/trava-card.webp",
-      "width": 1086,
-      "height": 1448
+      "src": "/agents/dagan-preview.webp",
+      "width": 480,
+      "height": 600
     }
   },
   "Bastião": {
     "classLabel": "Sentinela",
     "keyart": {
-      "src": "/agents/bastiao-keyart.webp",
-      "width": 1200,
-      "height": 1500
+      "src": "/agents/rovan-preview.webp",
+      "width": 480,
+      "height": 600
     },
     "preview": {
-      "src": "/agents/bastiao-preview.webp",
+      "src": "/agents/rovan-preview.webp",
       "width": 480,
       "height": 600
     },
     "card": {
-      "src": "/agents/bastiao-card.webp",
-      "width": 1122,
-      "height": 1402
+      "src": "/agents/rovan-preview.webp",
+      "width": 480,
+      "height": 600
     }
   }
 }

@@ -1,3 +1,4 @@
+import {agentName} from './agent-names.ts';
 import {stats,previewRound,ATTRS} from './game.ts';
 import type {Session} from './game.ts';
 import {createMap,completeRound,attackingTeam} from '../src/map.ts';
@@ -26,7 +27,7 @@ export function matchAnalysis(s:Session){
  if(wonAfterLoss)positives.push(`Mesmo após sofrer a primeira baixa, venceu ${wonAfterLoss} rodada(s).`);
  const trades=own.reduce((n,p)=>n+p.trades,0);if(trades)positives.push(`${trades} trade(s) registrado(s) em até 5 segundos.`);
  const players=s.profiles.filter(p=>p.team==='A').map(p=>{
-  if(p.agentFamiliarity<85)return {id:p.id,name:s.names[p.id],suggestion:`Treinar ${p.agent}: familiaridade ${p.agentFamiliarity}/100 na partida. É uma oportunidade de desenvolvimento, não uma causa comprovada do resultado.`};
+  if(p.agentFamiliarity<85)return {id:p.id,name:s.names[p.id],suggestion:`Treinar ${agentName(p.agent)}: familiaridade ${p.agentFamiliarity}/100 na partida. É uma oportunidade de desenvolvimento, não uma causa comprovada do resultado.`};
   const focus=p.role==='Support'?4:p.role==='Anchor'||p.role==='Lurker'?2:p.igl?5:0;
   const average=enemy.reduce((n,e)=>n+e.attrs[focus],0)/enemy.length;
   return {id:p.id,name:s.names[p.id],suggestion:p.attrs[focus]<average?`Considerar ${ATTRS[focus]}: ${p.attrs[focus]} contra média adversária ${average.toFixed(1)} nesse atributo; foco relacionado à responsabilidade ${p.igl&&focus===5?'IGL':p.role??'do jogador'}. Essa comparação não isola a causa das mortes.`:'Sem prioridade individual sustentada por esta regra de análise. Revise as rodadas antes de escolher o treino.'};

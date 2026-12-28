@@ -1,4 +1,5 @@
 'use client';
+import {agentName} from '../../lib/agent-names';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ATTRIBUTES,ROLES,ROSTER_SIZE,familiarAgents,ovr,ovrShown,profileOf} from '../../lib/b3/athletes';
 import type {Athlete,Role} from '../../lib/b3/athletes';
@@ -29,7 +30,7 @@ function Ath({a,selected,disabled,onToggle,onDetail}:{a:Athlete;selected?:boolea
    <span className="b3-ath-id"><strong>{a.nick}{a.igl&&<em className="b3-igl" title="Responsabilidade adicional de IGL">IGL</em>}</strong><small>{a.name}</small><small><span aria-hidden="true">{flag(a.iso)}</span> {a.country} · {a.age} anos</small></span>
   </span>
   <span className="b3-ath-meta"><span className="b3-role">{a.role}</span><span>Pot. {a.potential}</span>{money&&<span className="b3-salary" title={bandOf(salaryOf(a))}>{cr(salaryOf(a))}/mês</span>}<span title={p.near.length?`Próximo de: ${p.near.join(', ')}`:undefined}>{p.label}</span></span>
-  <span className="b3-agents" title="Agentes familiares: principal, segundo e terceiro"><i>Agentes</i>{familiarAgents(a).map((g,i)=><span key={g} className={i===0?'main':''}>{g}</span>)}</span>
+  <span className="b3-agents" title="Agentes familiares: principal, segundo e terceiro"><i>Agentes</i>{familiarAgents(a).map((g,i)=><span key={g} className={i===0?'main':''}>{agentName(g)}</span>)}</span>
   <span className="b3-attrs">{a.attrs.map((v,i)=><span key={i}><i>{ABBR[i]}</i><span className="b3-bar"><span style={{width:`${v}%`}}/></span><b>{v}</b></span>)}</span>
   {onToggle&&<span className="b3-ath-pick">{selected?'Escolhido ✓':disabled?'Elenco completo':'Escolher'}</span>}
  </>;
