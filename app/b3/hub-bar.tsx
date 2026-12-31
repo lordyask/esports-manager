@@ -35,9 +35,9 @@ export function useHub({ready,db,queue,unsaved,wasReset,version,environment,key,
 export default function HubBar({nickname,error,leave,busy}:{nickname:string|null;error:string;leave:()=>Promise<void>;busy:boolean}){
  const [asking,setAsking]=useState(false),[leaving,setLeaving]=useState(false);
  const go=async()=>{setLeaving(true);await leave();setLeaving(false);};
- return <nav className="b3-hub" aria-label="Central NEXUS">
-  {!asking?<button className="b3-link" disabled={busy} onClick={()=>setAsking(true)}>← Central NEXUS</button>:
-   <span role="group" aria-label="Sair para a Central"><button className="b3-secondary" disabled={leaving} onClick={()=>setAsking(false)}>Continuar no jogo</button> <button className="b3-primary" disabled={busy||leaving} onClick={()=>void go()}>{leaving?'Salvando…':'Salvar e sair'}</button></span>}
+ return <nav className="b3-hub" aria-label="MYXEN PLAY">
+  {!asking?<button className="b3-link" disabled={busy} onClick={()=>setAsking(true)}>← MYXEN PLAY</button>:
+   <span role="group" aria-label="Sair para o MYXEN PLAY"><button className="b3-secondary" disabled={leaving} onClick={()=>setAsking(false)}>Continuar no jogo</button> <button className="b3-primary" disabled={busy||leaving} onClick={()=>void go()}>{leaving?'Salvando…':'Salvar e sair'}</button></span>}
   {nickname&&<span className="b3-muted">Gestor: {nickname}</span>}
   {error&&<span className="b3-err" role="alert">{error}</span>}
  </nav>;

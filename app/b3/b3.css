@@ -151,6 +151,6 @@ button.b3-ath-main:disabled{opacity:.55;cursor:not-allowed}
 
 .b3-wide{max-width:1500px;padding:0}.b3-wide .b3-sign{padding:14px 16px}.b3-wide .b3-note{margin:12px}
 
-/* Central NEXUS return bar (integrated build only). */
+/* MYXEN PLAY return bar (integrated build only). */
 .b3-hub{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:6px 14px;min-height:44px}
 .b3-hub button{min-height:44px;width:auto}
