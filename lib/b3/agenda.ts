@@ -13,6 +13,7 @@ import type {Condition} from './condition.ts';
 import {teamStrength,RANKED_ENERGY,RANKED_PER_DAY} from './ascension.ts';
 import {FOUNDERS} from './organization.ts';
 import type {Competition} from './standings.ts';
+import type {PlayerLine} from './engine-adapter.ts';
 
 export type Kind='scrim'|'amistoso';
 export const KINDS:readonly Kind[]=['scrim','amistoso'];
@@ -45,7 +46,7 @@ export interface Invite {id:string;kind:Kind;slot:string;from:'manager'|'rival';
 export interface Offers {day:number;scrim:string[];amistoso:string[];}
 /** INC-09B.2: what the manager asks of the team in one simulated Scrim map (SC-07). */
 export type Directive={mode:'equilibrado'|'ofensivo'|'defensivo'}|{mode:'especifica';attack:string;defense:string}|{mode:'composicao';agents:string[]};
-export interface PlayerLine {id:string;team:'A'|'B';k:number;d:number;}
+export type {PlayerLine} from './engine-adapter.ts';
 /** One simulated map. Team A is always the manager's. `attack`/`defense` are the manager's rounds won and lost on each side. */
 export interface VMap {/** Balance rule of this map; absent before DBO-04-B. A session keeps the rule of its first map. */balance?:string;no:number;seed:number;attacker:'A'|'B';a:number;b:number;directive:Directive|null;attack:[number,number];defense:[number,number];players:PlayerLine[];points:number;}
 export interface MatchRecord {id:string;mechanics:string;engine:string;repertory:string;maps:VMap[];}

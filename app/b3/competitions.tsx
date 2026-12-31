@@ -13,7 +13,7 @@ import {EVENTS,FINAL_DAY,MR_DAYS,SF_DAY,STAGE_LABEL,bracket,phase,phaseFixtures,
 import type {AnyFixture} from '../../lib/b3/circuit';
 import {FOUNDERS,replacedSlot} from '../../lib/b3/organization';
 
-type Sec='challenger'|'interconf'|'opcionais'|'ranked'|'atletas';
+export type Sec='challenger'|'interconf'|'opcionais'|'ranked'|'atletas';
 const SECS:{id:Sec;label:string}[]=[{id:'challenger',label:'Challenger League'},{id:'interconf',label:'Masters e Rivals'},{id:'opcionais',label:'Torneios opcionais'},{id:'ranked',label:'Ranked · Ascensão Nexus'},{id:'atletas',label:'Ranking de atletas'}];
 const f1=(n:number)=>n.toFixed(1).replace('.',',');
 
@@ -28,9 +28,9 @@ function Table({rows,caption,nameOf,myId,played,dest}:{rows:Row[];caption:string
 }
 
 /** Competições (consulta). Real: formato, datas, participantes e OVR. Sem resultados, pontos ou NP: eles só existem quando as partidas forem simuladas. */
-export function Competitions({org,roster,clock,competition,onClose}:{org:Organization;roster:string[];clock:Clock;competition:Competition;onClose:()=>void}){
- const [sec,setSec]=useState<Sec>('challenger');
- const [conf,setConf]=useState<Conference>(org.conference);
+export function Competitions({org,roster,clock,competition,start,onClose}:{org:Organization;roster:string[];clock:Clock;competition:Competition;/** section and conference to open first */start?:{sec:Sec;conf:Conference}|null;onClose:()=>void}){
+ const [sec,setSec]=useState<Sec>(start?.sec??'challenger');
+ const [conf,setConf]=useState<Conference>(start?.conf??org.conference);
  const [role,setRole]=useState('');
  const table=conferenceTable(conf,org,roster),rank=athleteRanking(org,roster).filter(r=>!role||r.role===role);
  const mineIdx=rank.findIndex(r=>r.me);

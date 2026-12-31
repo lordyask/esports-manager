@@ -3,7 +3,7 @@ import {ENGINE_VERSION} from '../../src/rules.ts';
 import {ATHLETES,CATALOG} from './catalog.ts';
 import type {Athlete} from './athletes.ts';
 import {MAX_ROUNDS,OT_RULE,decisiveAttacker} from './overtime.ts';
-import {simulateMap} from './engine-adapter.ts';
+import {simulateMap,tally} from './engine-adapter.ts';
 import {B3_BALANCE} from './balance.ts';
 import type {PlanProvider} from './repertory.ts';
 import {seriesWinner} from './standings.ts';
@@ -33,9 +33,9 @@ export function playOfficial<F extends Base=Fixture>(f:F,org:Organization,roster
  let now=condition;
  let wa=0,wb=0;
  for(let no=1;wa<2&&wb<2;no++){
-  const id=`${f.id}:M${no}`,seed=seedOf(id),attacker=no%2===1?'A' as const:'B' as const;
-  const r=simulateMap(a,b,{id,seed,initialAttack:attacker,fatigue:x=>fatigueOf(energyOf(now,x)),trained:(x,agent)=>masteryOf(now,x,agent).up,plan:(side,round)=>provider.plan(side==='A'?f.a:f.b,side,round)});
-  maps.push({no,seed,attacker,a:r.scoreA,b:r.scoreB,rule:OT_RULE,...(B3_BALANCE?{balance:B3_BALANCE}:{}),...(r.rounds===MAX_ROUNDS?{sd:decisiveAttacker(seed)}:{})});if(r.scoreA>r.scoreB)wa++;else wb++;
+  const id=`${f.id}:M${no}`,seed=seedOf(id),attacker=no%2===1?'A' as const:'B' as const,count=tally();
+  const r=simulateMap(a,b,{id,seed,initialAttack:attacker,fatigue:x=>fatigueOf(energyOf(now,x)),trained:(x,agent)=>masteryOf(now,x,agent).up,plan:(side,round)=>provider.plan(side==='A'?f.a:f.b,side,round),onRound:(_attacking,_winner,events)=>count.add(events)});
+  maps.push({no,seed,attacker,a:r.scoreA,b:r.scoreB,rule:OT_RULE,...(B3_BALANCE?{balance:B3_BALANCE}:{}),...(r.rounds===MAX_ROUNDS?{sd:decisiveAttacker(seed)}:{}),players:count.lines(baseA,baseB)});if(r.scoreA>r.scoreB)wa++;else wb++;
   now=spendMap(now,[...baseA,...baseB]);
  }
  now=rewardSeries(now,[...baseA,...baseB],maps.length);

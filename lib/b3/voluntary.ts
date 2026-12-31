@@ -13,8 +13,8 @@ import type {Athlete} from './athletes.ts';
 import {UNIT,TRAIN_MIN_ABOVE,addXp,baseXp,effective,energyOf,fatigueOf,masteryOf,vital} from './condition.ts';
 import type {Condition} from './condition.ts';
 import {KIND_LABEL,MAPS,NEEDS_ABOVE,FRIENDLIES_PER_DAY,nameOf,officialFor} from './agenda.ts';
-import type {Ctx,Change,Directive,Invite,Kind,MatchRecord,PlayerLine,VMap} from './agenda.ts';
-import {simulateMap} from './engine-adapter.ts';
+import type {Ctx,Change,Directive,Invite,Kind,MatchRecord,VMap} from './agenda.ts';
+import {simulateMap,tally} from './engine-adapter.ts';
 import {B3_BALANCE} from './balance.ts';
 import {PROVISIONAL} from './repertory.ts';
 
@@ -83,21 +83,19 @@ export function playMap(x:Ctx,id:string,directive:Directive|null):Change{
  const baseMine=squad(x.roster),baseRival=squad(rosterOf(x,i.slot));
  const seed=hash(`voluntary:${x.salt}:${id}:M${no}`),attacker=(hash(`side:${x.salt}:${id}`)+no)%2===0?'A' as const:'B' as const;
  const balance=prior?.maps.length?(prior.maps[0].balance===B3_BALANCE?B3_BALANCE??null:null):B3_BALANCE??null;
- const attack:[number,number]=[0,0],defense:[number,number]=[0,0],kills:Record<string,number>={},deaths:Record<string,number>={};
+ const attack:[number,number]=[0,0],defense:[number,number]=[0,0],count=tally();
  const r=simulateMap(baseMine.map(a=>effective(a,x.condition)),baseRival.map(a=>effective(a,x.condition)),{
   id:`${id}:M${no}`,seed,initialAttack:attacker,balance,
   fatigue:a=>fatigueOf(energyOf(x.condition,a)),trained:(a,agent)=>masteryOf(x.condition,a,agent).up,
   agentsA:applied?.mode==='composicao'?applied.agents:undefined,
   plan:(side,round)=>side==='A'?planFor(applied,x.mine,round):PROVISIONAL.plan(i.slot,side,round),
   onRound:(attacking,winner,events)=>{
-   const tally=attacking==='A'?attack:defense;tally[winner==='A'?0:1]++;
-   // `eliminated`: actor is the victim, target is who eliminated.
-   for(const e of events)if(e.kind==='eliminated'&&e.actor){deaths[e.actor]=(deaths[e.actor]??0)+1;if(e.target)kills[e.target]=(kills[e.target]??0)+1;}
+   const side=attacking==='A'?attack:defense;side[winner==='A'?0:1]++;
+   count.add(events);
   },
  });
- const lines=(team:readonly Athlete[],side:'A'|'B'):PlayerLine[]=>team.map(a=>({id:a.id,team:side,k:kills[`${side}:${a.id}`]??0,d:deaths[`${side}:${a.id}`]??0}));
  const mineGain=train(x.condition,baseMine,kind),trained=train(mineGain.condition,baseRival,kind).condition;
- const map:VMap={no,seed,attacker,a:r.scoreA,b:r.scoreB,directive:applied,attack,defense,players:[...lines(baseMine,'A'),...lines(baseRival,'B')],points:mineGain.points,...(balance?{balance}:{})};
+ const map:VMap={no,seed,attacker,a:r.scoreA,b:r.scoreB,directive:applied,attack,defense,players:count.lines(baseMine,baseRival),points:mineGain.points,...(balance?{balance}:{})};
  const record:MatchRecord={id,mechanics:MECHANICS_ID,engine:ENGINE_VERSION,repertory:PROVISIONAL.id,maps:[...(prior?.maps??[]),map]};
  const done=record.maps.length===MAPS[kind];
  const old=x.condition.history.find(e=>e.day===x.day);

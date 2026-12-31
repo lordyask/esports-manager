@@ -1,12 +1,13 @@
 import {FOUNDERS} from './organization.ts';
 import type {Conference} from './countries.ts';
+import type {PlayerLine} from './engine-adapter.ts';
 
 /** Challenger League data and rules (Regulamento v1.0, CMP-001 v0.2). Pure: no engine, no UI. */
 export const ROUND_DAYS=[15,18,21,24,27] as const;
 export const CONFIRM_DAY=28;
 export interface Fixture {id:string;conf:Conference;round:number;day:number;a:string;b:string;}
 /** `rule` names the overtime rule in force (absent on historical maps); `sd` is who attacked the 41st round, when there was one. */
-export interface MapResult {no:number;seed:number;attacker:'A'|'B';a:number;b:number;rule?:string;sd?:'A'|'B';/** Balance rule in force; absent before DBO-04-B. */balance?:string;}
+export interface MapResult {no:number;seed:number;attacker:'A'|'B';a:number;b:number;rule?:string;sd?:'A'|'B';/** Balance rule in force; absent before DBO-04-B. */balance?:string;/** Eliminations and deaths of the ten athletes; absent on maps recorded before this existed (never reconstructed). */players?:PlayerLine[];}
 /** A settled official series. Results are records: they are never recomputed, even if the engine or the repertory change later. */
 export interface SeriesResult {id:string;conf:Conference;round:number;day:number;a:string;b:string;maps:MapResult[];winner:string;engine:string;repertory:string;human:boolean;}
 /** `legacy` marks a classification confirmed before the tiebreak series existed; it is kept as recorded. */

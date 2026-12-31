@@ -1,6 +1,7 @@
 import {MAX_ROUNDS,OT_RULE,decisiveAttacker,legalScore} from './overtime.ts';
 import {sha256} from '../../src/hash.ts';
 import {CALENDAR} from './calendar.ts';
+import {ATHLETES} from './catalog.ts';
 import type {Conference} from './countries.ts';
 import {allFixtures,clubIds,fixturesOnDay,ranking,seriesWinner,standings} from './standings.ts';
 import type {Competition,Confirmed,CupGroup,CupResult,CupStage,MapResult,Row,SeriesResult} from './standings.ts';
@@ -156,10 +157,17 @@ function ruleKept(m:MapResult):boolean{
  if(m.rule!==OT_RULE||!legalScore(m.a,m.b))return false;
  return m.a+m.b===MAX_ROUNDS?m.sd===decisiveAttacker(m.seed):m.sd===undefined;
 }
+/** Athlete lines are optional (older maps have none); when present they must be the ten who played. */
+function linesKept(p:any):boolean{
+ if(p===undefined)return true;
+ const count=(n:unknown)=>Number.isInteger(n)&&(n as number)>=0;
+ return Array.isArray(p)&&p.length===10&&new Set(p.map((x:any)=>x?.id)).size===10&&p.every((x:any,i:number)=>x.team===(i<5?'A':'B')&&ATHLETES.has(x.id)&&count(x.k)&&count(x.d));
+}
 function seriesProblem(r:any):string|null{
  if(!Array.isArray(r.maps)||r.maps.length<2||r.maps.length>3)return 'Mapas da série inválidos.';
  if(r.maps.some((m:MapResult,i:number)=>m.no!==i+1||!Number.isInteger(m.a)||!Number.isInteger(m.b)||m.a<0||m.b<0||m.a===m.b||Math.max(m.a,m.b)<13||!Number.isInteger(m.seed)||(m.attacker!=='A'&&m.attacker!=='B')))return 'Mapa da série inválido.';
  if(r.maps.some((m:MapResult)=>!ruleKept(m)))return 'Mapa fora da regra de prorrogação.';
+ if(r.maps.some((m:MapResult)=>!linesKept(m.players)))return 'Números dos atletas inválidos.';
  const wa=r.maps.filter((m:MapResult)=>m.a>m.b).length,wb=r.maps.length-wa;
  if(Math.max(wa,wb)!==2||(r.maps.length===2&&wa!==2&&wb!==2))return 'Placar da série inválido.';
  if(r.maps.length===3&&(r.maps[0].a>r.maps[0].b)===(r.maps[1].a>r.maps[1].b))return 'Terceiro mapa sem empate em 1–1.';
