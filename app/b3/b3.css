@@ -154,3 +154,4 @@ button.b3-ath-main:disabled{opacity:.55;cursor:not-allowed}
 /* MYXEN PLAY return bar (integrated build only). */
 .b3-hub{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:6px 14px;min-height:44px}
 .b3-hub button{min-height:44px;width:auto}
+.b3-warn{border:1px solid #b45309;background:rgb(180 83 9 / .14);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;margin:10px 0}

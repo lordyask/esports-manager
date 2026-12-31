@@ -280,3 +280,4 @@
 @media(min-width:760px){.u-news{grid-column:1/-1}.u-news-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
 @media(min-width:1100px){.u-news{grid-column:auto;grid-area:w}}
 @media(max-width:480px){.u-tbl-s th,.u-tbl-s td{padding:9px 5px;font-size:13px}.u-news-head{align-items:flex-start}}
+.u-check{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;color:var(--muted);font-size:13px;cursor:pointer}.u-check input{width:20px;height:20px;accent-color:#8b5cf6;flex:none}

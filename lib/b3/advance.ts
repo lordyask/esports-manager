@@ -2,7 +2,7 @@
  * One career day as a pure step, shared by "Avançar dia" and "Avançar até a próxima decisão", so both always process a day
  * the same way. It never accepts, spends, trains or plays for the manager.
  */
-import {bookedOn,endDay,startDay} from './agenda.ts';
+import {bookedOn,endDay,respond,startDay} from './agenda.ts';
 import type {Change} from './agenda.ts';
 import {ATHLETES} from './catalog.ts';
 import {DAYS,dateOf,dm} from './calendar.ts';
@@ -59,14 +59,23 @@ export function alertAfter(before:Career,now:Career,w:Who):string|null{
  if(now.finance.balance>=0&&processPayments(now.finance,dateOf(now.clock.day+1)).finance.balance<0)return 'saldo não cobre a folha de amanhã';
  return null;
 }
-export interface FastResult {days:number;day:number;reason:string;}
+export interface FastResult {days:number;day:number;reason:string;declined:number;}
+/** Refuses every invitation still waiting. Only used when the manager turned this on for the fast advance. */
+export function declineAll(c:Career,w:Who):{career:Career;count:number}{
+ const waiting=c.condition.agenda.invites.filter(i=>i.status==='recebido');
+ return {career:{...c,condition:waiting.reduce((condition,i)=>respond({condition,day:c.clock.day,competition:c.competition,mine:w.me.id,roster:w.roster,salt:w.salt},i.id,false).condition,c.condition)},count:waiting.length};
+}
 /** Repeats the daily step until a decision or an alert. `save` runs after every day, so an interruption never loses or repeats one. */
-export async function advanceToDecision(c:Career,w:Who,play:Play,save:(c:Career)=>Promise<void>):Promise<FastResult>{
- let now=c,days=0,reason=decisionToday(c);
+export async function advanceToDecision(c:Career,w:Who,play:Play,save:(c:Career)=>Promise<void>,decline=false):Promise<FastResult>{
+ let now=c,days=0,declined=0;
+ const refuse=(x:Career)=>{if(!decline)return x;const r=declineAll(x,w);declined+=r.count;return r.career;};
+ now=refuse(c);if(now!==c&&declined)await save(now);
+ let reason=decisionToday(now);
  while(!reason){
-  const next=(await nextDay(now,w,play)).career;await save(next);days++;
+  const next=refuse((await nextDay(now,w,play)).career);await save(next);days++;
   reason=decisionToday(next)??alertAfter(now,next,w);now=next;
  }
- return {days,day:now.clock.day,reason};
+ return {days,day:now.clock.day,reason,declined};
 }
-export const fastSummary=(r:FastResult)=>r.days?`Você avançou ${r.days} ${r.days===1?'dia':'dias'} e parou em ${dm(r.day)}: ${r.reason}.`:`Há uma decisão para hoje: ${r.reason}.`;
+const refused=(n:number)=>n?` ${n} ${n===1?'convite recusado':'convites recusados'}.`:'';
+export const fastSummary=(r:FastResult)=>(r.days?`Você avançou ${r.days} ${r.days===1?'dia':'dias'} e parou em ${dm(r.day)}: ${r.reason}.`:`Há uma decisão para hoje: ${r.reason}.`)+refused(r.declined);

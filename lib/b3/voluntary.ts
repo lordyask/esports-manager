@@ -16,7 +16,8 @@ import {KIND_LABEL,MAPS,NEEDS_ABOVE,FRIENDLIES_PER_DAY,nameOf,officialFor} from 
 import type {Ctx,Change,Directive,Invite,Kind,MatchRecord,VMap} from './agenda.ts';
 import {simulateMap,tally} from './engine-adapter.ts';
 import {B3_BALANCE} from './balance.ts';
-import {PROVISIONAL} from './repertory.ts';
+import {REPERTORY,repertoryOf} from './repertory.ts';
+import type {PlanProvider} from './repertory.ts';
 
 export const MAP_ENERGY:Record<Kind,number>={scrim:9,amistoso:10};
 export const XP_PERCENT:Record<Kind,number>={scrim:40,amistoso:35};
@@ -27,8 +28,8 @@ export const MECHANICS_ID=sha256(JSON.stringify(MECHANICS)).slice(0,12);
 const hash=(t:string)=>parseInt(sha256(t).slice(0,8),16);
 
 /** The manager's plan for a round. Every option only chooses among strategies the engine already has. */
-export function planFor(d:Directive|null,mine:string,round:number):TeamPlan{
- const base=PROVISIONAL.plan(mine,'A',round);
+export function planFor(d:Directive|null,mine:string,round:number,match='',provider:PlanProvider=REPERTORY):TeamPlan{
+ const base=provider.plan(mine,'A',round,match);
  if(d?.mode==='ofensivo')return {...base,attack:ATTACK_KEYS[round%ATTACK_KEYS.length]};
  if(d?.mode==='defensivo')return {...base,defense:DEFENSE_KEYS[round%DEFENSE_KEYS.length]};
  if(d?.mode==='especifica')return {...base,attack:d.attack as AttackPlan,defense:d.defense as DefensePlan};
@@ -83,12 +84,13 @@ export function playMap(x:Ctx,id:string,directive:Directive|null):Change{
  const baseMine=squad(x.roster),baseRival=squad(rosterOf(x,i.slot));
  const seed=hash(`voluntary:${x.salt}:${id}:M${no}`),attacker=(hash(`side:${x.salt}:${id}`)+no)%2===0?'A' as const:'B' as const;
  const balance=prior?.maps.length?(prior.maps[0].balance===B3_BALANCE?B3_BALANCE??null:null):B3_BALANCE??null;
+ const repertory=repertoryOf(prior?prior.repertory:REPERTORY.id),match=`${x.salt}:${id}:M${no}`;
  const attack:[number,number]=[0,0],defense:[number,number]=[0,0],count=tally();
  const r=simulateMap(baseMine.map(a=>effective(a,x.condition)),baseRival.map(a=>effective(a,x.condition)),{
   id:`${id}:M${no}`,seed,initialAttack:attacker,balance,
   fatigue:a=>fatigueOf(energyOf(x.condition,a)),trained:(a,agent)=>masteryOf(x.condition,a,agent).up,
   agentsA:applied?.mode==='composicao'?applied.agents:undefined,
-  plan:(side,round)=>side==='A'?planFor(applied,x.mine,round):PROVISIONAL.plan(i.slot,side,round),
+  plan:(side,round)=>side==='A'?planFor(applied,x.mine,round,match,repertory):repertory.plan(i.slot,side,round,match),
   onRound:(attacking,winner,events)=>{
    const side=attacking==='A'?attack:defense;side[winner==='A'?0:1]++;
    count.add(events);
@@ -96,7 +98,7 @@ export function playMap(x:Ctx,id:string,directive:Directive|null):Change{
  });
  const mineGain=train(x.condition,baseMine,kind),trained=train(mineGain.condition,baseRival,kind).condition;
  const map:VMap={no,seed,attacker,a:r.scoreA,b:r.scoreB,directive:applied,attack,defense,players:count.lines(baseMine,baseRival),points:mineGain.points,...(balance?{balance}:{})};
- const record:MatchRecord={id,mechanics:MECHANICS_ID,engine:ENGINE_VERSION,repertory:PROVISIONAL.id,maps:[...(prior?.maps??[]),map]};
+ const record:MatchRecord={id,mechanics:MECHANICS_ID,engine:ENGINE_VERSION,repertory:repertory.id,maps:[...(prior?.maps??[]),map]};
  const done=record.maps.length===MAPS[kind];
  const old=x.condition.history.find(e=>e.day===x.day);
  const condition:Condition={...trained,lock:{day:x.day,kind},

@@ -10,7 +10,7 @@ import {agentName} from '../../lib/agent-names';
 import {ATTRIBUTES,ROLES,ovrShown} from '../../lib/b3/athletes';
 import type {Athlete,Role} from '../../lib/b3/athletes';
 import {squad} from '../../lib/b3/series';
-import {PROVISIONAL} from '../../lib/b3/repertory';
+import {REPERTORY} from '../../lib/b3/repertory';
 import type {Organization} from '../../lib/b3/organization';
 import type {Competition} from '../../lib/b3/standings';
 import {FOUNDERS,replacedSlot} from '../../lib/b3/organization';
@@ -169,7 +169,7 @@ function MatchCenter({d,slots,opp,oppId,fatigue,trained,back,exit}:{d:Dossier;sl
  const bySlotIds=[...players].sort((a,b)=>ALL_AGENTS.indexOf(a.agent)-ALL_AGENTS.indexOf(b.agent)).map(x=>x.id);
  const preset=(arr:Placement[]|null)=>setAssign(arr?Object.fromEntries(bySlotIds.map((id,i)=>[id,arr[i]])) as Record<string,Placement>:undefined);
  const setOne=(id:string,v:Placement)=>setAssign({...placements,[id]:v});
- const opponent=useMemo(()=>({plan:(r:number,side:'A'|'B')=>PROVISIONAL.plan(oppId,side,r)}),[oppId]);
+ const opponent=useMemo(()=>({plan:(r:number,side:'A'|'B')=>REPERTORY.plan(oppId,side,r,run.session.id)}),[oppId,run.session.id]);
  const finish=()=>{cancelAnimationFrame(raf.current);setT(replay?.end??0);setPhase('result');if(next.current){const n=next.current;setRun(n);}};
  const start=()=>{
   try{

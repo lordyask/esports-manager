@@ -1,4 +1,5 @@
 'use client';
+import {improvised} from '../../lib/b3/engine-adapter';
 import {agentName} from '../../lib/agent-names';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ATTRIBUTES,ROLES,ROSTER_SIZE,familiarAgents,ovr,ovrShown,profileOf} from '../../lib/b3/athletes';
@@ -87,6 +88,7 @@ export function Market({org,selection,onChange,onConfirm,busy,failure}:{org:Orga
     <p className="b3-muted b3-small">Contrato de {dayMonth(ECONOMY.player.start)} a {dayMonth(ECONOMY.player.end)}; sem taxas de transferência ou luvas. Salários fixos durante o contrato. Nenhuma outra despesa foi definida.</p></details></>}
   <p className="b3-muted b3-small">Mira · Mov = Movimentação · Pos = Posicionamento · Leit = Leitura · Util = Utilitários · Com = Comunicação · Disc = Disciplina · Emo = Emocional. Para ver o que cada atributo afeta, use Detalhar no mercado.</p>
   <p className="b3-muted">{cov.missing.length?`Funções preferenciais sem titular: ${cov.missing.join(', ')}. `:'Todas as funções preferenciais estão cobertas. '}{cov.igl?`${cov.igl} atleta(s) com responsabilidade de IGL.`:'Nenhum atleta com responsabilidade de IGL.'} Isto é informativo: você pode montar o elenco como quiser.</p>
+  {!problem&&improvised(picks).map(e=><p key={e.athlete.id} className="b3-warn" role="note"><b>Atenção:</b> estes cinco atletas não conhecem cinco agentes diferentes. {e.athlete.nick} vai jogar com {agentName(e.agent)}, que não conhece (familiaridade 10 de 100), e rende menos em todas as partidas.</p>)}
   <div className="b3-footer">
    <button className="b3-secondary" disabled={busy} onClick={()=>setStage('pick')}>Voltar ao mercado</button>
    <button className="b3-primary" disabled={busy||!!problem} onClick={onConfirm}>{busy?'Confirmando…':'Confirmar elenco'}</button>

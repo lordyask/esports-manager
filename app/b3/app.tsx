@@ -19,6 +19,7 @@ import type {SponsorId} from '../../lib/b3/commercial';
 import SponsorFounding from './sponsor-founding';
 import {advanceToDecision,fastSummary,nextDay,settleOfficial,unreadNotes,withNew} from '../../lib/b3/advance';
 import type {Career,Play,Who} from '../../lib/b3/advance';
+import {playOfficialRound} from './round-runner';
 import type {Me} from '../../lib/b3/clock';
 import {played,scheduleOn} from '../../lib/b3/circuit';
 import type {Condition} from '../../lib/b3/condition';
@@ -107,13 +108,7 @@ export default function App(){
   }catch(e){setFailure(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  }
  const who=():Who=>({me:me(),roster:market!.roster!,salt:`${org!.name}|${org!.tag}`});
- /** Loads the engine on demand and plays the series one by one, showing the progress. */
- const play:Play=async(fx,start)=>{
-  const [{playOfficial},{PROVISIONAL}]=await Promise.all([import('../../lib/b3/series'),import('../../lib/b3/repertory')]);
-  const results=[];let squadNow=start;
-  for(const f of fx){setProgress(`Simulando série ${results.length+1} de ${fx.length}…`);await new Promise(r=>setTimeout(r,30));const s=playOfficial(f,org!,market!.roster!,PROVISIONAL,squadNow);results.push(s.result);squadNow=s.condition;}
-  return {results,condition:squadNow};
- };
+ const play:Play=(fx,start)=>playOfficialRound(fx,start,org!,market!.roster!,(done,total)=>setProgress(done<total?`Simulando séries: ${done} de ${total}…`:'Gravando a rodada…'));
  /** One atomic write of the career after a day or a round; the screen only changes after it. */
  async function store(c:Career){
   rev.current=await commit(db.current!,{...emptyData(),organization:org,market,...c},rev.current,labBuild);
@@ -128,10 +123,10 @@ export default function App(){
   }catch(e){setFailure(e instanceof Error?e.message:String(e));setProgress('');}finally{setBusy(false);}
  }
  /** Same daily step, repeated until something needs the manager. Every day is written before the next one starts. */
- async function advanceFast(){
+ async function advanceFast(decline=false){
   if(!org||!market?.roster||!finance||!clock||!inbox||!competition||!condition||busy)return;setBusy(true);setFailure('');setProgress('Avançando…');
   try{
-   await queue.current;const r=await advanceToDecision({clock,finance,inbox,competition,condition},who(),play,async c=>{await store(c);setProgress(`Avançando… dia ${c.clock.day}`);await new Promise(n=>setTimeout(n,30));});
+   await queue.current;const r=await advanceToDecision({clock,finance,inbox,competition,condition},who(),play,async c=>{await store(c);setProgress(`Avançando… dia ${c.clock.day}`);await new Promise(n=>setTimeout(n,30));},decline);
    setProgress(fastSummary(r));
   }catch(e){setFailure(e instanceof Error?e.message:String(e));setProgress('');}finally{setBusy(false);}
  }
@@ -144,7 +139,7 @@ export default function App(){
    const settled=played(competition);
    if(clock.resolved.includes(clock.day)||!scheduleOn(clock.day,competition).some(f=>!settled.has(f.id))){setFailure('Não há série oficial pendente hoje.');return;}
    const t0=performance.now(),done=await settleOfficial({clock,finance,inbox,competition,condition},who(),play);await store(done.career);
-   setProgress(`Rodada simulada em ${((performance.now()-t0)/1000).toFixed(1).replace('.',',')} s (${done.count} séries).`);
+   setProgress(`Rodada concluída: ${done.count} séries em ${((performance.now()-t0)/1000).toFixed(1).replace('.',',')} s.`);
   }catch(e){setFailure(e instanceof Error?e.message:String(e));setProgress('');}finally{setBusy(false);}
  }
  async function readAll(){
@@ -214,7 +209,7 @@ function ResetBox({wipe,confirmReset,setConfirmReset}:{wipe:()=>void;confirmRese
  </>;
 }
 
-function Command({org,roster,finance,clock,inbox,competition,condition,rest,session,ranked,agenda,advance,advanceFast,simulate,progress,readAll,busy,wipe,confirmReset,setConfirmReset,failure}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock|null;inbox:Message[]|null;competition:Competition|null;condition:Condition|null;rest:()=>void;session:(c:Choice)=>void;ranked:()=>void;agenda:AgendaActions;advance:()=>void;advanceFast:()=>void;simulate:()=>void;progress:string;readAll:()=>void;busy:boolean;wipe:()=>void;confirmReset:boolean;setConfirmReset:(v:boolean)=>void;failure:string}){
+function Command({org,roster,finance,clock,inbox,competition,condition,rest,session,ranked,agenda,advance,advanceFast,simulate,progress,readAll,busy,wipe,confirmReset,setConfirmReset,failure}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock|null;inbox:Message[]|null;competition:Competition|null;condition:Condition|null;rest:()=>void;session:(c:Choice)=>void;ranked:()=>void;agenda:AgendaActions;advance:()=>void;advanceFast:(decline:boolean)=>void;simulate:()=>void;progress:string;readAll:()=>void;busy:boolean;wipe:()=>void;confirmReset:boolean;setConfirmReset:(v:boolean)=>void;failure:string}){
  return <Central org={org} roster={roster} finance={finance} clock={clock!} inbox={inbox!} competition={competition!} condition={condition!} onRest={rest} onTrain={session} onRanked={ranked} agenda={agenda} onSimulate={simulate} progress={progress} onAdvance={advance} onAdvanceFast={advanceFast} onReadAll={readAll} busy={busy} failure={failure} reset={<ResetBox wipe={wipe} confirmReset={confirmReset} setConfirmReset={setConfirmReset}/>}/>;
 }
 

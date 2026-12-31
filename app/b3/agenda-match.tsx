@@ -5,7 +5,7 @@ import type {ReactNode} from 'react';
 import {KIND_LABEL,MAPS,nameOf} from '../../lib/b3/agenda';
 import type {Ctx,Directive,Invite,MatchRecord,VMap} from '../../lib/b3/agenda';
 import {MAP_ENERGY,playProblem,recordOf} from '../../lib/b3/voluntary';
-import {pickAgents} from '../../lib/b3/engine-adapter';
+import {improvised,pickAgents} from '../../lib/b3/engine-adapter';
 import {ATHLETES} from '../../lib/b3/catalog';
 import {ATTACKS,DEFENSES} from '../../src/strategies';
 import {dm} from '../../lib/b3/calendar';
@@ -30,7 +30,7 @@ export function PlayCard({invite,x,busy,onPlay,onFinish,onCancel,children}:{invi
   {scrim&&<><div role="radiogroup" aria-label="Diretriz do mapa" className="u-dates">{(Object.keys(MODE) as Mode[]).map(m=><button key={m} role="radio" aria-checked={m===mode} className={`u-opt${m===mode?' on':''}`} onClick={()=>setMode(m)}>{MODE[m]}</button>)}</div>
    <p className="u-sub">{HINT[mode]}</p>
    {mode==='especifica'&&<div className="u-fields">{select('Ataque',attack,setAttack,Object.entries(ATTACKS).map(([k,v])=>[k,v.name]))}{select('Defesa',defense,setDefense,Object.entries(DEFENSES).map(([k,v])=>[k,v.name]))}</div>}
-   {mode==='composicao'&&<div className="u-fields">{team.map((a,i)=><div key={a.id}>{select(a.nick,agents[i],v=>setAgents(p=>p.map((q,k)=>k===i?v:q)),[a.main,a.second,a.third].map(g=>[g,agentName(g)]))}</div>)}</div>}</>}
+   {mode==='composicao'&&<div className="u-fields">{team.map((a,i)=><div key={a.id}>{select(a.nick,agents[i],v=>setAgents(p=>p.map((q,k)=>k===i?v:q)),[a.main,a.second,a.third,...improvised(team).filter(e=>e.athlete.id===a.id).map(e=>e.agent)].map(g=>[g,agentName(g)]))}</div>)}</div>}</>}
   {repeated&&<small role="status">Cada titular precisa de um agente diferente.</small>}
   {problem&&<small role="status">{problem}</small>}
   <div className="u-actions u-left">

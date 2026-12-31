@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {localName} from '../../lib/local-environment';
 import type {ReactNode} from 'react';
 import {CONFERENCES,countryById,flag} from '../../lib/b3/countries';
 import {FOUNDERS,replacedSlot} from '../../lib/b3/organization';
@@ -55,14 +56,16 @@ const ICON:Record<Tab,string>={
 };
 const TABS:{id:Tab;label:string;short:string}[]=[{id:'central',label:'Central',short:'Central'},{id:'elenco',label:'Elenco',short:'Elenco'},{id:'treinamento',label:'Treinamento',short:'Treino'},{id:'mercado',label:'Mercado',short:'Mercado'},{id:'staff',label:'Staff',short:'Staff'},{id:'financas',label:'Finanças',short:'Finanças'},{id:'calendario',label:'Calendário',short:'Agenda'}];
 const SEASON_DAYS=DAYS;
+const DECLINE_KEY=localName('ttt.fast.decline');
 const fmt=(n:number)=>n.toLocaleString('pt-BR');
 const Icon=({d,size=22}:{d:string;size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
 const Soon=({children='Em desenvolvimento'}:{children?:string})=><span className="u-soon">{children}</span>;
 
-export default function Central({org,roster,finance,clock,inbox,competition,condition,onRest,onTrain,onRanked,agenda,onSimulate,progress,onAdvance,onAdvanceFast,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;condition:Condition;onRest:()=>void;onTrain:(c:Choice)=>void;onRanked:()=>void;agenda:AgendaActions;onSimulate:()=>void;progress:string;onAdvance:()=>void;onAdvanceFast:()=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
+export default function Central({org,roster,finance,clock,inbox,competition,condition,onRest,onTrain,onRanked,agenda,onSimulate,progress,onAdvance,onAdvanceFast,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;condition:Condition;onRest:()=>void;onTrain:(c:Choice)=>void;onRanked:()=>void;agenda:AgendaActions;onSimulate:()=>void;progress:string;onAdvance:()=>void;onAdvanceFast:(decline:boolean)=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
  const [tab,setTab]=useState<Tab>('central');
  const [inboxOpen,setInboxOpen]=useState(false);
  const [compOpen,setCompOpen]=useState(false),[compStart,setCompStart]=useState<{sec:Sec;conf:Organization['conference']}|null>(null);
+ const [decline,setDeclineState]=useState(()=>{try{return localStorage.getItem(DECLINE_KEY)==='1';}catch{return false;}}),setDecline=(on:boolean)=>{setDeclineState(on);try{localStorage.setItem(DECLINE_KEY,on?'1':'0');}catch{/* the choice lasts for this visit */}};
  const [page,setPage]=useState<'news'|'debrief'|null>(null);
  const [finView,setFinView]=useState<FinView>('hub');
  const [match,setMatch]=useState<'dossier'|'locker'|null>(null);
@@ -156,8 +159,9 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
      </div>
      <div className="u-sub u-center">{opponent&&nextFx&&nextFx.day===upcoming?.day?'Confronto oficial da First Journey':over?'Sua campanha nesta competição terminou':'Sem confronto agendado'}</div>
      <div className="u-actions"><button className="u-btn" disabled={!hasOpp} aria-disabled={!hasOpp} onClick={()=>setMatch('dossier')}>Analisar adversário</button><button className="u-btn" disabled={!hasOpp} aria-disabled={!hasOpp} onClick={()=>setMatch('locker')}>Preparar partida</button><button className="u-btn u-primary" disabled={!simPending||busy} aria-disabled={!simPending||busy} onClick={onSimulate}>{busy&&progress?'Simulando…':'Simular rodada (provisório)'}</button></div>
-     {!block&&!ended&&<button className="u-btn u-fast" disabled={busy} onClick={onAdvanceFast}>Avançar até a próxima decisão</button>}
+     {!block&&!ended&&<button className="u-btn u-fast" disabled={busy} onClick={()=>onAdvanceFast(decline)}>Avançar até a próxima decisão</button>}
      {!block&&!ended&&<div className="u-sub u-center">{progress||'Passa os dias e para em partida oficial, convite, alerta de energia ou de caixa.'}</div>}
+     {!block&&!ended&&<label className="u-check"><input type="checkbox" checked={decline} onChange={e=>setDecline(e.target.checked)}/>Recusar convites de Scrim e Amistoso no caminho</label>}
      {waiting>0&&!block&&!ended&&<button className="u-btn u-primary u-fast" onClick={()=>{setInboxOpen(true);window.scrollTo(0,0);}}>{waiting===1?'Ver convite →':`Ver ${waiting} convites →`}</button>}
      {simPending&&<div className="u-sub u-center">Simulação automática com o repertório provisório. Não é a experiência estratégica definitiva.</div>}
     </section>

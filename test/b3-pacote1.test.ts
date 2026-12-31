@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ATHLETES,CATALOG} from '../lib/b3/catalog.ts';
 import {marketFor} from '../lib/b3/market.ts';
-import {pickAgents,simulateMap} from '../lib/b3/engine-adapter.ts';
-import {PROVISIONAL} from '../lib/b3/repertory.ts';
+import {chosenAgents,improvised,pickAgents,simulateMap} from '../lib/b3/engine-adapter.ts';
+import {PROVISIONAL,REPERTORY,repertoryOf} from '../lib/b3/repertory.ts';
+import {inPage,playRound} from '../lib/b3/round.ts';
+import {fixturesOnDay} from '../lib/b3/standings.ts';
 import {playOfficial} from '../lib/b3/series.ts';
 import {confirmOrganization,emptyDraft,FOUNDERS,replacedSlot} from '../lib/b3/organization.ts';
 import type {Conference} from '../lib/b3/countries.ts';
@@ -62,10 +64,11 @@ test('line-up: the reported squads get five different agents and the total is th
   const free=marketFor(CATALOG,conf).free;let n=0,none=0;
   for(let a=0;a<30;a++)for(let b=a+1;b<30;b++)for(let c=b+1;c<30;c++)for(let d=c+1;d<30;d++)for(let e=d+1;e<30;e++){
    if(n++%61)continue;const t=team([a,b,c,d,e].map(i=>free[i])),top=best(t);
-   if(top<0){none++;assert.throws(()=>pickAgents(t),/agentes diferentes/);continue;}
-   const p=pickAgents(t);assert.equal(new Set(p.map(x=>x.agent)).size,5);assert.equal(p.reduce((s,x)=>s+x.familiarity,0),top);
+   const p=pickAgents(t),odd=improvised(t);
+   if(top<0){none++;assert.equal(odd.length,1);assert.equal(new Set(p.map(x=>x.agent)).size,5);assert.equal(p.filter(x=>x.familiarity===10).length,1);assert.deepEqual(chosenAgents(t,p.map(x=>x.agent)),p);continue;}
+   assert.equal(odd.length,0);assert.equal(new Set(p.map(x=>x.agent)).size,5);assert.equal(p.reduce((s,x)=>s+x.familiarity,0),top);
   }
-  assert.ok(none/(n/61)<.02,'only squads with no possible combination still stop');
+  assert.ok(none>0&&none/(n/61)<.02,'only squads with no possible combination improvise');
  }
 });
 test('athlete numbers: collecting them never changes a map, and they survive a save',()=>{
@@ -144,4 +147,30 @@ test('fast advance: same result as single days, stopping at invitations, booking
  assert.match(alertAfter(c,tired,x.who)!,/energia baixa/);
  assert.match(alertAfter(c,{...c,finance:{...c.finance,balance:-1}},x.who)!,/caixa negativo/);
  assert.match(alertAfter(c,{...c,clock:{...c.clock,day:58},finance:{...c.finance,commercial:{principal:'none',ai:{}},balance:1,ledger:c.finance.ledger.map(e=>e.kind==='capital'?{...e,amount:e.amount-c.finance.balance+1}:e)}},x.who)!,/folha de amanhã/);
+});
+test('fast advance: refusing invitations is a choice of the manager and only refuses',async()=>{
+ const x=setup('south'),play=quick(x);let c=x.career;
+ const r=await advanceToDecision(c,x.who,play,async n=>{c=n;},true);
+ assert.equal(c.clock.day,15);assert.match(r.reason,/partida oficial/);assert.ok(r.declined>0);
+ assert.equal(c.condition.agenda.invites.filter(i=>i.status==='recusado').length,r.declined);assert.ok(!c.condition.agenda.invites.some(i=>i.status==='recebido'||i.status==='confirmado'));
+ assert.equal(c.finance.balance,x.career.finance.balance);assert.doesNotThrow(()=>decodeSave(saved(x,c)));
+});
+test('repertory 2: every club mixes strategies, keeps a style and a started match keeps its repertory',()=>{
+ assert.equal(repertoryOf('provisional-1'),PROVISIONAL);assert.equal(repertoryOf('provisional-2'),REPERTORY);
+ assert.deepEqual(REPERTORY.plan('N-T3-01','A',3,'m'),REPERTORY.plan('N-T3-01','A',3,'m'));
+ for(const f of FOUNDERS){
+  const n=4000,own=PROVISIONAL.plan(f.slot,'A',0),plans=Array.from({length:n},(_,i)=>REPERTORY.plan(f.slot,'A',i%24,`m${i/24|0}`)),share=(k:'attack'|'defense'|'site',v:string)=>plans.filter(p=>p[k]===v).length/n;
+  for(const [k,all] of [['attack',{fast:.2,control:.2,split:.35,feint:.25}],['defense',{balanced:.4,aggressive:.2,retake:.1,reading:.3}]] as const)
+   for(const [v,s] of Object.entries(all))assert.ok(Math.abs(share(k,v)-(s*.75+(own[k]===v?.25:0)))<.035,`${f.slot} ${v}`);
+  assert.ok(Math.abs(share('site','A')-.5)<.035);
+ }
+});
+test('round of the day: the same results in any number of lanes, as one series after the other',async()=>{
+ const x=setup('north'),fx=fixturesOnDay(15).slice(0,3),run=inPage(x.org,x.roster),one=await playRound(fx,emptyCondition(),x.org,x.roster,[run]);
+ let c=emptyCondition();const line=[];for(const f of fx){const s=playOfficial(f,x.org,x.roster,REPERTORY,c);line.push(s.result);c=s.condition;}
+ assert.deepEqual(one,{results:line,condition:c});
+ // Lanes that finish out of order.
+ const late=(ms:number)=>async(...a:Parameters<typeof run>)=>{const r=await run(...a);await new Promise(n=>setTimeout(n,ms));return r;};
+ assert.deepEqual(await playRound(fx,emptyCondition(),x.org,x.roster,[late(60),late(1),late(20)]),one);
+ await assert.rejects(playRound([fx[0],fx[0]],emptyCondition(),x.org,x.roster,[run]),/duas séries/);
 });

@@ -18,6 +18,8 @@ import type {Athlete} from './athletes.ts';
  */
 export const ROLE:Record<Athlete['role'],NonNullable<Profile['role']>>={Entry:'Entry','Second Entry':'Second',Support:'Support',Anchor:'Anchor',Lurker:'Lurker','Main OP':'Main OP'};
 const FAMILIARITY=[85,65,45];
+/** Familiarity with an agent outside the athlete's own three. */
+export const UNKNOWN_FAMILIARITY=10;
 const known=(a:string):a is Agent=>(AGENTS as readonly string[]).includes(a);
 
 /** Founding squads keep the line-up the balance was validated with (preferred agent first, first free wins). */
@@ -33,7 +35,8 @@ function firstFree(team:readonly Athlete[]):{agent:Agent;familiarity:number}[]|n
 /**
  * One agent per athlete, never repeated inside a team: the combination with the highest total founding familiarity.
  * Fixed tie-break: the first athlete of the roster keeps the preferred agent, then the second, and so on. Training is not
- * considered, so the default line-up never changes during a career.
+ * considered, so the default line-up never changes during a career. When the five do not know five different agents (about
+ * 0.8% of the squads), as few athletes as possible play an agent they do not know, with familiarity 10.
  */
 export function pickAgents(team:readonly Athlete[]):{agent:Agent;familiarity:number}[]{
  const validated=FOUNDING.has(team.map(a=>a.id).join())?firstFree(team):null;if(validated)return validated;
@@ -45,13 +48,25 @@ export function pickAgents(team:readonly Athlete[]):{agent:Agent;familiarity:num
   [a.main,a.second,a.third].forEach((x,i)=>{if(known(x)&&!picks.some(p=>p.agent===x))search(at+1,[...picks,{agent:x,familiarity:FAMILIARITY[i]}],total+FAMILIARITY[i]);});
  };
  search(0,[],0);
- if(!best)throw new Error(`Estes atletas não têm ${team.length} agentes diferentes entre os que conhecem. Troque um deles.`);
- return best;
+ if(best)return best;
+ const improvise=(at:number,picks:Pick[],total:number)=>{
+  if(at===team.length){if(total>top){best=picks;top=total;}return;}
+  const own:string[]=[team[at].main,team[at].second,team[at].third];
+  for(const x of [...own,...AGENTS.filter(g=>!own.includes(g))]){
+   if(!known(x)||picks.some(p=>p.agent===x))continue;
+   const i=own.indexOf(x);improvise(at+1,[...picks,{agent:x,familiarity:i<0?UNKNOWN_FAMILIARITY:FAMILIARITY[i]}],total+(i<0?UNKNOWN_FAMILIARITY-1000:FAMILIARITY[i]));
+  }
+ };
+ top=-Infinity;improvise(0,[],0);
+ return best!;
 }
-/** Agents picked by the manager, following the roster order: each from the athlete's own three and never repeated. */
+/** Athletes that would play an agent they do not know in the default line-up of this squad. */
+export const improvised=(team:readonly Athlete[])=>pickAgents(team).flatMap((p,i)=>p.familiarity===UNKNOWN_FAMILIARITY?[{athlete:team[i],agent:p.agent}]:[]);
+/** Agents picked by the manager, following the roster order and never repeated: each from the athlete's own three, or the improvised agent of a squad that has no other way. */
 export function chosenAgents(team:readonly Athlete[],chosen:readonly string[]):{agent:Agent;familiarity:number}[]{
  if(chosen.length!==team.length||new Set(chosen).size!==chosen.length)throw new Error('Cada titular precisa de um agente diferente.');
- return team.map((a,i)=>{const at=[a.main,a.second,a.third].indexOf(chosen[i]);if(at<0||!known(chosen[i]))throw new Error(`Agente fora do repertório de ${a.nick}.`);return {agent:chosen[i] as Agent,familiarity:FAMILIARITY[at]};});
+ const extra=improvised(team);
+ return team.map((a,i)=>{if(extra.some(e=>e.athlete.id===a.id&&e.agent===chosen[i]))return {agent:chosen[i] as Agent,familiarity:UNKNOWN_FAMILIARITY};const at=[a.main,a.second,a.third].indexOf(chosen[i]);if(at<0||!known(chosen[i]))throw new Error(`Agente fora do repertório de ${a.nick}.`);return {agent:chosen[i] as Agent,familiarity:FAMILIARITY[at]};});
 }
 export function toProfiles(team:readonly Athlete[],side:'A'|'B',fatigue?:(id:string)=>number,trained?:(id:string,agent:string)=>number,chosen?:readonly string[]):Profile[]{
  const picks=chosen?chosenAgents(team,chosen):pickAgents(team);
