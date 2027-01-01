@@ -19,7 +19,7 @@ export function squad(id:string,org:Organization,roster:readonly string[]):Athle
  return ids.map(x=>ATHLETES.get(x)!).filter(Boolean);
 }
 export const isHuman=(id:string,org:Organization)=>id===replacedSlot(org.conference);
-const seedOf=(id:string)=>parseInt(sha256(`seed:${id}`).slice(0,8),16);
+export const seedOf=(id:string)=>parseInt(sha256(`seed:${id}`).slice(0,8),16);
 
 type Settled<F>=F&Pick<SeriesResult,'maps'|'winner'|'engine'|'repertory'|'human'>;
 type Base={id:string;round:number;day:number;a:string;b:string};

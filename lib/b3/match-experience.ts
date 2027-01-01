@@ -18,8 +18,7 @@ import type {SeriesResult} from './standings.ts';
 
 /**
  * Match Experience (ME-01 … ME-03). Pure logic on top of the EXISTING engine: nothing here changes simulation rules.
- * The match played here is an exhibition on Doca V2 against the real next opponent. It is never written to the save
- * and never touches the competition (the official interactive match is INC-06, still on hold).
+ * A Run is one map on Doca V2. As a demonstration it is never written to the save; the official series (INC-06) is in official.ts.
  */
 export const FORM_LENGTH=5;
 export const avg=(xs:readonly number[])=>xs.length?xs.reduce((n,x)=>n+x,0)/xs.length:0;
@@ -84,12 +83,12 @@ export const ECONOMY_LABEL:Record<Economy,string>={eco:'Eco',semi:'Semi',full:'F
 /* ---------------- Match run ---------------- */
 export interface Run {session:Session;mine:Slot[];opp:Athlete[];oppId:string;done:boolean;score:{mine:number;opp:number};history:('V'|'D')[];stats:Record<string,Kda>;}
 const profile=(team:'A'|'B',s:Slot|{athlete:Athlete;agent:Agent;role:Role;captain:boolean},fatigue=10,trained=0):Profile=>({id:`${team}:${s.athlete.id}`,team,agent:s.agent,role:ROLE[s.role],igl:s.captain,attrs:attributesOf(s.athlete),agentFamiliarity:Math.min(100,familiarityOf(s.athlete,s.agent)+trained),mapFamiliarity:50,morale:70,fatigue,weapon:s.role==='Main OP'?'precision':'basic',shield:0,charges:[false,false,false],ult:0});
-export function createRun(o:{id:string;seed:number;mine:readonly Slot[];opp:readonly Athlete[];oppId:string;initialAttack?:'A'|'B';fatigue?:(id:string)=>number;trained?:(id:string,agent:string)=>number}):Run{
+export function createRun(o:{id:string;seed:number;mine:readonly Slot[];opp:readonly Athlete[];oppId:string;initialAttack?:'A'|'B';/** who attacks the 41st round; drawn from the seed when absent */decider?:'A'|'B';fatigue?:(id:string)=>number;trained?:(id:string,agent:string)=>number}):Run{
  const oppSlots=defaultSlots(o.opp);
  const profiles=[...o.mine.map(s=>profile('A',s,o.fatigue?.(s.athlete.id),o.trained?.(s.athlete.id,s.agent))),...oppSlots.map(s=>profile('B',s,o.fatigue?.(s.athlete.id),o.trained?.(s.athlete.id,s.agent)))];
  const names=Object.fromEntries([...o.mine.map(s=>[`A:${s.athlete.id}`,s.athlete.nick]),...oppSlots.map(s=>[`B:${s.athlete.id}`,s.athlete.nick])]);
  const acc=(t:'A'|'B')=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
- const session:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(acc('A'),acc('B'),o.initialAttack??'A',undefined,deciderFor(o.seed)),records:[],...(B3_BALANCE?{balance:B3_BALANCE}:{})};
+ const session:Session={mechanics:structuredClone(MECHANICS),id:o.id,map:'doca-v2',seed:o.seed,profiles,names,state:createMap(acc('A'),acc('B'),o.initialAttack??'A',undefined,o.decider?{...deciderFor(o.seed),attacking:o.decider}:deciderFor(o.seed)),records:[],...(B3_BALANCE?{balance:B3_BALANCE}:{})};
  return {session,mine:[...o.mine],opp:[...o.opp],oppId:o.oppId,done:false,score:{mine:0,opp:0},history:[],stats:{}};
 }
 /** Who attacks in the round that is about to be played. */
@@ -112,7 +111,7 @@ export function stepRound(run:Run,plan:TeamPlan,economy:Economy,opp:Opponent):St
 
 /* ---------------- Replay of one simulated round ---------------- */
 export interface Frame {at:number;title:string;sub:string;mine?:boolean;}
-export interface Replay {end:number;winner:'A'|'B';reason:string;attacking:'A'|'B';frames:Frame[];life:Record<string,{at:number;pct:number}[]>;where:Record<string,{at:number;area:DocaArea;kind:'go'|'at'}[]>;down:Record<string,number>;tally:Tally[];plants:{at:number;site:string}[];contacts:{at:number;area:DocaArea|null}[];}
+export interface Replay {end:number;winner:'A'|'B';reason:string;attacking:'A'|'B';frames:Frame[];life:Record<string,{at:number;pct:number}[]>;where:Record<string,{at:number;area:DocaArea;kind:'go'|'at'}[]>;down:Record<string,number>;tally:Tally[];plants:{at:number;site:string}[];contacts:{at:number;area:DocaArea|null}[];defuser?:string;}
 /** K/D/A: kills and deaths come from `eliminated` events (actor = victim, target = killer). An assist is credited to a teammate of the killer who dealt weapon damage to that victim earlier in the round. */
 export interface Kda {k:number;d:number;a:number;}
 export interface Tally {at:number;killer:string;victim:string;assists:string[];}
@@ -127,7 +126,7 @@ export function buildReplay(run:Run,events:readonly SimEvent[],end:number,winner
  const mineId=(id?:string)=>!!id&&id.startsWith('A:');
  for(const id of [...run.mine.map(s=>`A:${s.athlete.id}`),...run.opp.map(a=>`B:${a.id}`)]){life[id]=[{at:0,pct:100}];where[id]=[];}
  frames.push({at:0,title:'Round iniciado',sub:'Estratégia em execução'});
- let contact=false;
+ let contact=false,defuser:string|undefined;
  for(const e of events){
   if((e.kind==='move_start'||e.kind==='arrived')&&e.actor&&where[e.actor]){const a=AREA(e);if(a)where[e.actor].push({at:e.at,area:a,kind:e.kind==='move_start'?'go':'at'});}
   if(e.kind==='weapon_damage'&&e.actor&&e.target)(shooters[e.target]??=new Set()).add(e.actor);
@@ -143,11 +142,12 @@ export function buildReplay(run:Run,events:readonly SimEvent[],end:number,winner
   }
   if(e.kind==='planted')plants.push({at:e.at,site:e.sector??''});
   if(e.kind==='planted')frames.push({at:e.at,title:'Bomba plantada',sub:e.sector?`Ponto ${e.sector}`:'Ponto de plantio'});
+  if(e.kind==='defused')defuser=e.actor;
   if(e.kind==='defused'||e.kind==='detonate')frames.push({at:e.at,title:e.kind==='defused'?'Bomba desarmada':'Bomba detonada',sub:'Fim da ameaça'});
  }
  frames.sort((a,b)=>a.at-b.at);
  void mineId;
- return {end,winner,reason:REASON[reason]??reason,attacking,frames,life,where,down,tally,plants,contacts};
+ return {end,winner,reason:REASON[reason]??reason,attacking,frames,life,where,down,tally,plants,contacts,...(defuser?{defuser}:{})};
 }
 export const lifeAt=(r:Replay,id:string,t:number)=>{const l=r.life[id]??[];let p=100;for(const x of l)if(x.at<=t)p=x.pct;return p;};
 export const areaAt=(r:Replay,id:string,t:number):DocaArea|null=>{const l=r.where[id]??[];let a:DocaArea|null=null;for(const x of l)if(x.at<=t)a=x.area;return a;};
@@ -171,3 +171,18 @@ export function posAt(r:Replay,id:string,t:number,attacking:boolean):{x:number;y
  return {x:f.x+(to.x-f.x)*p,y:f.y+(to.y-f.y)*p};
 }
 export const killsAt=(r:Replay,t:number)=>r.tally.filter(x=>x.at<=t);
+
+/* ---------------- Round summary ---------------- */
+export interface Story {kind:'multi'|'defuse'|'plant'|'opening'|'clock';who?:string;mine?:boolean;text:string;}
+/** One registered fact of the round, the most notable first. It states what happened, never why the round was won. */
+export function roundStory(run:Run,r:Replay):Story{
+ const nick=(id:string)=>run.session.names[id]??id,isMine=(id:string)=>id[0]==='A',club=(id:string)=>isMine(id)?'':' (adversário)';
+ const count:Record<string,number>={};for(const t of r.tally)if(t.killer)count[t.killer]=(count[t.killer]??0)+1;
+ const top=Object.keys(count).sort((a,b)=>count[b]-count[a]||Number(isMine(b))-Number(isMine(a)))[0];
+ if(top&&count[top]>=3)return {kind:'multi',who:top,mine:isMine(top),text:`${nick(top)}${club(top)}: ${count[top]} eliminações no round.`};
+ if(r.defuser)return {kind:'defuse',who:r.defuser,mine:isMine(r.defuser),text:`${nick(r.defuser)}${club(r.defuser)} desarmou a bomba.`};
+ if(r.plants.length)return {kind:'plant',mine:r.attacking==='A',text:`Bomba plantada${r.plants[0].site?` no ponto ${r.plants[0].site}`:''} aos ${clock(r.plants[0].at)}.`};
+ const f=r.tally[0];
+ if(f)return {kind:'opening',who:f.killer,mine:isMine(f.killer),text:`Primeira eliminação: ${nick(f.killer)}${club(f.killer)}, aos ${clock(f.at)}.`};
+ return {kind:'clock',text:`Round sem eliminações, encerrado aos ${clock(r.end)}.`};
+}

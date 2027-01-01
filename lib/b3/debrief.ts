@@ -8,7 +8,7 @@ import type {Finance} from './finance.ts';
 import {seen,seriesLines} from './news.ts';
 import type {Line} from './news.ts';
 
-export interface Debrief {id:string;day:number;stage:string;won:boolean;rival:string;score:[number,number];maps:string[];/** place in the table or what the result means in a knockout */place:string;bonus:number;/** own athletes, best first; null when the series has no recorded numbers */athletes:Line[]|null;next:AnyFixture|null;/** no more official series this season */over:boolean;}
+export interface Debrief {id:string;day:number;stage:string;won:boolean;rival:string;score:[number,number];maps:string[];/** place in the table or what the result means in a knockout */place:string;bonus:number;/** own athletes, best first; null when the series has no recorded numbers */athletes:Line[]|null;/** how the series was played */mode:'manual'|'mista'|'simulada';next:AnyFixture|null;/** no more official series this season */over:boolean;}
 export function lastSeries(comp:Competition,mine:string):SeriesResult|CupResult|null{
  return [...comp.results,...comp.cup].filter(r=>r.a===mine||r.b===mine).sort((x,y)=>y.day-x.day)[0]??null;
 }
@@ -35,5 +35,5 @@ export function debrief(comp:Competition,finance:Finance|null,mine:string):Debri
  const s=seen(r,mine);
  return {id:r.id,day:r.day,stage:STAGE_LABEL('stage' in r?r:{round:r.round,id:r.id}),won:r.winner===mine,rival:s.rival,score:[s.won,s.lost],maps:s.scores,place:placeOf(r,comp,mine),
   bonus:(finance?.ledger??[]).filter(e=>isBonus(e)&&e.id===bonusId(e.brand!,r.id)).reduce((n,e)=>n+e.amount,0),
-  athletes:seriesLines(r)?.filter(l=>l.club===mine)??null,next:nextFor(mine,r.day,comp),over:overAfter(r,comp,mine)};
+  athletes:seriesLines(r)?.filter(l=>l.club===mine)??null,mode:r.maps.every(m=>m.manual===m.a+m.b)?'manual':r.maps.some(m=>m.manual)?'mista':'simulada',next:nextFor(mine,r.day,comp),over:overAfter(r,comp,mine)};
 }

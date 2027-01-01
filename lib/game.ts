@@ -34,7 +34,6 @@ export const ROLES=['Entry','Second','Support','Anchor','Lurker','Main OP'] as c
 export const ROLE_NAMES:Record<string,string>={Entry:'Entry Fragger',Second:'Second Entry',Support:'Support',Anchor:'Anchor',Lurker:'Lurker','Main OP':'Main OP'};
 export const ATTRS=['Mira','Movimentação','Posicionamento','Leitura','Utilitários','Comunicação','Disciplina','Controle emocional'];
 export const MAP_NAMES=Object.fromEntries(Object.entries(MAP_CATALOG).map(([id,map])=>[id,map.name])) as Record<MapId,string>;
-export const CLASS:Record<string,string>={Estalo:'Duelista','Ímpeto':'Duelista',Farol:'Iniciador',Pulso:'Iniciador',Bruma:'Controlador',Prisma:'Controlador',Trava:'Sentinela','Bastião':'Sentinela'};
 export const PLAN_NAMES:Record<Plan,string>={eco:'Eco',semi:'Semi',full:'Forte'};
 export function packageGaps(a:Account,plan:Plan):string[]{
  const rank={basic:0,intermediate:1,main:2,precision:2},target=plan==='full'?2:plan==='semi'?1:0,slots=plan==='full'?3:2;

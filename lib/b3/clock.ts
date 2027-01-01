@@ -87,7 +87,7 @@ export function recordDay(clock:Clock,comp:Competition,results:readonly (SeriesR
   const wm=mine.maps.filter(m=>first?m.a>m.b:m.b>m.a).length,lm=mine.maps.length-wm;
   const scores=mine.maps.map(m=>first?`${m.a}-${m.b}`:`${m.b}-${m.a}`).join(', ');
   const where='stage' in mine?`: ${STAGE_LABEL(mine)}`:` na ${mine.round}ª rodada`;
-  add({id:`res:${mine.id}`,day,kind:'event',title:`${won?'Vitória':'Derrota'}${where}`,body:`${me.name(me.id)} ${wm}–${lm} ${me.name(opp)} (${scores}). Simulação automática com o repertório provisório.`});
+  add({id:`res:${mine.id}`,day,kind:'event',title:`${won?'Vitória':'Derrota'}${where}`,body:`${me.name(me.id)} ${wm}–${lm} ${me.name(opp)} (${scores}). ${mine.maps.some(m=>m.manual)?'Série comandada por você.':'Simulação automática com o repertório provisório.'}`});
  }
  // The only place official results enter the career, so the only place the win bonus is settled.
  const bonus=me&&finance?payWinBonuses(finance,results,me.id,dateOf(day)):null;

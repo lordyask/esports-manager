@@ -53,7 +53,7 @@ export function DebriefView({d,org,mine,nameOf,onClose,onRival,onTraining,onNews
  const best=d.athletes?.[0];
  return <section className="u-glass u-locked u-debrief" aria-labelledby="u-db">
   <div className="u-rowb"><h1 id="u-db" className="u-h1">Vestiário · Pós-partida</h1><button className="u-btn" onClick={onClose}>Fechar</button></div>
-  <div className="u-sub">{d.stage} · {dm(d.day)}/2027 · série simulada</div>
+  <div className="u-sub">{d.stage} · {dm(d.day)}/2027 · {d.mode==='manual'?'série comandada por você':d.mode==='mista'?'série comandada em parte por você':'série simulada'}</div>
   <div className={`u-scoreline ${d.won?'w':'l'}`}><Badge id={mine} mine={mine} org={org} size={72}/><div><b>{d.score[0]}–{d.score[1]}</b><span>{d.won?'Vitória':'Derrota'} contra {nameOf(d.rival)}</span></div><Badge id={d.rival} mine={mine} org={org} size={72}/></div>
   <ul className="u-facts2">
    <li><small>Mapas</small><b>{d.maps.join(' · ')}</b></li>

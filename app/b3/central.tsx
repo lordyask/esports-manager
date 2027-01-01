@@ -36,6 +36,9 @@ import FinancialHub from './finance-hub';
 import type {FinView} from './finance-hub';
 import {MarketHub,StaffHub} from './hubs';
 import MatchExperience from './match';
+import type {Live} from '../../lib/b3/live';
+import {decided} from '../../lib/b3/live';
+import type {Own} from '../../lib/b3/advance';
 import AgendaScreen from './agenda';
 import TeamLogo,{hasLogo} from './team-logo';
 import type {AgendaActions} from './agenda';
@@ -61,14 +64,14 @@ const fmt=(n:number)=>n.toLocaleString('pt-BR');
 const Icon=({d,size=22}:{d:string;size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
 const Soon=({children='Em desenvolvimento'}:{children?:string})=><span className="u-soon">{children}</span>;
 
-export default function Central({org,roster,finance,clock,inbox,competition,condition,onRest,onTrain,onRanked,agenda,onSimulate,progress,onAdvance,onAdvanceFast,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;condition:Condition;onRest:()=>void;onTrain:(c:Choice)=>void;onRanked:()=>void;agenda:AgendaActions;onSimulate:()=>void;progress:string;onAdvance:()=>void;onAdvanceFast:(decline:boolean)=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
+export default function Central({org,roster,finance,clock,inbox,competition,condition,onRest,onTrain,onRanked,agenda,onSimulate,live,onLive,onFinishOfficial,progress,onAdvance,onAdvanceFast,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;condition:Condition;onRest:()=>void;onTrain:(c:Choice)=>void;onRanked:()=>void;agenda:AgendaActions;onSimulate:()=>void;live:Live|null;onLive:(l:Live)=>Promise<void>;onFinishOfficial:(o:Own)=>Promise<void>;progress:string;onAdvance:()=>void;onAdvanceFast:(decline:boolean)=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
  const [tab,setTab]=useState<Tab>('central');
  const [inboxOpen,setInboxOpen]=useState(false);
  const [compOpen,setCompOpen]=useState(false),[compStart,setCompStart]=useState<{sec:Sec;conf:Organization['conference']}|null>(null);
  const [decline,setDeclineState]=useState(()=>{try{return localStorage.getItem(DECLINE_KEY)==='1';}catch{return false;}}),setDecline=(on:boolean)=>{setDeclineState(on);try{localStorage.setItem(DECLINE_KEY,on?'1':'0');}catch{/* the choice lasts for this visit */}};
  const [page,setPage]=useState<'news'|'debrief'|null>(null);
  const [finView,setFinView]=useState<FinView>('hub');
- const [match,setMatch]=useState<'dossier'|'locker'|null>(null);
+ const [match,setMatch]=useState<'dossier'|'locker'|'center'|null>(null);
  const TODAY=clock.day,block=blocker(clock,competition),ended=TODAY>=SEASON_DAYS,n=unread(inbox);
  /** A reservation today never disappears silently: starting something else or advancing asks first. */
  const [pending,setPending]=useState<{text:string;ok:string;run:()=>void}|null>(null);
@@ -114,9 +117,10 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
  });
  const myOvr=ath.reduce((n,a)=>n+ovr(a),0)/(ath.length||1);
  const table=[{name:org.name,tag:org.tag,ovr:myOvr,payroll,me:true},...rivals.map(r=>({...r,me:false}))].sort((a,b)=>b.ovr-a.ovr);
- const ticker=[`First Journey · 01/01/2027 a 12/03/2027 · ${SEASON_DAYS} dias`,`Conferência ${conf.name} · ${table.length} organizações`,`Capital inicial ${fmt(ECONOMY.capital)} cr · folha ${fmt(payroll)} cr/mês`,'Challenger League, Masters e Rivals simulados de forma provisória'];
+ const ticker=[`First Journey · 01/01/2027 a 12/03/2027 · ${SEASON_DAYS} dias`,`Conferência ${conf.name} · ${table.length} organizações`,`Capital inicial ${fmt(ECONOMY.capital)} cr · folha ${fmt(payroll)} cr/mês`,'Challenger League, Masters e Rivals · séries BO3 na Doca V2'];
  const pf=finance?profileOf(totalCost(finance)):null;
- if(match&&opponent)return <MatchExperience org={org} roster={roster} condition={condition} oppId={opponent} competition={competition} start={match} day={TODAY} onExit={()=>setMatch(null)}/>;
+ const official=simPending&&hasOpp&&nextFx!.day===TODAY;
+ if(match&&opponent)return <MatchExperience org={org} roster={roster} condition={condition} oppId={opponent} competition={competition} start={match} day={TODAY} stage={STAGE_LABEL(nextFx!)} official={official?{fixture:nextFx!,live,save:onLive,finish:async o=>{await onFinishOfficial(o);setMatch(null);}}:null} onExit={()=>{setMatch(null);window.scrollTo(0,0);}}/>;
  return <div className="u-app">
   <header className="u-glass u-head">
    <div className="u-brand"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 10-9 10-9-10z" fill="none" stroke="#C4B5FD" strokeWidth="1.6"/><path d="M12 7l4.5 5-4.5 5-4.5-5z" fill="#8B5CF6"/></svg><span>TTT</span></div>
@@ -130,7 +134,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
 
   <div className="u-main" id="conteudo">
    {failure&&<p className="b3-err" role="alert">{failure}</p>}
-   {block&&<div className="u-glass u-block" role="status"><b>Partida oficial pendente</b><span>{block.title} · {dm(block.day)}. {simPending?'Use "Simular rodada (provisório)" no cartão Próxima partida. A partida jogada pelo manager ainda não está disponível.':'O relógio fica parado aqui até o próximo incremento.'}</span></div>}
+   {block&&<div className="u-glass u-block" role="status"><b>Partida oficial pendente</b><span>{block.title} · {dm(block.day)}. {official?live?decided(live.done)?'Sua série terminou. Conclua a rodada para registrar o resultado.':'Sua série está em andamento e salva.':'Jogue a sua série round a round ou simule a rodada, no cartão Próxima partida.':simPending?'Simule a rodada no cartão Próxima partida.':'O relógio fica parado aqui até o próximo incremento.'}</span></div>}
    {todayMatch&&tab==='central'&&!compOpen&&!inboxOpen&&!page&&<div className="u-glass u-block" role="status"><b>Partida de hoje</b><span>{KIND_LABEL[todayMatch.kind]} contra {clubName(todayMatch.slot)}</span><button className="u-btn u-primary" onClick={()=>{go('treinamento');setOpenMode(todayMatch.kind);}}>Ir para a partida →</button></div>}
    {/* Always present: the page must not move under the pointer when a message appears. */}
    <p className="u-sub u-progress" role="status">{progress}</p>
@@ -149,7 +153,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
     </section>
 
     <section className="u-glass u-next" aria-labelledby="u-next-t">
-     <div className="u-rowb"><h2 id="u-next-t" className="u-h">Próxima partida</h2><Soon>Simulação em desenvolvimento</Soon></div>
+     <div className="u-rowb"><h2 id="u-next-t" className="u-h">Próxima partida</h2>{official&&<span className="u-soon">{live?'Em andamento':'Hoje'}</span>}</div>
      <div className="u-bigtitle">{upcoming?upcoming.title:'Sem partida oficial'}</div>
      {upcoming&&<div className="u-sub u-center">{dm(upcoming.day)}/2027 · {upcoming.day===TODAY?'hoje':`em ${upcoming.day-TODAY} dia${upcoming.day-TODAY>1?'s':''}`}</div>}
      <div className="u-vs">
@@ -158,12 +162,13 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
       <div className="u-team u-rival">{hasOpp&&hasLogo(tagOf(opponent!))?<TeamLogo tag={tagOf(opponent!)} size={104}/>:<svg width="104" height="104" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4L92 50 50 96 8 50Z" fill="#191529" stroke="#5B8CFF" strokeWidth="2"/><path d="M50 18L78 50 50 82 22 50Z" fill="#1E2A5E"/></svg>}<span>{opponent&&nextFx&&nextFx.day===upcoming?.day?nameOf(opponent):'Adversário a definir'}</span></div>
      </div>
      <div className="u-sub u-center">{opponent&&nextFx&&nextFx.day===upcoming?.day?'Confronto oficial da First Journey':over?'Sua campanha nesta competição terminou':'Sem confronto agendado'}</div>
-     <div className="u-actions"><button className="u-btn" disabled={!hasOpp} aria-disabled={!hasOpp} onClick={()=>setMatch('dossier')}>Analisar adversário</button><button className="u-btn" disabled={!hasOpp} aria-disabled={!hasOpp} onClick={()=>setMatch('locker')}>Preparar partida</button><button className="u-btn u-primary" disabled={!simPending||busy} aria-disabled={!simPending||busy} onClick={onSimulate}>{busy&&progress?'Simulando…':'Simular rodada (provisório)'}</button></div>
+     <div className="u-actions"><button className="u-btn" disabled={!hasOpp} aria-disabled={!hasOpp} onClick={()=>setMatch('dossier')}>Analisar adversário</button>{!official&&<button className="u-btn" disabled={!hasOpp} aria-disabled={!hasOpp} onClick={()=>setMatch('locker')}>Partida de demonstração</button>}{!live&&<button className="u-btn" disabled={!simPending||busy} aria-disabled={!simPending||busy} onClick={onSimulate}>{busy&&progress?'Simulando…':'Simular rodada'}</button>}</div>
+     {official&&<button className="u-btn u-primary u-fast" disabled={busy} onClick={()=>setMatch(live?'center':'locker')}>{live?decided(live.done)?'Concluir a rodada':'Continuar partida oficial':'Jogar partida oficial'}</button>}
      {!block&&!ended&&<button className="u-btn u-fast" disabled={busy} onClick={()=>onAdvanceFast(decline)}>Avançar até a próxima decisão</button>}
      {!block&&!ended&&<div className="u-sub u-center">{progress||'Passa os dias e para em partida oficial, convite, alerta de energia ou de caixa.'}</div>}
      {!block&&!ended&&<label className="u-check"><input type="checkbox" checked={decline} onChange={e=>setDecline(e.target.checked)}/>Recusar convites de Scrim e Amistoso no caminho</label>}
      {waiting>0&&!block&&!ended&&<button className="u-btn u-primary u-fast" onClick={()=>{setInboxOpen(true);window.scrollTo(0,0);}}>{waiting===1?'Ver convite →':`Ver ${waiting} convites →`}</button>}
-     {simPending&&<div className="u-sub u-center">Simulação automática com o repertório provisório. Não é a experiência estratégica definitiva.</div>}
+     {simPending&&<div className="u-sub u-center">Ao simular, a equipe segue o plano padrão dela.</div>}
     </section>
 
     <DebriefCard d={last} nameOf={nameOf} onOpen={()=>show('debrief')}/>

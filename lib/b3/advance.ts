@@ -26,9 +26,14 @@ export const withNew=(list:readonly Message[],add:readonly Message[])=>[...list,
 export const unreadNotes=(c:Change):Message[]=>c.notes.map(n=>({...n,read:false}));
 const open=(c:Career)=>{const done=played(c.competition);return scheduleOn(c.clock.day,c.competition).filter(f=>!done.has(f.id));};
 
-/** Plays and records the official series still open today. */
-export async function settleOfficial(c:Career,w:Who,play:Play):Promise<{career:Career;count:number}>{
- const p=await play(open(c),c.condition),d=recordDay(c.clock,c.competition,p.results,w.me,c.finance);
+/** The series the manager played; `athletes` are the ten who played it, the only ones that come back changed. */
+export interface Own {result:SeriesResult|CupResult;condition:Condition;athletes:readonly string[];}
+/** Plays and records the official series still open today. A series already played by the manager enters as it is, in the same write. */
+export async function settleOfficial(c:Career,w:Who,play:Play,own?:Own):Promise<{career:Career;count:number}>{
+ const today=open(c);if(own&&!today.some(f=>f.id===own.result.id))throw new Error('Esta série já foi registrada.');
+ const rest=own?today.filter(f=>f.id!==own.result.id):today,done=rest.length?await play(rest,c.condition):{results:[],condition:c.condition};
+ const p=own?{results:today.map(f=>f.id===own.result.id?own.result:done.results.find(r=>r.id===f.id)!),condition:{...done.condition,athletes:{...done.condition.athletes,...Object.fromEntries(own.athletes.map(id=>[id,own.condition.athletes[id]]))}}}:done;
+ const d=recordDay(c.clock,c.competition,p.results,w.me,c.finance);
  return {career:{clock:d.clock,finance:d.finance??c.finance,inbox:withNew(c.inbox,d.messages),competition:d.competition,condition:p.condition},count:p.results.length};
 }
 /** Moves to the next day. Official series that do not involve the manager are settled in the same step. Throws a player-readable reason. */
