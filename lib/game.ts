@@ -13,7 +13,7 @@ import type {MapState} from '../src/map.ts';
 import {economicPlan} from '../src/autonomous.ts';
 import {simulateRound} from '../src/simulation.ts';
 import {roundSeed} from '../src/seed.ts';
-import {BALANCE_DBO04B} from '../src/tactical-types.ts';
+import {knownBalance} from '../src/tactical-types.ts';
 import type {Balance,Profile,SimulationResult,TeamPlan} from '../src/tactical-types.ts';
 import type {Plan,BuyPlan,Purchase,Account} from '../src/economy.ts';
 import {halfReset,validateAccount} from '../src/economy.ts';
@@ -106,7 +106,7 @@ export function advanceSession(input:Session,command:RoundCommand):Session {
 }
 export function validateSession(s:Session){
  if(!mechanicsMatch(s?.mechanics))throw new Error('Revisão mecânica da partida incompatível.');
- if(s?.balance!==undefined&&s.balance!==BALANCE_DBO04B)throw new Error('Revisão de balanceamento desconhecida.');
+ if(s?.balance!==undefined&&!knownBalance(s.balance))throw new Error('Revisão de balanceamento desconhecida.');
  if(s?.metadata!==undefined)validateMetadata(s.metadata);
  if(!s||typeof s.id!=='string'||!s.id||!isActiveMapId(s.map)||!Array.isArray(s.records)||s.records.length!==s.state?.rounds||!['buy','finished'].includes(s.state.phase))throw new Error('Progresso de partida inválido.');
  integer(s.seed,1,0xffffffff,'seed');

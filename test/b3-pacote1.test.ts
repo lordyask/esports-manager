@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {ATHLETES,CATALOG} from '../lib/b3/catalog.ts';
 import {marketFor} from '../lib/b3/market.ts';
 import {chosenAgents,improvised,pickAgents,simulateMap} from '../lib/b3/engine-adapter.ts';
-import {PROVISIONAL,REPERTORY,repertoryOf} from '../lib/b3/repertory.ts';
+import {MIXED,PROVISIONAL,REPERTORY,repertoryOf} from '../lib/b3/repertory.ts';
 import {inPage,playRound} from '../lib/b3/round.ts';
 import {fixturesOnDay} from '../lib/b3/standings.ts';
 import {playOfficial} from '../lib/b3/series.ts';
@@ -156,10 +156,10 @@ test('fast advance: refusing invitations is a choice of the manager and only ref
  assert.equal(c.finance.balance,x.career.finance.balance);assert.doesNotThrow(()=>decodeSave(saved(x,c)));
 });
 test('repertory 2: every club mixes strategies, keeps a style and a started match keeps its repertory',()=>{
- assert.equal(repertoryOf('provisional-1'),PROVISIONAL);assert.equal(repertoryOf('provisional-2'),REPERTORY);
- assert.deepEqual(REPERTORY.plan('N-T3-01','A',3,'m'),REPERTORY.plan('N-T3-01','A',3,'m'));
+ assert.equal(repertoryOf('provisional-1'),PROVISIONAL);assert.equal(repertoryOf('provisional-2'),MIXED);assert.equal(repertoryOf('adaptive-3'),REPERTORY);
+ assert.deepEqual(MIXED.plan('N-T3-01','A',3,'m'),MIXED.plan('N-T3-01','A',3,'m'));
  for(const f of FOUNDERS){
-  const n=4000,own=PROVISIONAL.plan(f.slot,'A',0),plans=Array.from({length:n},(_,i)=>REPERTORY.plan(f.slot,'A',i%24,`m${i/24|0}`)),share=(k:'attack'|'defense'|'site',v:string)=>plans.filter(p=>p[k]===v).length/n;
+  const n=4000,own=PROVISIONAL.plan(f.slot,'A',0),plans=Array.from({length:n},(_,i)=>MIXED.plan(f.slot,'A',i%24,`m${i/24|0}`)),share=(k:'attack'|'defense'|'site',v:string)=>plans.filter(p=>p[k]===v).length/n;
   for(const [k,all] of [['attack',{fast:.2,control:.2,split:.35,feint:.25}],['defense',{balanced:.4,aggressive:.2,retake:.1,reading:.3}]] as const)
    for(const [v,s] of Object.entries(all))assert.ok(Math.abs(share(k,v)-(s*.75+(own[k]===v?.25:0)))<.035,`${f.slot} ${v}`);
   assert.ok(Math.abs(share('site','A')-.5)<.035);

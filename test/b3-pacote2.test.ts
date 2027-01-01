@@ -17,6 +17,7 @@ import type {Career,Play,Who} from '../lib/b3/advance.ts';
 import {playOfficial} from '../lib/b3/series.ts';
 import {playRound,inPage} from '../lib/b3/round.ts';
 import {REPERTORY} from '../lib/b3/repertory.ts';
+import {shownBy} from '../lib/b3/engine-adapter.ts';
 import {debrief} from '../lib/b3/debrief.ts';
 import {newsroom} from '../lib/b3/news.ts';
 import {decisiveAttacker} from '../lib/b3/overtime.ts';
@@ -37,7 +38,7 @@ type X=ReturnType<typeof setup>;
 const seat=(x:X,c=x.career):Seat=>({fixture:nextFor(x.mine,c.clock.day,c.competition)!,org:x.org,roster:x.roster,mine:x.mine,condition:c.condition});
 const data=(x:X,c:Career,live:Live|null=null):Data=>({...emptyData(),organization:x.org,market:{catalog:CATALOG.id,selection:[],roster:[...x.roster]},...c,live});
 /** Same choices the club makes alone. */
-const usual=(s:Seat,l:Live,run:Run):Order=>{const p=REPERTORY.plan(s.mine,'A',run.session.state.rounds,`${s.fixture.id}:M${mapNo(l)}`);return {attack:p.attack,defense:p.defense,site:p.site,eco:automaticBuys(run.session) as Order['eco']};};
+const usual=(s:Seat,l:Live,run:Run):Order=>{const p=REPERTORY.plan(s.mine,'A',run.session.state.rounds,`${s.fixture.id}:M${mapNo(l)}`,shownBy(run.session,'B'));return {attack:p.attack,defense:p.defense,site:p.site,...(p.expect?{expect:p.expect}:{}),eco:automaticBuys(run.session) as Order['eco']};};
 const own:Order={attack:'split',defense:'reading',site:'B',eco:'semi'};
 const sides=(['north','south'] as const).flatMap(conf=>[0,1,2,3,4].map(r=>({conf,day:[15,18,21,24,27][r]})));
 const find=(asFirst:boolean)=>{for(const {conf,day} of sides){const x=setup(conf),f=scheduleOn(day,x.career.competition).find(g=>(asFirst?g.a:g.b)===x.mine);if(f){const c={...x.career,clock:{day,resolved:[]}};return {x,c,s:{...seat(x,c),fixture:f}};}}throw new Error('no fixture');};

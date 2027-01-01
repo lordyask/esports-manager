@@ -7,6 +7,7 @@ import type {Observation,Decision,TacticalPolicy} from './tactical-types.ts';
 import type {Random} from './random.ts';
 import {decideDocaV2,preserveRetreat} from './doca-v2-ai.ts';
 import {DEFENSE_BASE,docaSightLink,isDocaArea} from './doca-v2.ts';
+import {defenseOrder,defenseSpots} from './motor-r2.ts';
 
 // Only an Observation enters this module. No access to hidden positions or future events.
 export function decide(view:Observation,random:Random,policy:TacticalPolicy=CURRENT_TACTICAL_POLICY,holdAssignment=false):Decision {
@@ -20,10 +21,10 @@ export function decide(view:Observation,random:Random,policy:TacticalPolicy=CURR
   const targetSite=(feint||lurking)?(view.attackTarget==='A'?'B':'A'):view.attackTarget;
   if(self.busy||!self.ready)return {kind:'wait'};
   // DBO-04-B: with no observed or reported enemy before the plant, a defender finishes its own assignment before generic utility.
-  if(holdAssignment&&view.map==='doca-v2'&&!attacking&&!view.planted&&!view.visible.length&&!view.known.length){
-    const roster=[self,...view.allies].sort((a,b)=>(a.slot??0)-(b.slot??0));
+  if(holdAssignment&&view.map==='doca-v2'&&!attacking&&!view.planted&&!view.visible.length&&!view.known.length&&!view.r2?.focus){
+    const team=[self,...view.allies].sort((a,b)=>(a.slot??0)-(b.slot??0)),roster=view.r2?defenseOrder(team):team;
     const index=roster.findIndex(a=>a.id===self.id);
-    const defaults=view.plan.defense==='retake'?['A','B','gallery','gallery','gallery']:view.plan.defense==='aggressive'?['A','B','mid','mid','mid']:['A','B','A','B','mid'];
+    const defaults=view.r2?defenseSpots(view.plan):view.plan.defense==='retake'?['A','B','gallery','gallery','gallery']:view.plan.defense==='aggressive'?['A','B','mid','mid','mid']:['A','B','A','B','mid'];
     const assigned=view.plan.defenseAssignments?.[self.id]??defaults[index];
     if(self.sector!==assigned)return decideDocaV2(view,policy);
   }
@@ -83,8 +84,8 @@ export function decide(view:Observation,random:Random,policy:TacticalPolicy=CURR
       if(random.chance(Math.round(clamp(quality*100,1000,9000))))return {kind:'cast',slot,sector,target:contact.id};
     }
     if(skill.kind==='interrupt'){
-      const channeling=visible.find(e=>e.sector===self.sector&&['cast','plant','defuse','destroy'].includes(e.action??''));
-      if(channeling)return {kind:'cast',slot,target:channeling.id,sector:self.sector};
+      const channeling=visible.find(e=>(e.sector===self.sector||!!view.r2&&adjacent(e.sector))&&['cast','plant','defuse','destroy'].includes(e.action??''));
+      if(channeling)return {kind:'cast',slot,target:channeling.id,sector:channeling.sector};
     }
     if(skill.kind==='fortress'&&visible.length>0)return {kind:'cast',slot};
     if(skill.kind==='guard'&&visible.length>0){const ally=localAllies.find(a=>a.life<10000)??self;return {kind:'cast',slot,target:ally.id};}

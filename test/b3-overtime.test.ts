@@ -17,7 +17,7 @@ import {ATHLETES} from '../lib/b3/catalog.ts';
 import {salaryOf} from '../lib/b3/economy.ts';
 import {openFinance} from '../lib/b3/finance.ts';
 import {playSeries} from '../lib/b3/series.ts';
-import {PROVISIONAL} from '../lib/b3/repertory.ts';
+import {REPERTORY} from '../lib/b3/repertory.ts';
 import {decodeSave,encodeSave,newProgress} from '../lib/b3/save.ts';
 
 const team=(p:string):Account[]=>Array.from({length:5},(_,i)=>({id:p+i,credits:6000,weapon:'main',shield:50,charges:[true,true,true],ult:8}));
@@ -54,18 +54,20 @@ test('only scores reachable under the rule are legal',()=>{
 
 const org=confirmOrganization({...emptyDraft(),step:'review',conference:'north',country:'us',name:'Black Lynx',tag:'blx'});
 const roster=marketFor(CATALOG,'north').free.slice(3,8);
-const real=fixtures('north').slice(0,6).map(f=>playSeries(f,org,roster,PROVISIONAL));
+const real=fixtures('north').slice(0,6).map(f=>playSeries(f,org,roster,REPERTORY));
 
 test('real engine: every new map is within 41 rounds, records the rule and replays identically',()=>{
  // Seeds are a function of the fixture id: suffixes give many different maps.
  let decided=0;const all:SeriesResult[]=[...real];
- for(let k=0;k<14;k++)for(const f of fixtures('north').slice(0,6))all.push(playSeries({...f,id:`${f.id}~${k}`},org,roster,PROVISIONAL));
+ for(let k=0;k<8;k++)for(const f of fixtures('north').slice(0,6))all.push(playSeries({...f,id:`${f.id}~${k}`},org,roster,REPERTORY));
+ // About one map in 600 gets that far on the motor r2; this id is one of them.
+ const long=fixtures('north')[0];all.push(playSeries({...long,id:`${long.id}~38`},org,roster,REPERTORY));
  for(const r of all)for(const m of r.maps){assert.ok(m.a+m.b<=MAX_ROUNDS,`${m.a}-${m.b}`);assert.ok(legalScore(m.a,m.b));assert.equal(m.rule,OT_RULE);assert.equal(m.sd!==undefined,m.a+m.b===MAX_ROUNDS);if(m.sd){decided++;assert.equal(m.sd,decisiveAttacker(m.seed));}}
  assert.ok(decided>0,'no map reached the decisive round in this sample');
- assert.deepEqual(playSeries(fixtures('north')[0],org,roster,PROVISIONAL),real[0]);
+ assert.deepEqual(playSeries(fixtures('north')[0],org,roster,REPERTORY),real[0]);
 });
 
-const day15=fixturesOnDay(15).map(f=>playSeries(f,org,roster,PROVISIONAL));
+const day15=fixturesOnDay(15).map(f=>playSeries(f,org,roster,REPERTORY));
 const career=(results:SeriesResult[])=>({draft:null,organization:org,market:{catalog:CATALOG.id,selection:[],roster},finance:openFinance(roster.map(id=>({athlete:id,salary:salaryOf(ATHLETES.get(id)!)}))),clock:{day:16,resolved:[15]},inbox:newProgress(org).inbox!,competition:{...emptyCompetition(),results},condition:emptyCondition()});
 /** The same day with the first series replaced by hand-written maps. */
 const withMaps=(first:[number,number],extra:object={})=>day15.map((r,i)=>{

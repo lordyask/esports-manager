@@ -11,7 +11,7 @@ import {scout} from '../../lib/b3/scout';
 /** Average of each attribute across the 85 athletes of the journey: the reference for "above/below the field". */
 const AVG=ATTRIBUTES.map((_,i)=>Math.round(CATALOG.athletes.reduce((s,a)=>s+a.attrs[i],0)/CATALOG.athletes.length));
 const signed=(n:number)=>n>0?`+${n}`:`${n}`;
-const IMPORTANCE_CLASS:Record<string,string>={'Alta':'hi','Média':'mid','Baixa':'lo','Sem peso em duelo':'none'};
+const IMPORTANCE_CLASS:Record<string,string>={'Alta':'hi','Média':'mid','Baixa':'lo','Situacional':'lo'};
 
 export function AthleteDetail({a,selected,full,onToggle,onClose}:{a:Athlete;selected?:boolean;full?:boolean;onToggle?:()=>void;onClose:()=>void}){
  const ref=useRef<HTMLDialogElement>(null);

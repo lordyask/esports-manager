@@ -21,6 +21,8 @@ import type {Economy,Replay,Run,Slot} from './match-experience.ts';
 import type {Organization} from './organization.ts';
 import {MAX_ROUNDS,OT_RULE,decisiveAttacker} from './overtime.ts';
 import {REPERTORY,repertoryOf} from './repertory.ts';
+import type {Shown} from './repertory.ts';
+import {shownBy} from './engine-adapter.ts';
 import {seedOf,squad} from './series.ts';
 import {seriesWinner} from './standings.ts';
 import type {CupResult,MapResult,SeriesResult} from './standings.ts';
@@ -52,12 +54,12 @@ function freshMap(s:Seat,l:Live):Run{
  const no=mapNo(l),id=matchId(s,no),seed=seedOf(id),now=conditionFor(s,no),opp=teams(s).opp.map(a=>effective(a,s.condition)),own=first(s),side=(t:'A'|'B')=>own?t:flip(t);
  return createRun({id,seed,mine:slotsOf(s,l),opp,oppId:rivalOf(s),initialAttack:side(attackerOf(no)),decider:side(decisiveAttacker(seed)),fatigue:x=>fatigueOf(energyOf(now,x)),trained:(x,agent)=>masteryOf(now,x,agent).up});
 }
-const rival=(s:Seat,l:Live)=>{const r=repertoryOf(l.repertory),id=matchId(s,mapNo(l));return {plan:(round:number,side:'A'|'B')=>r.plan(rivalOf(s),side,round,id)};};
-const planOf=(o:Order):TeamPlan=>({attack:o.attack,defense:o.defense,site:o.site,...(o.at?{defenseAssignments:Object.fromEntries(Object.entries(o.at).map(([id,v])=>[`A:${id}`,v]))}:{})} as TeamPlan);
+const rival=(s:Seat,l:Live)=>{const r=repertoryOf(l.repertory),id=matchId(s,mapNo(l));return {plan:(round:number,side:'A'|'B',past:Shown[])=>r.plan(rivalOf(s),side,round,id,past)};};
+const planOf=(o:Order):TeamPlan=>({attack:o.attack,defense:o.defense,site:o.site,...(o.expect?{expect:o.expect}:{}),...(o.at?{defenseAssignments:Object.fromEntries(Object.entries(o.at).map(([id,v])=>[`A:${id}`,v]))}:{})} as TeamPlan);
 /** The plan and the economy the club would use without the manager. */
 function usual(s:Seat,l:Live,run:Run):Order{
- const p=repertoryOf(l.repertory).plan(s.mine,'A',run.session.state.rounds,matchId(s,mapNo(l)));
- return {attack:p.attack,defense:p.defense,site:p.site,eco:automaticBuys(run.session) as Economy};
+ const p=repertoryOf(l.repertory).plan(s.mine,'A',run.session.state.rounds,matchId(s,mapNo(l)),shownBy(run.session,'B'));
+ return {attack:p.attack,defense:p.defense,site:p.site,...(p.expect?{expect:p.expect}:{}),eco:automaticBuys(run.session) as Economy};
 }
 
 /** Rebuilds the current map from the stored orders. `restarted` = the rules changed since it was saved, so this map starts again. */

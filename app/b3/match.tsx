@@ -11,12 +11,15 @@ import {ATTRIBUTES,ROLES,ovrShown} from '../../lib/b3/athletes';
 import type {Athlete,Role} from '../../lib/b3/athletes';
 import {squad} from '../../lib/b3/series';
 import {REPERTORY} from '../../lib/b3/repertory';
+import type {Shown} from '../../lib/b3/repertory';
 import type {Organization} from '../../lib/b3/organization';
 import type {Competition} from '../../lib/b3/standings';
 import {FOUNDERS,replacedSlot} from '../../lib/b3/organization';
 import {effective,energyOf,fatigueOf,masteryOf} from '../../lib/b3/condition';
 import type {Condition} from '../../lib/b3/condition';
-import {ECONOMY_LABEL,FORM_LENGTH,addTally,attackingNow,buildDossier,clock,createRun,defaultEconomy,defaultSlots,familiarityLabel,familiarityOf,lifeAt,roundNumber,roundStory,slotsProblem,stepRound} from '../../lib/b3/match-experience';
+import {ECONOMY_LABEL,FORM_LENGTH,addTally,attackingNow,buildDossier,clock,createRun,defaultEconomy,defaultSlots,familiarityLabel,familiarityOf,lifeAt,repeated,roundNumber,roundStory,slotsProblem,stepRound} from '../../lib/b3/match-experience';
+import {ROLE_TEXT,compositionNotes,leadershipLabel,leadershipOf} from '../../lib/b3/composition';
+import {ROLE} from '../../lib/b3/engine-adapter';
 import type {Dossier,Economy,Replay,Run,Slot} from '../../lib/b3/match-experience';
 import {command,mapNo,outcome,resume,seriesOver,seriesScore,simulateMapRest,simulateSeriesRest,slotsOf,startLive,withSlots} from '../../lib/b3/official';
 import type {Seat} from '../../lib/b3/official';
@@ -24,8 +27,7 @@ import type {Live} from '../../lib/b3/live';
 import type {Own} from '../../lib/b3/advance';
 import type {AnyFixture} from '../../lib/b3/circuit';
 import DocaMap from './doca-map';
-import {AGENTS as ALL_AGENTS} from '../../src/abilities.ts';
-import {areas,defensePlacements} from '../../lib/plan-preview';
+import {areas,bySlot,defensePlacements} from '../../lib/plan-preview';
 import type {Placement} from '../../lib/plan-preview';
 import './match.css';
 
@@ -146,12 +148,13 @@ function Locker({d,slots,setSlots,open,back,next,map,locked,official}:{map:numbe
   <section className="me-card"><h3 className="me-h">Configuração do atleta</h3>
    <div className="me-cfg-h"><Person size={84}/><div><h2>{cur.athlete.nick}</h2><span className="me-sub"><b className="acc">{cur.captain?'Capitão':'Titular'}</b> · OVR {ovrShown(cur.athlete)}</span></div><button disabled={locked} className={`me-toggle${cur.captain?' on':''}`} aria-pressed={cur.captain} onClick={()=>set({captain:!cur.captain})}>{cur.captain?'Capitão ✓':'Definir capitão'}</button></div>
    <label className="me-label" htmlFor="me-role">Função tática</label><select id="me-role" disabled={locked} className="me-select" value={cur.role} onChange={e=>set({role:e.target.value as Role})}>{ROLES.map(r=><option key={r}>{r}</option>)}</select>
+   <p className="me-note">{ROLE_TEXT[cur.role]} Liderança {leadershipOf(cur.athlete)}, {leadershipLabel(leadershipOf(cur.athlete))}.</p>
    <span className="me-label">Agente selecionado</span>
    <div className="me-agcards">{AGENTS.map(ag=>{const on=cur.agent===ag,off=taken(ag);return <button key={ag} className={`me-agcard${on?' on':''}`} aria-pressed={on} disabled={off||(locked&&!on)} onClick={()=>set({agent:ag})}><img src={art(ag,'preview')} alt="" loading="lazy"/><span><b>{agentName(ag)}</b><small>{off?'Em uso':familiarityLabel(cur.athlete,ag)} · {familiarityOf(cur.athlete,ag)}</small></span>{on&&<i className="me-ck"><Check/></i>}</button>;})}</div>
    <div className="me-cfg-f"><span className="me-note">Cada atleta usa um agente diferente. A familiaridade segue a ordem de agentes do atleta.</span><button className="me-link" onClick={()=>open(cur.athlete)}>Consultar ficha completa <Chev/></button></div></section>
   <div className="me-col">
    <section className="me-card"><h3 className="me-h">Composição da equipe</h3><div className="me-comp">{slots.map(s=><figure key={s.athlete.id}><img src={art(s.agent,'preview')} alt={agentName(s.agent)}/><figcaption>{agentName(s.agent)}</figcaption></figure>)}</div>
-    <div className="me-kv"><span>Atletas definidos</span><b>{slots.length}/5</b></div><div className="me-kv"><span>Agentes distintos</span><b>{new Set(slots.map(s=>s.agent)).size}/5</b></div></section>
+    <div className="me-kv"><span>Atletas definidos</span><b>{slots.length}/5</b></div><div className="me-kv"><span>Agentes distintos</span><b>{new Set(slots.map(s=>s.agent)).size}/5</b></div><div className="me-kv"><span>Capitão</span><b>{slots.find(s=>s.captain)?`${slots.find(s=>s.captain)!.athlete.nick} · liderança ${leadershipLabel(leadershipOf(slots.find(s=>s.captain)!.athlete))}`:'Nenhum'}</b></div>{compositionNotes(slots).map(n=><p key={n} className="me-note">{n}</p>)}</section>
    <section className="me-card"><h3 className="me-h">Dados do confronto</h3><div className="me-kv"><span>Mapa</span><b>Doca V2</b></div><div className="me-kv"><span>Formato</span><b>{official?`Mapa ${map} · BO3`:'Demonstração · 1 mapa'}</b></div><div className={`me-ready${problem?' bad':''}`} role="status">{problem?problem:<><i className="me-ck"><Check/></i> Equipe preparada</>}</div><p className="me-note">{locked?'Este mapa já começou: a escalação fica travada até o próximo mapa.':official?'Vale para a competição. Cada mapa custa 10 de energia por titular, como na simulação.':'Partida de demonstração: não altera a competição nem a carreira.'}</p></section>
   </div>
  </div>
@@ -177,12 +180,13 @@ function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,back,exit
  const [assign,setAssign]=useState<Record<string,Placement>|undefined>(undefined);
  const atk=attackingNow(run)==='A',round=roundNumber(run);
  const next=useRef<Run|null>(null),raf=useRef(0),lock=useRef(false),alive=useRef(true);
- const players=useMemo(()=>slots.map(x=>({id:`A:${x.athlete.id}`,name:x.athlete.nick,agent:x.agent})),[slots]);
+ const players=useMemo(()=>slots.map(x=>({id:`A:${x.athlete.id}`,name:x.athlete.nick,agent:x.agent,role:ROLE[x.role]})),[slots]);
  const placements=defensePlacements({attack:plan.attack,defense:plan.defense,site:plan.site,...(assign?{defenseAssignments:assign}:{})},players);
- const bySlotIds=[...players].sort((a,b)=>ALL_AGENTS.indexOf(a.agent)-ALL_AGENTS.indexOf(b.agent)).map(x=>x.id);
+ const bySlotIds=bySlot(players).map(x=>x.id);
  const preset=(arr:Placement[]|null)=>setAssign(arr?Object.fromEntries(bySlotIds.map((id,i)=>[id,arr[i]])) as Record<string,Placement>:undefined);
  const setOne=(id:string,v:Placement)=>setAssign({...placements,[id]:v});
- const opponent=useMemo(()=>({plan:(r:number,side:'A'|'B')=>REPERTORY.plan(oppId,side,r,run.session.id)}),[oppId,run.session.id]);
+ const habitNow=repeated(run),habitText=[habitNow.plan?`o plano ${(atk?ATTACKS[habitNow.plan as TeamPlan['attack']]:DEFENSES[habitNow.plan as TeamPlan['defense']]).name}`:'',habitNow.site?`o ponto ${habitNow.site}`:''].filter(Boolean).join(' e ');
+ const opponent=useMemo(()=>({plan:(r:number,side:'A'|'B',past:Shown[])=>REPERTORY.plan(oppId,side,r,run.session.id,past)}),[oppId,run.session.id]);
  const ended=(n:Run,end:number)=>{setT(end);setPhase('result');setRun(n);setSheet(true);};
  const finish=()=>{cancelAnimationFrame(raf.current);if(next.current)ended(next.current,replay?.end??0);};
  const keep=async(l:Live)=>{await official!.save(l);setLive(l);official!.onLive(l);};
@@ -246,6 +250,7 @@ function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,back,exit
     <div className={`me-status${phase==='live'?' live':''}`} role="status">{phase==='live'?<><i/> Simulação em andamento · {clock(t)}<button className={`me-link me-fast${fast?' on':''}`} aria-pressed={fast} onClick={()=>setFast(!fast)}>Acelerar</button><button className="me-link me-end" onClick={finish}>Concluir round</button></>:phase==='result'&&replay?<>Round {run.history.length} {replay.winner==='A'?'vencido':'perdido'} · {replay.reason}</>:over?'Mapa encerrado':(atk?'Prévia · equipe na base, antes do round':'Prévia · posições planejadas da defesa')}</div></section>
    <section className="me-card me-plan">
     {phase==='prep'&&!over&&<><h3 className="me-h">Plano do round</h3><span className="me-label">Estratégia</span><button className="me-strat" onClick={()=>setDrawer(true)} aria-haspopup="dialog"><span><small>Estratégia selecionada</small><b>{cur.name}</b></span><svg width="18" height="18" viewBox="0 0 24 24" {...ico} aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+     {habitText&&<p className="me-note" role="note">Você repetiu {habitText} em pelo menos 3 dos últimos 4 rounds {atk?'de ataque':'de defesa'} deste mapa. O rival já viu e tende a responder.</p>}
      <span className="me-label">Economia da equipe</span><div className="me-seg" role="group" aria-label="Economia">{(['eco','semi','full'] as Economy[]).map(e=><button key={e} className={eco===e?'on':''} aria-pressed={eco===e} onClick={()=>setEco(e)}>{ECONOMY_LABEL[e]}</button>)}</div>
      {atk&&<><span className="me-label">Ponto de ataque</span><div className="me-seg" role="group" aria-label="Ponto de ataque">{(['A','B'] as const).map(s=><button key={s} className={plan.site===s?'on':''} aria-pressed={plan.site===s} onClick={()=>setPlan({...plan,site:s})}>Ponto {s}</button>)}</div></>}
      {!atk&&<><span className="me-label">Posicionamento defensivo</span>

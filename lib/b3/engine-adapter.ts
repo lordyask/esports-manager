@@ -10,6 +10,7 @@ import {createMap,attackingTeam} from '../../src/map.ts';
 import {advanceSession,automaticBuys} from '../game.ts';
 import type {Session} from '../game.ts';
 import type {Athlete} from './athletes.ts';
+import type {Shown} from './repertory.ts';
 
 /**
  * INC-04 technical proof. Connects the founding catalog (v0.2) to the existing Beta 2 engine WITHOUT changing the engine.
@@ -82,9 +83,14 @@ export function tally(){
   lines:(a:readonly Athlete[],b:readonly Athlete[]):PlayerLine[]=>([['A',a],['B',b]] as const).flatMap(([team,list])=>list.map(x=>({id:x.id,team,k:kills[`${team}:${x.id}`]??0,d:deaths[`${team}:${x.id}`]??0}))),
  };
 }
+/** What one side already showed in this map. */
+export const shownBy=(s:Session,side:'A'|'B'):Shown[]=>{
+ let A=0,B=0;
+ return s.records.map((r,rounds)=>{const attacked=attackingTeam({...s.state,rounds,score:{A,B}})===side;if(r.result.winner==='A')A++;else B++;return {attacked,plan:r.command.plans[side]};});
+};
 export interface MapOutcome {session:Session;scoreA:number;scoreB:number;winner:'A'|'B';rounds:number;}
 /** Plays one full map between two athlete lists. Deterministic for the same inputs. `plan` is called each round for each side. */
-export function simulateMap(a:readonly Athlete[],b:readonly Athlete[],o:{id:string;seed:number;initialAttack?:'A'|'B';plan:(side:'A'|'B',round:number)=>TeamPlan;fatigue?:(id:string)=>number;trained?:(id:string,agent:string)=>number;/** Agents of team A. */agentsA?:readonly string[];/** `null` runs the engine without the balance rule (controls and tests). */balance?:typeof B3_BALANCE|null;onRound?:(attacking:'A'|'B',winner:'A'|'B',events:readonly SimEvent[])=>void}):MapOutcome{
+export function simulateMap(a:readonly Athlete[],b:readonly Athlete[],o:{id:string;seed:number;initialAttack?:'A'|'B';plan:(side:'A'|'B',round:number,past:Shown[])=>TeamPlan;fatigue?:(id:string)=>number;trained?:(id:string,agent:string)=>number;/** Agents of team A. */agentsA?:readonly string[];/** `null` runs the engine without the balance rule (controls and tests). */balance?:typeof B3_BALANCE|null;onRound?:(attacking:'A'|'B',winner:'A'|'B',events:readonly SimEvent[])=>void}):MapOutcome{
  const profiles=[...toProfiles(a,'A',o.fatigue,o.trained,o.agentsA),...toProfiles(b,'B',o.fatigue,o.trained)];
  const names=Object.fromEntries([...a.map(x=>[`A:${x.id}`,x.nick]),...b.map(x=>[`B:${x.id}`,x.nick])]);
  const accounts=(t:'A'|'B')=>profiles.filter(p=>p.team===t).map(p=>({id:p.id,credits:1000,weapon:p.weapon,shield:0,charges:p.charges,ult:0}));
@@ -92,7 +98,7 @@ export function simulateMap(a:readonly Athlete[],b:readonly Athlete[],o:{id:stri
  const balance=o.balance===undefined?B3_BALANCE:o.balance;if(balance)s.balance=balance;
  while(s.state.phase!=='finished'){
   const attacking=attackingTeam(s.state);
-  s=advanceSession(s,{id:`${o.id}:round:${s.state.rounds}`,revision:s.state.rounds,buys:automaticBuys(s),plans:{A:o.plan('A',s.state.rounds),B:o.plan('B',s.state.rounds)}});
+  s=advanceSession(s,{id:`${o.id}:round:${s.state.rounds}`,revision:s.state.rounds,buys:automaticBuys(s),plans:{A:o.plan('A',s.state.rounds,shownBy(s,'B')),B:o.plan('B',s.state.rounds,shownBy(s,'A'))}});
   if(o.onRound){const r=s.records[s.records.length-1].result;o.onRound(attacking,r.winner as 'A'|'B',r.events as SimEvent[]);}
  }
  const sc=s.state.score as unknown as Record<'A'|'B',number>;

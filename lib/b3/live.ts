@@ -10,7 +10,7 @@ import type {Role} from './athletes.ts';
 import type {MapResult} from './standings.ts';
 
 export type Spot='A'|'B'|'mid'|'gallery';
-export interface Order {attack:string;defense:string;site:'A'|'B';/** defenders by athlete ID */at?:Record<string,Spot>;eco:'eco'|'semi'|'full';}
+export interface Order {attack:string;defense:string;site:'A'|'B';/** reinforced site, only in rounds the club plays by itself */expect?:'A'|'B';/** defenders by athlete ID */at?:Record<string,Spot>;eco:'eco'|'semi'|'full';}
 export interface LiveSlot {id:string;agent:string;role:Role;captain:boolean;}
 export interface Live {
  fixture:string;day:number;/** rules of the match: another value means the game was updated in the middle of a map */mechanics:string;repertory:string;
@@ -19,7 +19,7 @@ export interface Live {
 }
 const MAX=41,wins=(maps:readonly MapResult[],side:'A'|'B')=>maps.filter(m=>(m.a>m.b)===(side==='A')).length;
 export const decided=(maps:readonly MapResult[])=>wins(maps,'A')===2||wins(maps,'B')===2;
-const order=(o:any,ids:ReadonlySet<string>)=>!!o&&o.attack in ATTACKS&&o.defense in DEFENSES&&(o.site==='A'||o.site==='B')&&['eco','semi','full'].includes(o.eco)&&(o.at===undefined||(typeof o.at==='object'&&o.at!==null&&Object.entries(o.at).every(([id,v])=>ids.has(id)&&['A','B','mid','gallery'].includes(v as string))));
+const order=(o:any,ids:ReadonlySet<string>)=>!!o&&o.attack in ATTACKS&&o.defense in DEFENSES&&(o.site==='A'||o.site==='B')&&['eco','semi','full'].includes(o.eco)&&(o.expect===undefined||o.expect==='A'||o.expect==='B')&&(o.at===undefined||(typeof o.at==='object'&&o.at!==null&&Object.entries(o.at).every(([id,v])=>ids.has(id)&&['A','B','mid','gallery'].includes(v as string))));
 /** A match in progress that does not fit the career is ignored by the loader; it never invalidates the career. */
 export function validLive(l:any,day:number,roster:readonly string[]|null,settled:(id:string)=>boolean):l is Live{
  if(!l||typeof l!=='object'||!roster||typeof l.fixture!=='string'||l.day!==day||settled(l.fixture)||typeof l.mechanics!=='string'||typeof l.repertory!=='string')return false;

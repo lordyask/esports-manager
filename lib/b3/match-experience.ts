@@ -13,7 +13,10 @@ import {advanceSession,automaticBuys} from '../game.ts';
 import type {Session} from '../game.ts';
 import {ovr} from './athletes.ts';
 import type {Athlete,Role} from './athletes.ts';
-import {pickAgents,ROLE} from './engine-adapter.ts';
+import {leadership} from '../../src/motor-r2.ts';
+import {pickAgents,ROLE,shownBy} from './engine-adapter.ts';
+import {habit} from './repertory.ts';
+import type {Shown} from './repertory.ts';
 import type {SeriesResult} from './standings.ts';
 
 /**
@@ -64,7 +67,8 @@ export const familiarityLabel=(a:Athlete,agent:Agent)=>['Principal','Segundo','T
 /** Default configuration = what the engine adapter already uses for every AI club. */
 export function defaultSlots(team:readonly Athlete[]):Slot[]{
  const picks=pickAgents(team);
- const first=team.findIndex(a=>a.igl);
+ // With two IGLs, the better leader: the one the engine follows.
+ const first=team.reduce((b,a,i)=>a.igl&&(b<0||leadership(a.attrs)>leadership(team[b].attrs))?i:b,-1);
  return team.map((a,i)=>({athlete:a,agent:picks[i].agent,role:a.role,captain:i===first}));
 }
 /** Returns the first problem that blocks the match, or null. Agents must be distinct inside the team. */
@@ -82,7 +86,7 @@ export const ECONOMY_LABEL:Record<Economy,string>={eco:'Eco',semi:'Semi',full:'F
 
 /* ---------------- Match run ---------------- */
 export interface Run {session:Session;mine:Slot[];opp:Athlete[];oppId:string;done:boolean;score:{mine:number;opp:number};history:('V'|'D')[];stats:Record<string,Kda>;}
-const profile=(team:'A'|'B',s:Slot|{athlete:Athlete;agent:Agent;role:Role;captain:boolean},fatigue=10,trained=0):Profile=>({id:`${team}:${s.athlete.id}`,team,agent:s.agent,role:ROLE[s.role],igl:s.captain,attrs:attributesOf(s.athlete),agentFamiliarity:Math.min(100,familiarityOf(s.athlete,s.agent)+trained),mapFamiliarity:50,morale:70,fatigue,weapon:s.role==='Main OP'?'precision':'basic',shield:0,charges:[false,false,false],ult:0});
+const profile=(team:'A'|'B',s:Slot|{athlete:Athlete;agent:Agent;role:Role;captain:boolean},fatigue=10,trained=0):Profile=>({id:`${team}:${s.athlete.id}`,team,agent:s.agent,role:ROLE[s.role],roleFit:s.role===s.athlete.role?1:.5,igl:s.captain,attrs:attributesOf(s.athlete),agentFamiliarity:Math.min(100,familiarityOf(s.athlete,s.agent)+trained),mapFamiliarity:50,morale:70,fatigue,weapon:s.role==='Main OP'?'precision':'basic',shield:0,charges:[false,false,false],ult:0});
 export function createRun(o:{id:string;seed:number;mine:readonly Slot[];opp:readonly Athlete[];oppId:string;initialAttack?:'A'|'B';/** who attacks the 41st round; drawn from the seed when absent */decider?:'A'|'B';fatigue?:(id:string)=>number;trained?:(id:string,agent:string)=>number}):Run{
  const oppSlots=defaultSlots(o.opp);
  const profiles=[...o.mine.map(s=>profile('A',s,o.fatigue?.(s.athlete.id),o.trained?.(s.athlete.id,s.agent))),...oppSlots.map(s=>profile('B',s,o.fatigue?.(s.athlete.id),o.trained?.(s.athlete.id,s.agent)))];
@@ -93,15 +97,20 @@ export function createRun(o:{id:string;seed:number;mine:readonly Slot[];opp:read
 }
 /** Who attacks in the round that is about to be played. */
 export const attackingNow=(r:Run):'A'|'B'=>attackingTeam(r.session.state);
+/** What the manager has been repeating on the side about to be played; the opponent tends to answer it. */
+export function repeated(r:Run):{plan:string|null;site:'A'|'B'|null}{
+ const attacking=attackingNow(r)==='A',seen=shownBy(r.session,'A').filter(p=>p.attacked===attacking).map(p=>p.plan);
+ return {plan:habit(seen.map(p=>attacking?p.attack:p.defense)),site:attacking?habit(seen.map(p=>p.site)):null};
+}
 export const roundNumber=(r:Run)=>r.session.state.rounds+1;
 export const defaultEconomy=(r:Run):Economy=>automaticBuys(r.session) as Plan;
 
 /** Opponent plans come from a replaceable provider (provisional repertory today). */
-export interface Opponent {plan(round:number,side:'A'|'B'):TeamPlan;}
+export interface Opponent {plan(round:number,side:'A'|'B',/** what the manager already showed in this map */past:Shown[]):TeamPlan;}
 export interface Step {run:Run;replay:Replay;}
 export function stepRound(run:Run,plan:TeamPlan,economy:Economy,opp:Opponent):Step{
  const round=run.session.state.rounds;
- const s=advanceSession(run.session,{id:`${run.session.id}:round:${round}`,revision:round,buys:economy,plans:{A:plan,B:opp.plan(round,'B')}});
+ const s=advanceSession(run.session,{id:`${run.session.id}:round:${round}`,revision:round,buys:economy,plans:{A:plan,B:opp.plan(round,'B',shownBy(run.session,'A'))}});
  const rec=s.records[s.records.length-1],sc=s.state.score as unknown as Record<'A'|'B',number>;
  const next:Run={...run,session:s,done:s.state.phase==='finished',score:{mine:sc.A,opp:sc.B},history:[...run.history,rec.result.winner==='A'?'V':'D'],stats:{}};
  const replay=buildReplay(run,rec.result.events as SimEvent[],rec.result.at,rec.result.winner,rec.result.reason,attackingTeam(run.session.state));

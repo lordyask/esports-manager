@@ -1,8 +1,9 @@
 import {AGENTS, type Agent} from '../src/abilities.ts';
+import {defenseOrder} from '../src/motor-r2.ts';
 import type {DocaArea} from '../src/doca-v2.ts';
-import type {TeamPlan} from '../src/tactical-types.ts';
+import type {TacticalRole,TeamPlan} from '../src/tactical-types.ts';
 
-export interface PlannerPlayer {id:string; name:string; agent:Agent}
+export interface PlannerPlayer {id:string; name:string; agent:Agent;/** given for the motor r2, where the role decides the place */role?:TacticalRole}
 export type PlannerSide = 'attack' | 'defense';
 export const areas = {A:'Armazém A', B:'Atracadouro B', mid:'Inspeção', gallery:'Galeria de Serviço'} as const;
 export type Placement = keyof typeof areas;
@@ -11,7 +12,8 @@ const defaults:Record<TeamPlan['defense'],Placement[]> = {
  aggressive:['A','B','mid','mid','mid'], retake:['A','B','gallery','gallery','gallery']
 };
 
-function bySlot(players:readonly PlannerPlayer[]) {
+export function bySlot(players:readonly PlannerPlayer[]) {
+ if(players.every(p=>p.role))return defenseOrder(players.map(p=>({...p,slot:AGENTS.indexOf(p.agent)})));
  return [...players].sort((a,b)=>AGENTS.indexOf(a.agent)-AGENTS.indexOf(b.agent));
 }
 export function defensePlacements(plan:TeamPlan, players:readonly PlannerPlayer[]) {
