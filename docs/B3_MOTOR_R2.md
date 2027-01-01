@@ -1,6 +1,6 @@
 # Motor r2 (`b3-motor-r2`) — Doca V2
 
-Ramo `b3/motor-r2`. **Não publicado.** Economia, calendário e catálogo não mudaram. Regras em `src/motor-r2.ts`; só valem para partidas que carregam `b3-motor-r2`. Partidas e resultados antigos repetem exatamente como eram; um mapa oficial em andamento recomeça com aviso, e um amistoso já iniciado termina na regra antiga.
+Ramo `b3/motor-r2`. Publicado no teste fechado em 01/01/2027. Economia, calendário e catálogo não mudaram. Regras em `src/motor-r2.ts`; só valem para partidas que carregam `b3-motor-r2`. Partidas e resultados antigos repetem exatamente como eram; um mapa oficial em andamento recomeça com aviso, e um amistoso já iniciado termina na regra antiga.
 
 ## O que mudou
 1. **Movimento:** a defesa lembra o ponto sob pressão (reação de 1,8 a 3,2 s, memória de 10 a 18 s, conforme a liderança) e não volta a cada segundo.
