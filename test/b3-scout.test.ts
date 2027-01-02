@@ -21,7 +21,7 @@ test('the other documented uses still exist in the engine source (update attribu
  assert.ok(sim.includes('entry:this.#collectiveScore(u,['+ENTRY_WEIGHTS.join(',')+'])'));
  assert.ok(sim.includes('retake:this.#collectiveScore(u,['+RETAKE_WEIGHTS.join(',')+'])'));
  assert.ok(sim.includes('b.attrs[3]*.35+b.attrs[5]*.30+b.attrs[6]*.20+b.attrs[7]*.15'));
- for(const use of ['(u.attrs[7]-50)*R2.composure','(u.attrs[5]-50)*R2.communication','(u.attrs[6]-50)*R2.discipline','(u.attrs[4]-50)*R2.utility'])assert.ok(sim.includes(use),use);
+ for(const use of ['(u.attrs[7]-50)*K.composure','(u.attrs[5]-50)*K.communication','(u.attrs[6]-50)*K.discipline','(u.attrs[4]-50)*K.utility'])assert.ok(sim.includes(use),use);
  assert.deepEqual([3,5,6,7].map(i=>Math.round(leadership(Array.from({length:8},(_,k)=>k===i?100:0)))),[3,5,6,7].map(i=>LEADERSHIP_WEIGHTS[i]));
  assert.ok(sim.includes('300+(100-u.attrs[6])*3+(100-u.attrs[5])*2'));
  assert.ok(car.includes('won?4:-(4-.02*emotional)'));

@@ -10,7 +10,7 @@ import {automaticBuys} from '../game.ts';
 import {ATHLETES} from './catalog.ts';
 import {B3_BALANCE} from './balance.ts';
 import type {AnyFixture} from './circuit.ts';
-import {effective,energyOf,fatigueOf,masteryOf,rewardSeries,spendMap} from './condition.ts';
+import {effective,energyOf,fatigueOf,masteryOf,rewardSeries,spendMap,standouts} from './condition.ts';
 import type {Condition} from './condition.ts';
 import {tally} from './engine-adapter.ts';
 import type {Own} from './advance.ts';
@@ -102,5 +102,5 @@ export async function simulateSeriesRest(s:Seat,l:Live,run:Run,pause?:()=>Promis
 export function outcome(s:Seat,l:Live):Own{
  if(l.fixture!==s.fixture.id||!seriesOver(l))throw new Error('A série ainda não terminou.');
  const t=teams(s),both=[...t.mine,...t.opp],f=s.fixture;
- return {result:{...f,maps:l.done,winner:seriesWinner(l.done,f.a,f.b),engine:ENGINE_VERSION,repertory:l.repertory,human:true} as SeriesResult|CupResult,condition:rewardSeries(conditionFor(s,l.done.length+1),both,l.done.length),athletes:both.map(a=>a.id)};
+ return {result:{...f,maps:l.done,winner:seriesWinner(l.done,f.a,f.b),engine:ENGINE_VERSION,repertory:l.repertory,human:true} as SeriesResult|CupResult,condition:rewardSeries(conditionFor(s,l.done.length+1),both,l.done.length,standouts(l.done)),athletes:both.map(a=>a.id)};
 }

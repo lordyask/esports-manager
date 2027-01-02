@@ -120,14 +120,14 @@ export function stepRound(run:Run,plan:TeamPlan,economy:Economy,opp:Opponent):St
 
 /* ---------------- Replay of one simulated round ---------------- */
 export interface Frame {at:number;title:string;sub:string;mine?:boolean;}
-export interface Replay {end:number;winner:'A'|'B';reason:string;attacking:'A'|'B';frames:Frame[];life:Record<string,{at:number;pct:number}[]>;where:Record<string,{at:number;area:DocaArea;kind:'go'|'at'}[]>;down:Record<string,number>;tally:Tally[];plants:{at:number;site:string}[];contacts:{at:number;area:DocaArea|null}[];defuser?:string;}
+export interface Replay {end:number;winner:'A'|'B';reason:string;attacking:'A'|'B';frames:Frame[];life:Record<string,{at:number;pct:number}[]>;where:Record<string,{at:number;area:DocaArea;kind:'go'|'at'}[]>;down:Record<string,number>;tally:Tally[];plants:{at:number;site:string}[];contacts:{at:number;area:DocaArea|null}[];defuser?:string;/** a team gave up the round to keep its weapons */save?:{at:number;team:'A'|'B'};}
 /** K/D/A: kills and deaths come from `eliminated` events (actor = victim, target = killer). An assist is credited to a teammate of the killer who dealt weapon damage to that victim earlier in the round. */
 export interface Kda {k:number;d:number;a:number;}
 export interface Tally {at:number;killer:string;victim:string;assists:string[];}
 export const addTally=(base:Record<string,Kda>,t:readonly Tally[],upTo:number):Record<string,Kda>=>{const o:Record<string,Kda>={};for(const k in base)o[k]={...base[k]};const g=(id:string)=>(o[id]??={k:0,d:0,a:0});for(const x of t)if(x.at<=upTo){g(x.killer).k++;g(x.victim).d++;for(const a of x.assists)g(a).a++;}return o;};
 /** Engine life pool is 10000 (shield is absorbed first and is not exposed in events), so the bar is an estimate from raw damage; only an `eliminated` event takes it to 0. */
 const LIFE=10000;
-const REASON:Record<string,string>={defenders_eliminated:'Defensores eliminados',attackers_eliminated:'Atacantes eliminados',timeout:'Tempo esgotado',detonated:'Bomba detonada',defused:'Bomba desarmada'};
+const REASON:Record<string,string>={defenders_eliminated:'Defensores eliminados',attackers_eliminated:'Atacantes eliminados',time_expired:'Tempo esgotado',detonation:'Bomba detonada',mutual_elimination:'Eliminação simultânea',defused:'Bomba desarmada'};
 const AREA=(e:SimEvent)=>e.sector&&e.sector in DOCA_V2_AREAS?e.sector as DocaArea:null;
 export function buildReplay(run:Run,events:readonly SimEvent[],end:number,winner:'A'|'B',reason:string,attacking:'A'|'B'):Replay{
  const names=run.session.names,nick=(id?:string)=>id?names[id]??id:'';
@@ -135,7 +135,7 @@ export function buildReplay(run:Run,events:readonly SimEvent[],end:number,winner
  const mineId=(id?:string)=>!!id&&id.startsWith('A:');
  for(const id of [...run.mine.map(s=>`A:${s.athlete.id}`),...run.opp.map(a=>`B:${a.id}`)]){life[id]=[{at:0,pct:100}];where[id]=[];}
  frames.push({at:0,title:'Round iniciado',sub:'Estratégia em execução'});
- let contact=false,defuser:string|undefined;
+ let contact=false,defuser:string|undefined,save:Replay['save'];
  for(const e of events){
   if((e.kind==='move_start'||e.kind==='arrived')&&e.actor&&where[e.actor]){const a=AREA(e);if(a)where[e.actor].push({at:e.at,area:a,kind:e.kind==='move_start'?'go':'at'});}
   if(e.kind==='weapon_damage'&&e.actor&&e.target)(shooters[e.target]??=new Set()).add(e.actor);
@@ -152,11 +152,14 @@ export function buildReplay(run:Run,events:readonly SimEvent[],end:number,winner
   if(e.kind==='planted')plants.push({at:e.at,site:e.sector??''});
   if(e.kind==='planted')frames.push({at:e.at,title:'Bomba plantada',sub:e.sector?`Ponto ${e.sector}`:'Ponto de plantio'});
   if(e.kind==='defused')defuser=e.actor;
-  if(e.kind==='defused'||e.kind==='detonate')frames.push({at:e.at,title:e.kind==='defused'?'Bomba desarmada':'Bomba detonada',sub:'Fim da ameaça'});
+  if(e.kind==='save_call'&&e.team){save??={at:e.at,team:e.team};frames.push({at:e.at,title:e.team==='A'?`${nick(e.actor)} mandou guardar as armas`:'Adversário recua para guardar as armas',sub:e.detail==='no time left'?'Sem tempo para desarmar':'Em desvantagem no round',mine:e.team==='A'});}
+  if(e.kind==='defused')frames.push({at:e.at,title:'Bomba desarmada',sub:'Fim da ameaça'});
+  if(e.kind==='round_end'&&e.detail==='detonation')frames.push({at:e.at,title:'Bomba detonada',sub:'Round encerrado'});
+  if(e.kind==='round_end'&&e.detail==='time_expired')frames.push({at:e.at,title:'Tempo esgotado',sub:'Round encerrado'});
  }
  frames.sort((a,b)=>a.at-b.at);
  void mineId;
- return {end,winner,reason:REASON[reason]??reason,attacking,frames,life,where,down,tally,plants,contacts,...(defuser?{defuser}:{})};
+ return {end,winner,reason:REASON[reason]??reason,attacking,frames,life,where,down,tally,plants,contacts,...(defuser?{defuser}:{}),...(save?{save}:{})};
 }
 export const lifeAt=(r:Replay,id:string,t:number)=>{const l=r.life[id]??[];let p=100;for(const x of l)if(x.at<=t)p=x.pct;return p;};
 export const areaAt=(r:Replay,id:string,t:number):DocaArea|null=>{const l=r.where[id]??[];let a:DocaArea|null=null;for(const x of l)if(x.at<=t)a=x.area;return a;};
@@ -182,7 +185,7 @@ export function posAt(r:Replay,id:string,t:number,attacking:boolean):{x:number;y
 export const killsAt=(r:Replay,t:number)=>r.tally.filter(x=>x.at<=t);
 
 /* ---------------- Round summary ---------------- */
-export interface Story {kind:'multi'|'defuse'|'plant'|'opening'|'clock';who?:string;mine?:boolean;text:string;}
+export interface Story {kind:'multi'|'defuse'|'plant'|'opening'|'clock'|'save';who?:string;mine?:boolean;text:string;}
 /** One registered fact of the round, the most notable first. It states what happened, never why the round was won. */
 export function roundStory(run:Run,r:Replay):Story{
  const nick=(id:string)=>run.session.names[id]??id,isMine=(id:string)=>id[0]==='A',club=(id:string)=>isMine(id)?'':' (adversário)';
@@ -190,6 +193,7 @@ export function roundStory(run:Run,r:Replay):Story{
  const top=Object.keys(count).sort((a,b)=>count[b]-count[a]||Number(isMine(b))-Number(isMine(a)))[0];
  if(top&&count[top]>=3)return {kind:'multi',who:top,mine:isMine(top),text:`${nick(top)}${club(top)}: ${count[top]} eliminações no round.`};
  if(r.defuser)return {kind:'defuse',who:r.defuser,mine:isMine(r.defuser),text:`${nick(r.defuser)}${club(r.defuser)} desarmou a bomba.`};
+ if(r.save)return {kind:'save',mine:r.save.team==='A',text:`${r.save.team==='A'?'Sua equipe':'O adversário'} recuou para guardar as armas aos ${clock(r.save.at)}.`};
  if(r.plants.length)return {kind:'plant',mine:r.attacking==='A',text:`Bomba plantada${r.plants[0].site?` no ponto ${r.plants[0].site}`:''} aos ${clock(r.plants[0].at)}.`};
  const f=r.tally[0];
  if(f)return {kind:'opening',who:f.killer,mine:isMine(f.killer),text:`Primeira eliminação: ${nick(f.killer)}${club(f.killer)}, aos ${clock(f.at)}.`};

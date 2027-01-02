@@ -53,25 +53,53 @@ export const MIXED:PlanProvider={
  */
 const ATTACK_SHARE_3:readonly (readonly [AttackPlan,number])[]=[['fast',24],['control',28],['split',31],['feint',17]];
 const DEFENSE_SHARE_3:readonly (readonly [DefensePlan,number])[]=[['balanced',30],['aggressive',30],['retake',17],['reading',23]];
-export const AGAINST_ATTACK:Record<AttackPlan,DefensePlan>={fast:'retake',control:'reading',split:'retake',feint:'aggressive'};
-export const AGAINST_DEFENSE:Record<DefensePlan,AttackPlan>={balanced:'split',aggressive:'fast',retake:'control',reading:'split'};
+const AGAINST_ATTACK_3:Record<AttackPlan,DefensePlan>={fast:'retake',control:'reading',split:'retake',feint:'aggressive'};
+const AGAINST_DEFENSE_3:Record<DefensePlan,AttackPlan>={balanced:'split',aggressive:'fast',retake:'control',reading:'split'};
 const WINDOW=4,REPEATED=3,ANSWER=60,REINFORCE=35;
 /** The value seen in at least 3 of the last 4 rounds. */
 export function habit<T>(seen:readonly T[]):T|null{
  const last=seen.slice(-WINDOW);return last.find(v=>last.filter(x=>x===v).length>=REPEATED)??null;
 }
-export const REPERTORY:PlanProvider={
+export const ADAPTIVE_3:PlanProvider={
  id:'adaptive-3',
  plan(club,side,round,match='',past=[]){
   const own=PROVISIONAL.plan(club,'A',0),key=`${match}:${club}:${round}`;
   const plan:TeamPlan={attack:mixed(ATTACK_SHARE_3,own.attack,`attack:${key}`),defense:mixed(DEFENSE_SHARE_3,own.defense,`defense:${key}`),site:roll(`site:${key}`,2)?'A':'B'};
   const attacks=past.filter(p=>p.attacked).map(p=>p.plan),defenses=past.filter(p=>!p.attacked).map(p=>p.plan);
   const attack=habit(attacks.map(p=>p.attack)),defense=habit(defenses.map(p=>p.defense)),site=habit(attacks.map(p=>p.site));
-  if(attack&&roll(`answer:${key}`,100)<ANSWER)plan.defense=AGAINST_ATTACK[attack];
-  if(defense&&roll(`exploit:${key}`,100)<ANSWER)plan.attack=AGAINST_DEFENSE[defense];
+  if(attack&&roll(`answer:${key}`,100)<ANSWER)plan.defense=AGAINST_ATTACK_3[attack];
+  if(defense&&roll(`exploit:${key}`,100)<ANSWER)plan.attack=AGAINST_DEFENSE_3[defense];
   if(site&&roll(`expect:${key}`,100)<REINFORCE)plan.expect=site;
   return plan;
  },
 };
+/**
+ * Fourth repertory, measured on the motor r3. The answer grows with the insistence: a plan seen in 3 of the last 4 rounds of that
+ * side is answered now and then, in the last 4 often, and in the last 6 most of the time. Same inputs as the third one.
+ */
+const ATTACK_SHARE_4:readonly (readonly [AttackPlan,number])[]=[['fast',22],['control',28],['split',27],['feint',23]];
+const DEFENSE_SHARE_4:readonly (readonly [DefensePlan,number])[]=[['balanced',32],['aggressive',30],['retake',20],['reading',18]];
+export const AGAINST_ATTACK:Record<AttackPlan,DefensePlan>={fast:'retake',control:'reading',split:'retake',feint:'retake'};
+export const AGAINST_DEFENSE:Record<DefensePlan,AttackPlan>={balanced:'split',aggressive:'feint',retake:'control',reading:'split'};
+/** 0 = varied; 1 = 3 of the last 4; 2 = the last 4; 3 = the last 6. */
+export function insistence<T>(seen:readonly T[]):0|1|2|3{
+ const v=habit(seen);if(v===null)return 0;
+ const all=(n:number)=>seen.length>=n&&seen.slice(-n).every(x=>x===v);
+ return all(6)?3:all(4)?2:1;
+}
+export const ANSWER_4=[0,15,30,50] as const,REINFORCE_4=[0,5,12,25] as const;
+export const REPERTORY:PlanProvider={
+ id:'adaptive-4',
+ plan(club,side,round,match='',past=[]){
+  const own=PROVISIONAL.plan(club,'A',0),key=`${match}:${club}:${round}`;
+  const plan:TeamPlan={attack:mixed(ATTACK_SHARE_4,own.attack,`attack:${key}`),defense:mixed(DEFENSE_SHARE_4,own.defense,`defense:${key}`),site:roll(`site:${key}`,2)?'A':'B'};
+  const attacks=past.filter(p=>p.attacked).map(p=>p.plan),defenses=past.filter(p=>!p.attacked).map(p=>p.plan);
+  const a=attacks.map(p=>p.attack),d=defenses.map(p=>p.defense),s=attacks.map(p=>p.site);
+  if(roll(`answer:${key}`,100)<ANSWER_4[insistence(a)])plan.defense=AGAINST_ATTACK[habit(a)!];
+  if(roll(`exploit:${key}`,100)<ANSWER_4[insistence(d)])plan.attack=AGAINST_DEFENSE[habit(d)!];
+  if(roll(`expect:${key}`,100)<REINFORCE_4[insistence(s)])plan.expect=habit(s)!;
+  return plan;
+ },
+};
 /** Repertory of a match already started: it ends with the one it began with. */
-export const repertoryOf=(id?:string):PlanProvider=>id===PROVISIONAL.id?PROVISIONAL:id===MIXED.id?MIXED:REPERTORY;
+export const repertoryOf=(id?:string):PlanProvider=>id===PROVISIONAL.id?PROVISIONAL:id===MIXED.id?MIXED:id===ADAPTIVE_3.id?ADAPTIVE_3:REPERTORY;

@@ -25,8 +25,10 @@ export interface SimulationResult extends RoundResult {events:SimEvent[];kills:R
 export const BALANCE_DBO04B='dbo04-b-r1';
 /** Motor r2: keeps DBO-04-B and adds the rules of motor-r2.ts. */
 export const BALANCE_R2='b3-motor-r2';
-export type Balance=typeof BALANCE_DBO04B|typeof BALANCE_R2;
-export const knownBalance=(b:unknown):b is Balance=>b===BALANCE_DBO04B||b===BALANCE_R2;
+/** Motor r3: the motor r2 with the rules of motor-r3.ts. */
+export const BALANCE_R3='b3-motor-r3';
+export type Balance=typeof BALANCE_DBO04B|typeof BALANCE_R2|typeof BALANCE_R3;
+export const knownBalance=(b:unknown):b is Balance=>b===BALANCE_DBO04B||b===BALANCE_R2||b===BALANCE_R3;
 export const DBO04B={secondPreparationMs:2500,fastSpacingMs:650,defensiveRecoveryMs:500,defensivePositioning:1.05} as const;
-export interface SimulationOptions {balance?:Balance;map:MapId;attacking:Team;seed:number;plans:Record<Team,TeamPlan>;tacticalPolicy?:TacticalPolicy;movementPolicy?:MovementPolicy;teamwork?:Partial<Record<Team,number>>;ai?:boolean;autoFire?:boolean;initial?:Partial<Record<string,{sector?:Sector;life?:number}>>;script?:{at:number;actor:string;decision:Decision}[];}
+export interface SimulationOptions {balance?:Balance;/** Motor r3: teams with nothing to gain from saving weapons (last round before a reset, map point against). */allIn?:Team[];map:MapId;attacking:Team;seed:number;plans:Record<Team,TeamPlan>;tacticalPolicy?:TacticalPolicy;movementPolicy?:MovementPolicy;teamwork?:Partial<Record<Team,number>>;ai?:boolean;autoFire?:boolean;initial?:Partial<Record<string,{sector?:Sector;life?:number}>>;script?:{at:number;actor:string;decision:Decision}[];}
 export const rangeFor=(map:MapId,sector:Sector):Range=>sector==='mid'?'medium':MAP_CATALOG[map].range;

@@ -3,7 +3,7 @@ export const ATTACKS={
  fast:{name:'Execução rápida',description:'Chegada coordenada ao ponto antes da resposta defensiva.',strong:'Pressiona defesas que demoram a responder.',weak:'Contenção e utilitários preparados.',attributes:'Movimentação, mira e utilitários'},
  control:{name:'Controle e leitura',description:'Preparar o meio, coletar informação e escolher a entrada.',strong:'Explora exposição da defesa avançada.',weak:'Consumo de tempo e defesa paciente.',attributes:'Leitura, disciplina e comunicação'},
  split:{name:'Pressão dividida',description:'Aproximar por rotas diferentes e reunir pressão no ponto.',strong:'Estica a defesa concentrada.',weak:'Isolamento e entradas desencontradas.',attributes:'Comunicação, posicionamento e movimentação'},
- feint:{name:'Finta e rotação',description:'Pressionar o ponto oposto por 18 s e mudar o foco.',strong:'Explora rotações antecipadas.',weak:'Pressão que identifica a finta.',attributes:'Leitura, comunicação e movimentação'},
+ feint:{name:'Finta e rotação',description:'Pressionar o ponto oposto por cerca de 20 s e mudar o foco.',strong:'Explora rotações antecipadas.',weak:'Pressão que identifica a finta.',attributes:'Leitura, comunicação e movimentação'},
 } satisfies Record<AttackPlan,{name:string;description:string;strong:string;weak:string;attributes:string}>;
 export const DEFENSES={
  balanced:{name:'Contenção',description:'Manter jogadores nos pontos e contestar as entradas.',strong:'Recebe execuções diretas com presença local.',weak:'Pressão em rotas diferentes.',attributes:'Posicionamento, disciplina e utilitários'},

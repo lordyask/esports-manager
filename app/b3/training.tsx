@@ -6,7 +6,7 @@ import {ATTRIBUTES,familiarAgents} from '../../lib/b3/athletes';
 import type {Athlete} from '../../lib/b3/athletes';
 import {MODES,REGISTERABLE} from '../../lib/b3/training';
 import type {ModeId} from '../../lib/b3/training';
-import {AGENT_XP,ENERGY_MAX,MATCH_MAP,NIGHT,REST,SESSION_ENERGY,TIRED_BELOW,UNIT,atCeiling,baseXp,energyOf,masteryOf,pointCost,pointsWon,vital} from '../../lib/b3/condition';
+import {AGENT_XP,ENERGY_MAX,MATCH_MAP,NIGHT,REST,SESSION_ENERGY,TIRED_BELOW,UNIT,atCeiling,energyOf,sessionXp,inFocus,ROLE_FOCUS,FOCUS_BONUS,masteryOf,pointCost,pointsWon,vital} from '../../lib/b3/condition';
 import type {Condition} from '../../lib/b3/condition';
 import type {Choice} from '../../lib/b3/day';
 import {agentCost} from '../../lib/development';
@@ -16,8 +16,8 @@ import {dm} from '../../lib/b3/calendar';
 export default function Training({start,ath,base,condition,day,restBlock,trainBlock,onRest,onTrain,busy,ranked,agenda}:{start?:ModeId|null;ath:Athlete[];base:Athlete[];condition:Condition;day:number;restBlock:string|null;trainBlock:string|null;onRest:()=>void;onTrain:(c:Choice)=>void;busy:boolean;ranked:(back:()=>void)=>ReactNode;agenda:(kind:'scrim'|'amistoso',back:()=>void)=>ReactNode}){
  const [study,setStudy]=useState<Record<string,string>>({});
  const [mode,setMode]=useState<ModeId|null>(start??null);
- const [target,setTarget]=useState<string>('');
- const open=(m:ModeId|null)=>{setMode(m);setTarget('');};
+ const [focus,setFocus]=useState<Record<string,number>>({});
+ const open=(m:ModeId|null)=>{setMode(m);setFocus({});};
  const m=MODES.find(x=>x.id===mode);
  const radio=(label:string,on:boolean,set:()=>void,key:string)=><button key={key} role="radio" aria-checked={on} className={`u-opt${on?' on':''}`} onClick={set}>{label}</button>;
 
@@ -37,14 +37,14 @@ export default function Training({start,ath,base,condition,day,restBlock,trainBl
     <div className="u-ranked-b"><div><h2 className="u-hero-h">Ranked</h2><p className="u-sub">Ascensão Nexus · ambiente competitivo ranqueado.</p></div><button className="u-btn u-primary" onClick={()=>open('ranked')}>Acessar lobby →</button></div></div>
    <div className="u-cond"><small>Condição da equipe</small>
     <div className="row"><span>Energia média</span><b>{energy} / {ENERGY_MAX}</b></div>
-    <p className="u-sub" style={{margin:0}}>Cada mapa oficial gasta {MATCH_MAP} de energia. Abaixo de {TIRED_BELOW}, o rendimento na partida cai.</p>
+    <p className="u-sub" style={{margin:0}}>Cada mapa oficial gasta {MATCH_MAP} de energia. Abaixo de {TIRED_BELOW}, o rendimento na partida cai aos poucos.</p>
     {restAction}</div>
   </div>
   <h2 className="u-h">Energia e evolução dos titulares</h2>
   <ul className="u-vitals">{ath.map(a=><Vitals key={a.id} a={a} condition={condition}/>)}</ul>
   <ul className="u-modegrid" aria-label="Modalidades">{(['scrim','amistoso','agentes','atributos'] as ModeId[]).map(id=>{const x=MODES.find(y=>y.id===id)!;const on=REGISTERABLE.includes(id)||id==='scrim'||id==='amistoso';return <li key={id}><button onClick={()=>open(id)} aria-label={`Abrir ${x.label}`}><span className="u-mode-i">{Ico(ICONS[id])}</span><b>{id==='scrim'?'Scrim':id==='amistoso'?'Amistoso':id==='agentes'?'Agentes':'Atributos'}</b><small>{x.lead}</small><em className={on?'':'off'}>{STATE[id]} →</em></button></li>;})}</ul>
   <h2 className="u-h">Histórico de atividades</h2>
-  {condition.history.length?<ul className="u-events">{condition.history.slice().reverse().slice(0,10).map(e=><li key={e.day}><b>{dm(e.day)} · {e.kind==='rest'?'Descanso':e.kind==='agents'?'Agentes':e.kind==='ranked'?'Ranked':e.kind==='scrim'?'Scrim':e.kind==='amistoso'?'Amistoso':`Atributos: ${ATTRIBUTES[e.attribute!]}`}</b><span>{e.kind==='rest'?'Recuperação':e.kind==='scrim'||e.kind==='amistoso'?`Partidas simuladas${e.points?` · +${e.points} no elenco`:''}`:e.kind==='ranked'?`${e.delta?`${e.delta>0?'+':''}${e.delta} NP`:'Partidas disputadas'}${e.points?` · +${e.points} no elenco`:''}`:e.points?`+${e.points} ponto${e.points>1?'s':''} no elenco`:'XP acumulado'}</span></li>)}</ul>:<p className="u-sub">Nenhuma atividade registrada ainda.</p>}
+  {condition.history.length?<ul className="u-events">{condition.history.slice().reverse().slice(0,10).map(e=><li key={e.day}><b>{dm(e.day)} · {e.kind==='rest'?'Descanso':e.kind==='agents'?'Agentes':e.kind==='ranked'?'Ranked':e.kind==='scrim'?'Scrim':e.kind==='amistoso'?'Amistoso':e.focus?'Atributos: foco individual':`Atributos: ${ATTRIBUTES[e.attribute!]}`}</b><span>{e.kind==='rest'?'Recuperação':e.kind==='scrim'||e.kind==='amistoso'?`Partidas simuladas${e.points?` · +${e.points} no elenco`:''}`:e.kind==='ranked'?`${e.delta?`${e.delta>0?'+':''}${e.delta} NP`:'Partidas disputadas'}${e.points?` · +${e.points} no elenco`:''}`:e.points?`+${e.points} ponto${e.points>1?'s':''} no elenco`:'XP acumulado'}</span></li>)}</ul>:<p className="u-sub">Nenhuma atividade registrada ainda.</p>}
  </section>;
 
  if(m.id==='ranked')return <>{ranked(()=>open(null))}</>;
@@ -62,31 +62,37 @@ export default function Training({start,ath,base,condition,day,restBlock,trainBl
 
  if(m.id==='atributos'){
   // Layout aprovado (Umbra 03.05A · Development Center): foco à esquerda, elenco ao centro, resumo e recursos abaixo.
-  const i=(ATTRIBUTES as readonly string[]).indexOf(target),has=i>=0;
-  const avg=has&&ath.length?(ath.reduce((n,a)=>n+a.attrs[i],0)/ath.length).toFixed(1).replace('.',','):'–';
+  const plan=base.map(b=>focus[b.id]??ROLE_FOCUS[b.role][0]),byRole=base.every((b,k)=>plan[k]===ROLE_FOCUS[b.role][0]);
+  const all=(f:(b:Athlete)=>number)=>setFocus(Object.fromEntries(base.map(b=>[b.id,f(b)])));
+  const option=(label:string,lead:string,on:boolean,set:()=>void)=><button key={label} role="radio" aria-checked={on} className={on?'on':''} onClick={set}><i aria-hidden="true"/><span><b>{label}</b><small>{lead}</small></span></button>;
   return <section className="u-glass u-tr u-atr" aria-labelledby="u-trm">
    <button className="u-link" onClick={()=>open(null)}>← Centro de treinamento</button>
-   <h1 id="u-trm" className="u-h1">Treinamento coletivo de atributos</h1>
+   <h1 id="u-trm" className="u-h1">Treinamento de atributos</h1>
    <div className="u-attr">
     <div className="u-pane u-focus-pane"><h2 className="u-h">Foco da sessão</h2>
-     <div className="u-focus" role="radiogroup" aria-label="Atributo de foco">{ATTRIBUTES.map(x=><button key={x} role="radio" aria-checked={target===x} className={target===x?'on':''} onClick={()=>setTarget(x)}><i aria-hidden="true"/><span><b>{x}</b><small>{FOCUS_LEAD[x]}</small></span></button>)}</div></div>
-    <div className="u-pane u-pane-main"><div><h2 className="u-pane-h">{has?`Treinamento de ${target.toLowerCase()}`:'Escolha um foco'}</h2><p className="u-sub">Participação de todo o elenco. Quem tem mais potencial aprende mais rápido.</p></div>
-     <ul className="u-aths" aria-label="Atletas">{base.map((b,k)=>{const v=vital(condition,b.id),value=has?ath[k].attrs[i]:0,cost=has?pointCost(value):0,xp=has?Math.floor(v.xp[i]/UNIT):0,gain=baseXp(b.potential),capped=has&&(value>=100||atCeiling(b,ath[k].attrs));
-      return <li key={b.id} className="u-ath"><Avatar/><span>{b.nick}</span><b>{has?value:'–'}</b><small>{has?`${target} atual`:b.role}</small>
-       {has&&<><div className="u-en" aria-hidden="true"><span style={{width:`${capped?100:Math.min(100,xp/cost*100)}%`}}/></div>
-       <small>{capped?'No teto do potencial':`${xp} / ${cost} XP`}</small>{!capped&&<small className="u-gain">+{gain} XP{xp+gain>=cost?' · sobe 1 ponto':''}</small>}</>}
-       <small>Energia {v.energy}</small></li>;})}</ul></div>
+     <div className="u-focus" role="radiogroup" aria-label="Foco para todo o elenco">
+      {option('Foco da função','Cada um no seu principal',byRole,()=>all(b=>ROLE_FOCUS[b.role][0]))}
+      {ATTRIBUTES.map((x,i)=>option(x,FOCUS_LEAD[x],!byRole&&plan.every(k=>k===i),()=>all(()=>i)))}</div></div>
+    <div className="u-pane u-pane-main"><div><h2 className="u-pane-h">Foco de cada atleta</h2><p className="u-sub">Escolha um foco para todos ou troque o de cada um. Nos atributos da função, o atleta ganha {FOCUS_BONUS}% mais XP; nos outros, {FOCUS_BONUS}% menos. Quem tem mais potencial aprende mais rápido.</p></div>
+     <ul className="u-aths" aria-label="Atletas">{base.map((b,k)=>{const i=plan[k],v=vital(condition,b.id),value=ath[k].attrs[i],cost=pointCost(value),xp=Math.floor(v.xp[i]/UNIT),gain=sessionXp(b,i),capped=value>=100||atCeiling(b,ath[k].attrs);
+      return <li key={b.id} className="u-ath"><Avatar/><span>{b.nick}</span><small>{b.role}{b.igl?' · IGL':''}</small>
+       <select className="u-focus-sel" aria-label={`Foco de ${b.nick}`} value={i} onChange={e=>setFocus({...Object.fromEntries(base.map((x,n)=>[x.id,plan[n]])),[b.id]:Number(e.target.value)})}>{ATTRIBUTES.map((x,n)=><option key={x} value={n}>{x}{inFocus(b,n)?' ★':''}</option>)}</select>
+       <b>{value}</b>
+       <div className="u-en" aria-hidden="true"><span style={{width:`${capped?100:Math.min(100,xp/cost*100)}%`}}/></div>
+       <small>{capped?'No teto do potencial':`${xp} / ${cost} XP`}</small>{!capped&&<small className="u-gain">+{gain} XP{xp+gain>=cost?' · sobe 1 ponto':''}</small>}
+       <small>Energia {v.energy}</small></li>;})}</ul>
+     <p className="u-sub" style={{margin:0}}>★ atributo da função ou da liderança do IGL.</p></div>
    </div>
    <div className="u-attr-foot">
     <div className="u-pane"><h2 className="u-h">Resumo de desenvolvimento</h2>
-     <div className="u-line"><span>Média atual da equipe</span><b>{avg}</b></div>
+     <div className="u-line"><span>Atletas no foco da função</span><b>{base.filter((b,k)=>inFocus(b,plan[k])).length}/5</b></div>
      <div className="u-line"><span>Atletas participantes</span><b>{ath.length}/5</b></div>
      <details className="u-evo"><summary>Consultar evolução →</summary><ul className="u-vitals">{ath.map(a=><Vitals key={a.id} a={a} condition={condition}/>)}</ul></details></div>
     <div className="u-pane"><h2 className="u-h">Recursos da sessão</h2>
      <div className="u-line"><span>Custo por titular</span><b>{SESSION_ENERGY} de energia</b></div>
      <div className="u-line"><span>Energia média do elenco</span><b>{energy}%</b></div>
      <div className="u-en" role="meter" aria-label="Energia média do elenco" aria-valuemin={0} aria-valuemax={ENERGY_MAX} aria-valuenow={energy}><span style={{width:`${energy}%`}}/></div>
-     <div className="u-attr-go">{has?run({kind:'attributes',attribute:i},'Iniciar treinamento →'):<><button className="u-btn u-primary" disabled aria-disabled="true">Iniciar treinamento →</button><span className="u-sub" role="status">Escolha o foco da sessão.</span></>}</div></div>
+     <div className="u-attr-go">{run({kind:'attributes',focus:plan},'Iniciar treinamento →')}</div></div>
    </div>
   </section>;
  }

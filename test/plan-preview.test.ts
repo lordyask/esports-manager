@@ -11,7 +11,7 @@ test('A finta inverte a pressão e conserva o destino final para ambos os pontos
  for(const site of ['A','B'] as const){
   const phases=planPreview({...initial,site},'attack',team);
   assert.deepEqual(phases.map(p=>p.groups[0].area),[site==='A'?'B':'A',site]);
-  assert.match(phases[1].detail,/18 s de ação.*atacante vivo/);
+  assert.match(phases[1].detail,/20 s de ação.*atacante vivo/);
   assert.deepEqual(phases[0].groups[0].players,team);
  }
 });

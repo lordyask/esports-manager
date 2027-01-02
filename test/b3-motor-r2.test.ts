@@ -10,13 +10,17 @@ import {TUNED,attackOrder,defenseOrder,defenseSpots,leadership,zoneOf} from '../
 import {validateStrategy} from '../src/strategies.ts';
 import {CATALOG,ATHLETES} from '../lib/b3/catalog.ts';
 import {shownBy,simulateMap,toProfiles} from '../lib/b3/engine-adapter.ts';
-import {AGAINST_ATTACK,AGAINST_DEFENSE,REPERTORY,habit} from '../lib/b3/repertory.ts';
+import {ADAPTIVE_3,REPERTORY} from '../lib/b3/repertory.ts';
 import type {Shown} from '../lib/b3/repertory.ts';
 import {attackingNow,createRun,defaultEconomy,defaultSlots,repeated,stepRound} from '../lib/b3/match-experience.ts';
 import {compositionNotes} from '../lib/b3/composition.ts';
 import {validateSession} from '../lib/game.ts';
+import type {Session} from '../lib/game.ts';
+import {sha256} from '../src/hash.ts';
 import {defensePlacements} from '../lib/plan-preview.ts';
 
+/** The whole map under the motor r2, as it was published: a later motor cannot change it. */
+const GOLD='bceab63ea5276223',fingerprint=(s:Session)=>sha256(JSON.stringify(s.records)).slice(0,16);
 const ids=Object.keys(CATALOG.clubs),team=(i:number)=>CATALOG.clubs[ids[i]].map(x=>ATHLETES.get(x)!);
 const STD:TacticalRole[]=['Entry','Second','Support','Anchor','Lurker'],FIVE:Agent[]=['Estalo','Ímpeto','Farol','Bruma','Bastião'];
 const five=(t:'A'|'B',roles:readonly TacticalRole[],o:{igl?:number;attrs?:(i:number)=>number[];turn?:number}={}):Profile[]=>roles.map((role,i)=>({id:`${t}:${i}`,team:t,agent:FIVE[(i+(o.turn??0))%5],role,igl:i===(o.igl??2),attrs:(o.attrs?.(i)??Array(8).fill(65)) as Attributes,agentFamiliarity:85,mapFamiliarity:50,morale:70,fatigue:10,weapon:role==='Main OP'?'precision':'main',shield:50,charges:[true,true,true],ult:0}));
@@ -36,9 +40,9 @@ function turns(balance:Balance,n:number){
 }
 
 test('motor r2: deterministic, and the session that carries it is valid',()=>{
- const o={id:'r2:M1',seed:11,plan:(s:'A'|'B',r:number,past:Shown[])=>REPERTORY.plan(ids[s==='A'?0:1],s,r,'r2:M1',past)};
+ const o={id:'r2:M1',seed:11,balance:BALANCE_R2 as Balance,plan:(s:'A'|'B',r:number,past:Shown[])=>ADAPTIVE_3.plan(ids[s==='A'?0:1],s,r,'r2:M1',past)};
  const a=simulateMap(team(0),team(1),o),b=simulateMap(team(0),team(1),o);
- assert.equal(a.session.balance,BALANCE_R2);assert.deepEqual(a.session,b.session);assert.doesNotThrow(()=>validateSession(a.session));
+ assert.equal(a.session.balance,BALANCE_R2);assert.equal(fingerprint(a.session),GOLD);assert.deepEqual(a.session,b.session);assert.doesNotThrow(()=>validateSession(a.session));
  assert.throws(()=>validateSession({...a.session,balance:'other' as Balance}));
 });
 test('movement: defenders no longer walk back and forth between the gallery and the site',()=>{
@@ -74,16 +78,7 @@ test('IGL: the quality of the leader changes the rounds won in every plan',()=>{
 test('abilities: only numbers of known abilities change',()=>{
  const names=new Set(Object.values(ABILITIES).flat().map(a=>a.name));for(const n of Object.keys(TUNED))assert.ok(names.has(n),n);
 });
-test('repertory 3: answers what the opponent repeats, and only what it already saw',()=>{
- const shown=(attacked:boolean,plan:TeamPlan,n:number):Shown[]=>Array.from({length:n},()=>({attacked,plan})),P:TeamPlan={attack:'split',defense:'retake',site:'A'};
- assert.equal(habit(['x','x']),null);assert.equal(habit(['x','y','x','x']),'x');assert.equal(habit(['x','x','x','y','y','z']),null);
- const share=(past:Shown[],f:(p:TeamPlan)=>boolean)=>Array.from({length:600},(_,i)=>REPERTORY.plan('N-T3-01','B',i%24,`m${i}`,past)).filter(f).length/600;
- const counter=(p:TeamPlan)=>p.defense===AGAINST_ATTACK.split,exploit=(p:TeamPlan)=>p.attack===AGAINST_DEFENSE.retake;
- assert.ok(share([],counter)<.4);assert.ok(share(shown(true,P,3),counter)>.55);assert.ok(share(shown(false,P,3),exploit)>.55);
- assert.equal(share([],p=>!!p.expect),0);assert.ok(Math.abs(share(shown(true,P,4),p=>p.expect==='A')-.35)<.08);
- assert.deepEqual(REPERTORY.plan('N-T3-01','B',5,'m',shown(true,P,4)),REPERTORY.plan('N-T3-01','B',5,'m',shown(true,P,4)));
-});
-test('repertory 3: the history of a map matches who attacked, and the manager is warned',()=>{
+test('repertory: the history of a map matches who attacked, and the manager is warned',()=>{
  let run=createRun({id:'rep',seed:4,mine:defaultSlots(team(0)),opp:team(1),oppId:ids[1]});const attacked:boolean[]=[];
  assert.deepEqual(repeated(run),{plan:null,site:null});
  for(let k=0;k<3;k++){attacked.push(attackingNow(run)==='A');run=stepRound(run,{attack:'feint',defense:'reading',site:'B'},defaultEconomy(run),{plan:(r,s,past)=>{assert.equal(past.length,r);return REPERTORY.plan(ids[1],s,r,'rep',past);}}).run;}

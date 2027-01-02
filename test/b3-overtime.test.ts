@@ -16,8 +16,10 @@ import {competitionProblem} from '../lib/b3/circuit.ts';
 import {ATHLETES} from '../lib/b3/catalog.ts';
 import {salaryOf} from '../lib/b3/economy.ts';
 import {openFinance} from '../lib/b3/finance.ts';
-import {playSeries} from '../lib/b3/series.ts';
-import {REPERTORY} from '../lib/b3/repertory.ts';
+import {playSeries,seedOf,squad} from '../lib/b3/series.ts';
+import {simulateMap} from '../lib/b3/engine-adapter.ts';
+import {BALANCE_R2} from '../src/tactical-types.ts';
+import {ADAPTIVE_3,REPERTORY} from '../lib/b3/repertory.ts';
 import {decodeSave,encodeSave,newProgress} from '../lib/b3/save.ts';
 
 const team=(p:string):Account[]=>Array.from({length:5},(_,i)=>({id:p+i,credits:6000,weapon:'main',shield:50,charges:[true,true,true],ult:8}));
@@ -58,12 +60,12 @@ const real=fixtures('north').slice(0,6).map(f=>playSeries(f,org,roster,REPERTORY
 
 test('real engine: every new map is within 41 rounds, records the rule and replays identically',()=>{
  // Seeds are a function of the fixture id: suffixes give many different maps.
- let decided=0;const all:SeriesResult[]=[...real];
+ const all:SeriesResult[]=[...real];
  for(let k=0;k<8;k++)for(const f of fixtures('north').slice(0,6))all.push(playSeries({...f,id:`${f.id}~${k}`},org,roster,REPERTORY));
- // About one map in 600 gets that far on the motor r2; this id is one of them.
- const long=fixtures('north')[0];all.push(playSeries({...long,id:`${long.id}~38`},org,roster,REPERTORY));
- for(const r of all)for(const m of r.maps){assert.ok(m.a+m.b<=MAX_ROUNDS,`${m.a}-${m.b}`);assert.ok(legalScore(m.a,m.b));assert.equal(m.rule,OT_RULE);assert.equal(m.sd!==undefined,m.a+m.b===MAX_ROUNDS);if(m.sd){decided++;assert.equal(m.sd,decisiveAttacker(m.seed));}}
- assert.ok(decided>0,'no map reached the decisive round in this sample');
+ for(const r of all)for(const m of r.maps){assert.ok(m.a+m.b<=MAX_ROUNDS,`${m.a}-${m.b}`);assert.ok(legalScore(m.a,m.b));assert.equal(m.rule,OT_RULE);assert.equal(m.sd!==undefined,m.a+m.b===MAX_ROUNDS);if(m.sd)assert.equal(m.sd,decisiveAttacker(m.seed));}
+ // So rare that the sample may have none: this map reaches the decisive round under the motor r2, which never changes again.
+ const f=fixtures('north')[0],id=`${f.id}~38:M2`,seed=seedOf(id),long=simulateMap(squad(f.a,org,roster),squad(f.b,org,roster),{id,seed,initialAttack:'B',balance:BALANCE_R2,fatigue:()=>10,plan:(side,r,past)=>ADAPTIVE_3.plan(side==='A'?f.a:f.b,side,r,id,past)});
+ assert.deepEqual([long.scoreA,long.scoreB,long.rounds],[20,21,MAX_ROUNDS]);assert.ok(legalScore(long.scoreA,long.scoreB));assert.equal(long.session.state.decider?.attacking,decisiveAttacker(seed));
  assert.deepEqual(playSeries(fixtures('north')[0],org,roster,REPERTORY),real[0]);
 });
 

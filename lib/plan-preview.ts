@@ -47,7 +47,7 @@ export function planPreview(plan:TeamPlan, side:PlannerSide, players:readonly Pl
   case 'feint':{
    const opposite=site==='A'?'B':'A';
    return [{name:'Pressão inicial em '+opposite,detail:'Os cinco procuram pressionar o lado oposto ao ponto escolhido.',groups:[{area:opposite,players}]},
-    {name:'Rotação possível para '+site,detail:'A partir de 18 s de ação, depois que um atacante vivo alcançar o Corredor '+opposite+' ou o ponto '+opposite+'. Cada atleta apto retoma o avanço em sua próxima decisão.',groups:[focus]}];
+    {name:'Rotação possível para '+site,detail:'A partir de 20 s de ação, depois que um atacante vivo alcançar o Corredor '+opposite+' ou o ponto '+opposite+'. Cada atleta apto retoma o avanço em sua próxima decisão.',groups:[focus]}];
   }
   case 'split':{
    const roster=bySlot(players);

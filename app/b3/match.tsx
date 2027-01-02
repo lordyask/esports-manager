@@ -202,7 +202,10 @@ function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,back,exit
    if(!alive.current)return;
    setUsed({name:cur.name,eco});next.current=after;setReplay(rep);setT(0);setPhase('live');
    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){ended(after,rep.end);return;}
-   let last=performance.now(),v=0;const tick=(now:number)=>{v+=Math.max(0,now-last)*speed.current;last=now;if(v>=rep.end){ended(after,rep.end);return;}setT(v);raf.current=requestAnimationFrame(tick);};
+   let last=performance.now(),v=0;
+   // With the weapons being saved and nothing left to happen, the clock runs faster until the end.
+   const calm=rep.save?Math.max(rep.save.at,...rep.frames.filter(f=>f.at<rep.end).map(f=>f.at))+1500:Infinity;
+   const tick=(now:number)=>{v+=Math.max(0,now-last)*speed.current*(v>calm?5:1);last=now;if(v>=rep.end){ended(after,rep.end);return;}setT(v);raf.current=requestAnimationFrame(tick);};
    raf.current=requestAnimationFrame(tick);
   }catch(e){fail(e,'Não foi possível simular o round.');}finally{lock.current=false;}
  };

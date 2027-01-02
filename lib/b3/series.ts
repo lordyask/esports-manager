@@ -9,7 +9,7 @@ import type {PlanProvider} from './repertory.ts';
 import {seriesWinner} from './standings.ts';
 import type {Fixture,MapResult,SeriesResult} from './standings.ts';
 import {replacedSlot} from './organization.ts';
-import {effective,emptyCondition,energyOf,fatigueOf,masteryOf,rewardSeries,spendMap} from './condition.ts';
+import {effective,emptyCondition,energyOf,fatigueOf,masteryOf,rewardSeries,spendMap,standouts} from './condition.ts';
 import type {Condition} from './condition.ts';
 import type {Organization} from './organization.ts';
 
@@ -38,7 +38,7 @@ export function playOfficial<F extends Base=Fixture>(f:F,org:Organization,roster
   maps.push({no,seed,attacker,a:r.scoreA,b:r.scoreB,rule:OT_RULE,...(B3_BALANCE?{balance:B3_BALANCE}:{}),...(r.rounds===MAX_ROUNDS?{sd:decisiveAttacker(seed)}:{}),players:count.lines(baseA,baseB)});if(r.scoreA>r.scoreB)wa++;else wb++;
   now=spendMap(now,[...baseA,...baseB]);
  }
- now=rewardSeries(now,[...baseA,...baseB],maps.length);
+ now=rewardSeries(now,[...baseA,...baseB],maps.length,standouts(maps));
  return {result:{...f,maps,winner:seriesWinner(maps,f.a,f.b),engine:ENGINE_VERSION,repertory:provider.id,human:isHuman(f.a,org)||isHuman(f.b,org)},condition:now};
 }
 /** A series between rested founding squads. */

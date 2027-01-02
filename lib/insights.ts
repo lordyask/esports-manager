@@ -32,6 +32,7 @@ export function eventText(e:SimEvent,names:Record<string,string>,map?:MapId){
   case 'cast_cancelled':return `${who}: ${e.ability} cancelado antes da implantação; recurso preservado.`;
   case 'cast_start':return `${who} preparou ${e.ability}.`;
   case 'igl_call':return `${who} chamou o ${sector(e.sector)} com base na informação observada.`;
+  case 'save_call':return `${who} chamou o recuo para guardar as armas.`;
   case 'feint_pressure':return `A equipe atacante alcançou o acesso falso do ${sector(e.sector)}.`;
   case 'strategy_shift':return `Ordem de rotação para o ${sector(e.sector)} após a finta.`;
   case 'role_notice':return e.detail??'Composição sem função designada.';

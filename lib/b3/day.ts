@@ -1,7 +1,7 @@
 /** Glue between the career clock and the squad condition: the manager's daily activity and the AI clubs' routine. */
 import {ATHLETES,CATALOG} from './catalog.ts';
 import type {Athlete} from './athletes.ts';
-import {AI_REST_BELOW,TRAIN_FROM,TRAIN_MIN_ABOVE,agentSession,attributeSession,closeDay,energyOf,masteryOf} from './condition.ts';
+import {AI_REST_BELOW,ROLE_FOCUS,TRAIN_FROM,TRAIN_MIN_ABOVE,agentSession,attributeSession,closeDay,energyOf,masteryOf} from './condition.ts';
 import type {Condition,Entry,Study} from './condition.ts';
 import {officialOn} from './calendar.ts';
 import {scheduleOn} from './circuit.ts';
@@ -12,8 +12,7 @@ import {draw} from './agenda.ts';
 import {FOUNDERS} from './organization.ts';
 import type {Competition} from './standings.ts';
 
-/** AI routine: the day's intention comes from the management profile (agenda.ts). Attribute focus rotates. */
-export const AI_FOCUS=[0,2,3] as const;
+/** AI routine: the day's intention comes from the management profile (agenda.ts). Each athlete alternates the two attributes of the role. */
 const squadOf=(ids:readonly string[])=>ids.map(id=>ATHLETES.get(id)!).filter(Boolean);
 /** The agents each starter plays in official series, with their founding familiarity. */
 const studiesOf=(team:readonly Athlete[]):Study[]=>pickAgents(team).map((p,i)=>({athlete:team[i],agent:p.agent,base:p.familiarity}));
@@ -27,7 +26,7 @@ function aiActivity(c:Condition,day:number,slot:string,ids:readonly string[],sal
  const club=c.ai[slot]??{done:0,nexus:emptyNexus()},intent=draw(salt,slot,day),team=squadOf(ids);
  let now=c,nexus=club.nexus;
  if(intent==='ranked'||((intent==='scrim'||intent==='amistoso')&&club.nexus.placement.length<PLACEMENT_OPPONENTS.length)){const x=aiRanked(c,nexus,day,ids,`${salt}|${slot}`,AI_REST_BELOW);now=x.condition;nexus=x.nexus;}
- else now=intent==='agents'?agentSession(c,studiesOf(team)):attributeSession(c,team,AI_FOCUS[Math.floor(club.done/2)%AI_FOCUS.length]);
+ else now=intent==='agents'?agentSession(c,studiesOf(team)):attributeSession(c,team,team.map(a=>ROLE_FOCUS[a.role][club.done%2]));
  return {condition:{...now,ai:{...now.ai,[slot]:{done:club.done+1,nexus}}},rest:false};
 }
 /** Closes `day` for the 12 organizations. The manager's squad takes the slot `mine`; `salt` identifies the career. */
@@ -64,16 +63,16 @@ const record=(c:Condition,e:Entry):Condition=>({...c,lock:{day:e.day,kind:e.kind
 export function chooseRest(condition:Condition,day:number,competition:Competition,mine:string):Condition{
  return restProblem(condition,day,competition,mine)?condition:record(condition,{day,kind:'rest',points:0});
 }
-export type Choice={kind:'attributes';attribute:number}|{kind:'agents';agents:string[]};
+export type Choice={kind:'attributes';/** one attribute per starter, in the roster order */focus:number[]}|{kind:'agents';agents:string[]};
 /** Runs the manager's session (no side effect). `agents` follows the roster order. Throws a player-readable reason. */
 export function train(condition:Condition,day:number,competition:Competition,mine:string,roster:readonly string[],choice:Choice):Condition{
  const problem=trainProblem(condition,day,competition,mine,roster);if(problem)throw new Error(problem);
  const team=squadOf(roster);
  if(choice.kind==='attributes'){
-  if(!Number.isInteger(choice.attribute)||choice.attribute<0||choice.attribute>7)throw new Error('Escolha o atributo do treino.');
-  const next=attributeSession(condition,team,choice.attribute);
-  const points=team.reduce((n,a)=>n+(next.athletes[a.id].up[choice.attribute]-(condition.athletes[a.id]?.up[choice.attribute]??0)),0);
-  return record(next,{day,kind:'attributes',attribute:choice.attribute,points});
+  if(choice.focus.length!==team.length||choice.focus.some(i=>!Number.isInteger(i)||i<0||i>7))throw new Error('Escolha o atributo de cada titular.');
+  const next=attributeSession(condition,team,choice.focus),same=choice.focus.every(i=>i===choice.focus[0]);
+  const points=team.reduce((n,a,k)=>n+(next.athletes[a.id].up[choice.focus[k]]-(condition.athletes[a.id]?.up[choice.focus[k]]??0)),0);
+  return record(next,{day,kind:'attributes',...(same?{attribute:choice.focus[0]}:{focus:[...choice.focus]}),points});
  }
  if(choice.agents.length!==team.length)throw new Error('Escolha um agente para cada titular.');
  const studies=team.map((a,i):Study=>{const at=[a.main,a.second,a.third].indexOf(choice.agents[i]);if(at<0)throw new Error(`Agente fora do repertório de ${a.nick}.`);return {athlete:a,agent:choice.agents[i],base:[85,65,45][at]};});

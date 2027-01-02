@@ -17,7 +17,7 @@ import type {Nexus} from './nexus.ts';
 
 export const PLACEMENT_ENERGY=5,PLACEMENT_MIN_ABOVE=50,RANKED_ENERGY=8,RANKED_PER_DAY=3;
 /** Ranked XP, percent of the base XP: each finished placement series, then the 1st, 2nd and 3rd queue match of a day. */
-export const PLACEMENT_XP=25,QUEUE_XP:readonly number[]=[25,20,20];
+export const PLACEMENT_XP=45,QUEUE_XP:readonly number[]=[45,40,35];
 /** How the XP is split: Mira 40, Movimentação 25, Leitura 20, Emocional 15. */
 export const RANKED_SHARE:readonly (readonly [number,number])[]=[[0,40],[1,25],[3,20],[7,15]];
 
@@ -28,7 +28,7 @@ export const RANKED_SHARE:readonly (readonly [number,number])[]=[[0,40],[1,25],[
 export function teamStrength(roster:readonly string[],c:Condition):number{
  const team=roster.map(id=>ATHLETES.get(id)!),picks=pickAgents(team);
  return team.reduce((n,a,i)=>{
-  const tired=Math.max(0,fatigueOf(energyOf(c,a.id))-40)/60*.10;
+  const tired=Math.max(0,fatigueOf(energyOf(c,a.id))-30)/70*.12;
   return n+(ovr(effective(a,c))+.09*masteryOf(c,a.id,picks[i].agent).up)*(1-tired);
  },0)/team.length;
 }

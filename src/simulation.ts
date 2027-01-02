@@ -11,8 +11,9 @@ import type {ReworkEffect} from './rework-effects.ts';
 import type {ReworkKind} from './abilities.ts';
 import {validateStrategy} from './strategies.ts';
 import type {Area,Buff,Decision,Observation,Profile,PublicSelf,Sighting,SimEvent,SimulationOptions,SimulationResult,Unit} from './tactical-types.ts';
-import {rangeFor,BALANCE_DBO04B,BALANCE_R2,DBO04B} from './tactical-types.ts';
+import {rangeFor,BALANCE_DBO04B,BALANCE_R2,BALANCE_R3,DBO04B} from './tactical-types.ts';
 import {R2,TUNED,attackOrder,defenseOrder,defenseSpots,leadership,zoneOf} from './motor-r2.ts';
+import {R3,TUNED_R3} from './motor-r3.ts';
 import {ATTACK_BASE,DEFENSE_BASE,docaCanFire,docaRange,docaSight,docaSightLink,isDocaArea} from './doca-v2.ts';
 import type {DocaPosition} from './doca-v2.ts';
 
@@ -54,6 +55,8 @@ export class TacticalRound {
   #roleWeight=new Map<string,number>();
   #lurker:Record<Team,string|null>={A:null,B:null};
   #crowd:Record<Team,number>={A:0,B:0};
+  #saving:Record<Team,boolean>={A:false,B:false};
+  #judged=new Set<string>();
   constructor(profiles:Profile[],options:SimulationOptions){
     if(profiles.length!==10||new Set(profiles.map(p=>p.id)).size!==10)throw new Error('Ten unique profiles required');
     mapEdges(options.map);integer(options.seed,1,0xffffffff,'seed');
@@ -110,8 +113,9 @@ export class TacticalRound {
     if(x!==null)return -1;if(y!==null)return 1;return compareIds(a,b);
   }
   get(id:string){return this.units.find(u=>u.id===id);}
-  #dbo04b(){return (this.options.balance===BALANCE_DBO04B||this.options.balance===BALANCE_R2)&&this.options.map==='doca-v2';}
-  #r2(){return this.options.balance===BALANCE_R2&&this.options.map==='doca-v2';}
+  #dbo04b(){return (this.options.balance===BALANCE_DBO04B||this.options.balance===BALANCE_R2||this.options.balance===BALANCE_R3)&&this.options.map==='doca-v2';}
+  #r2(){return (this.options.balance===BALANCE_R2||this.#r3())&&this.options.map==='doca-v2';}
+  #r3(){return this.options.balance===BALANCE_R3&&this.options.map==='doca-v2';}
   #slots(team:Team){return this.units.filter(u=>u.team===team).map(u=>({id:u.id,role:u.role,slot:AGENTS.indexOf(u.agent)}));}
   /** Motor r2: index of the leader. Without one, or once fallen, the team keeps only part of it. */
   #leadership(team:Team){
@@ -124,6 +128,7 @@ export class TacticalRound {
   #aim(a:Unit,b:Unit){const r=this.#range(a,b);return r==='short'&&this.#r2()&&a.role==='Main OP'&&!a.movement&&(this.#roleWeight.get(a.id)??0)>=.5?'medium' as const:r;}
   /** Motor r2: what each role adds in its own situation. */
   #roleScore(u:Unit){
+    const K=this.#r3()?R3:R2;
     const w=this.#roleWeight.get(u.id)??0,attacking=u.team===this.options.attacking,zone=zoneOf(u.sector);let x=0;
     if(w)switch(u.role){
       case 'Entry':if(attacking?!this.planted&&zone===this.#targets[u.team]:this.planted?zone===this.planted.sector:u.sector==='mid'||zone&&!!u.movement)x=R2.entry;break;
@@ -138,16 +143,21 @@ export class TacticalRound {
     if(u.buffs.some(b=>b.kind==='speed'&&b.until>this.now))x+=R2.agility;
     if(!attacking&&!this.planted&&u.sector==='mid'&&!u.movement&&this.options.plans[u.team].defense==='aggressive')x+=R2.forward;
     const mates=this.alive(u.team);
-    if(mates.length<this.alive(other(u.team)).length||u.vital.life<5000)x+=(u.attrs[7]-50)*R2.composure;
-    if(mates.some(a=>a!==u&&(a.sector===u.sector||this.#adjacent(a.sector,u.sector))))x+=(u.attrs[5]-50)*R2.communication;
-    if(!u.movement)x+=(u.attrs[6]-50)*R2.discipline;
-    if(u.buffs.some(b=>b.until>this.now&&(b.kind==='speed'||b.kind==='position'))||this.effects.some(e=>e.owner===u.id&&presentEffect(e,this.now))||this.areas.some(a=>a.owner===u.id&&this.#active(a)))x+=(u.attrs[4]-50)*R2.utility;
+    if(mates.length<this.alive(other(u.team)).length||u.vital.life<5000)x+=(u.attrs[7]-50)*K.composure;
+    if(mates.some(a=>a!==u&&(a.sector===u.sector||this.#adjacent(a.sector,u.sector))))x+=(u.attrs[5]-50)*K.communication;
+    if(!u.movement)x+=(u.attrs[6]-50)*K.discipline;
+    if(u.buffs.some(b=>b.until>this.now&&(b.kind==='speed'||b.kind==='position'))||this.effects.some(e=>e.owner===u.id&&presentEffect(e,this.now))||this.areas.some(a=>a.owner===u.id&&this.#active(a)))x+=(u.attrs[4]-50)*K.utility;
+    if(this.#r3()){
+      if(mates.length===1&&this.alive(other(u.team)).length>1)x+=(R3.lone+Math.max(0,u.attrs[7]-40)*R3.loneComposure)*Math.min(2,this.alive(other(u.team)).length-1);
+      x-=Math.max(0,u.fatigue-R3.tiredFrom)*R3.tired;
+      if(!attacking&&!this.planted&&zone&&!u.movement&&this.options.plans[u.team].defense==='balanced')x+=R3.hold;
+    }
     return x-this.#crowd[u.team]*R2.crowd+(this.#leadership(u.team)-50)*R2.leader;
   }
   /** Motor r2: utility training and the Support role make effects last longer. */
   #ability(u:Unit,slot:Slot){
     const base=ABILITIES[u.agent][slot];if(!this.#r2())return base;
-    const s={...base,...TUNED[base.name]};
+    const s={...base,...TUNED[base.name],...(this.#r3()?TUNED_R3[base.name]:{})};
     const support=u.role==='Support'?this.#roleWeight.get(u.id)??0:0,factor=clamp(.8+u.attrs[4]*.004+support*R2.supportDuration,.8,1.45);
     return {...s,duration:Math.round(s.duration*factor),cast:Math.max(250,s.cast-Math.round(support*R2.supportCastMs))};
   }
@@ -316,7 +326,7 @@ export class TacticalRound {
     const impairment=Math.max(0,...active.filter(b=>b.kind==='blind'||b.kind==='disorient').map(b=>b.value),...this.areas.filter(a=>this.#active(a)&&a.team!==u.team&&a.sector===u.sector&&a.kind==='confinement').map(a=>a.value));
     const attrs=this.#dbo04b()&&u.team!==this.options.attacking?u.attrs.map((v,i)=>i===2?Math.min(100,v*(this.#r2()?R2:DBO04B).defensivePositioning):v) as typeof u.attrs:u.attrs;
     const base=professionalScore(attrs,{agent:u.agentFamiliarity,map:u.mapFamiliarity,morale:u.morale,fatigue:u.fatigue,impairment,positioning:Math.max(0,...active.filter(b=>b.kind==='position').map(b=>b.value))});
-    return this.#r2()?base*R2.base+this.#roleScore(u):base;
+    return this.#r2()?base*(this.#r3()?R3:R2).base+this.#roleScore(u):base;
   }
   #refreshShots(){
     if(this.options.autoFire===false)return;
@@ -490,13 +500,40 @@ export class TacticalRound {
       case 'fortress':for(const a of this.alive(u.team))this.#buff(a,'temporary',s.duration,s.value);break;
     }
   }
+  /** Fixed draw of the round: the same situation is always judged the same way. */
+  #percent(key:string){let x=this.options.seed>>>0;for(const c of key)x=Math.imul(x^c.charCodeAt(0),0x01000193)>>>0;x^=x>>>15;x=Math.imul(x,0x2c1b3c6d);return ((x^(x>>>12))>>>0)%10000/100;}
+  /** Motor r3: with the round lost, the leader may call the team back to keep its weapons for the next one. */
+  #judgeSave(){
+    for(const team of ['A','B'] as const){
+      if(this.#saving[team]||this.options.allIn?.includes(team))continue;
+      const attacking=team===this.options.attacking,mates=this.alive(team),rivals=this.alive(other(team)).length;
+      if(!mates.some(u=>u.weapon!=='basic')||attacking&&this.planted||!attacking&&!this.planted)continue;
+      const walk=(u:Unit)=>shortestPath('doca-v2',u.sector,this.planted!.sector)?.ms??0;
+      const late=!attacking&&!mates.some(u=>u.action?.kind==='defuse')&&mates.every(u=>this.now+walk(u)+DEFUSE_MS+R3.retakeMarginMs>this.planted!.deadline);
+      if(!late){
+        if(rivals-mates.length<(mates.length===1?2:R3.behind))continue;
+        const key=`save:${team}:${mates.length}:${rivals}:${this.planted?1:0}`;if(this.#judged.has(key))continue;this.#judged.add(key);
+        if(this.#percent(key)>=R3.callBase+(this.#leadership(team)-50)*R3.callPerPoint)continue;
+      }
+      this.#saving[team]=true;
+      const caller=[...mates].sort((a,b)=>Number(!!b.igl)-Number(!!a.igl)||leadership(b.attrs)-leadership(a.attrs))[0];
+      this.#emit({kind:'save_call',team,actor:caller.id,detail:late?'no time left':'outnumbered'});
+    }
+  }
+  /** The way back of one athlete who follows the call, or null to keep fighting. */
+  #saveStep(u:Unit):Decision|null{
+    if(!this.#saving[u.team]||u.weapon==='basic'||this.#percent(`stay:${u.id}`)<(100-u.attrs[6])*R3.disobey)return null;
+    const base:Sector=u.team===this.options.attacking?'attack':'defense';if(u.sector===base)return {kind:'wait'};
+    const blocked=this.areas.filter(a=>this.#active(a)&&a.kind==='barrier').flatMap(a=>a.edges),next=shortestPath('doca-v2',u.sector,base,blocked)?.path[1];
+    return next&&!this.alive(other(u.team)).some(e=>e.sector===next&&this.#visible(u,e))?{kind:'move',to:next}:{kind:'wait'};
+  }
   #think(){
-    this.#observeAll();if(this.#r2())this.#perceive();
+    this.#observeAll();if(this.#r2())this.#perceive();if(this.#r3())this.#judgeSave();
     const actionTime=this.now-(this.options.map==='doca-v2'?PREPARATION_MS:0);
     const falseSite=this.#targets[this.options.attacking]==='A'?'B':'A';
     const pressure=this.options.map!=='doca-v2'||this.alive(this.options.attacking).some(u=>u.sector===falseSite||u.sector===(falseSite==='A'?'corridor_a':'corridor_b'));
     if(this.options.map==='doca-v2'&&!this.#feintPressureShown&&pressure&&this.options.plans[this.options.attacking].attack==='feint'){this.#feintPressureShown=true;this.#emit({kind:'feint_pressure',team:this.options.attacking,sector:falseSite,detail:'Atacantes alcançaram o corredor ou ponto da finta.'});}
-    if(!this.#feintShown&&actionTime>=18000&&(this.options.map==='doca-v2'?this.#feintPressureShown:pressure)&&this.options.plans[this.options.attacking].attack==='feint'){this.#feintShown=true;this.#emit({kind:'strategy_shift',team:this.options.attacking,sector:this.#targets[this.options.attacking],detail:'Fim da finta; rotação para o foco confirmado.'});}
+    if(!this.#feintShown&&actionTime>=(this.#r3()?R3.feintMs:18000)&&(this.options.map==='doca-v2'?this.#feintPressureShown:pressure)&&this.options.plans[this.options.attacking].attack==='feint'){this.#feintShown=true;this.#emit({kind:'strategy_shift',team:this.options.attacking,sector:this.#targets[this.options.attacking],detail:'Fim da finta; rotação para o foco confirmado.'});}
     for(const team of ['A','B'] as const)if(team===this.options.attacking&&!this.#targetChosen[team]&&(actionTime>=10000&&this.options.plans[team].attack==='control'||this.#r2()&&actionTime>=6000&&actionTime<30000&&this.options.plans[team].attack!=='fast')){
       const ranked=this.alive(team).sort((a,b)=>(b.attrs[3]*.35+b.attrs[5]*.30+b.attrs[6]*.20+b.attrs[7]*.15)-(a.attrs[3]*.35+a.attrs[5]*.30+a.attrs[6]*.20+a.attrs[7]*.15));
       const igl=ranked.find(p=>p.igl)??ranked[0];
@@ -521,8 +558,9 @@ export class TacticalRound {
         const first=this.#firstCross.get(u.id)??this.now;this.#firstCross.set(u.id,first);
         const lead=(x:Unit)=>x.role==='Entry'?-2:x.role==='Second'?-1:0;
         const rank=this.units.filter(x=>x.team===u.team).sort((a,b)=>lead(a)-lead(b)||AGENTS.indexOf(a.agent)-AGENTS.indexOf(b.agent)).indexOf(u);
-        if(this.now<first+rank*(this.#r2()?R2:DBO04B).fastSpacingMs)decision={kind:'wait'};
+        if(this.now<first+rank*(this.#r3()?R3:this.#r2()?R2:DBO04B).fastSpacingMs)decision={kind:'wait'};
       }
+      const back=this.#r3()?this.#saveStep(u):null;if(back)decision=back;
       this.issue(u.id,decision);
       // Professional discipline affects execution timing; no hidden attribute bonuses.
       u.nextDecision=this.now+Math.round(300+(100-u.attrs[6])*3+(100-u.attrs[5])*2+(this.#r2()?(60-this.#leadership(u.team))*4:0));

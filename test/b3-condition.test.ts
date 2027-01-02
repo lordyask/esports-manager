@@ -2,7 +2,8 @@ import {draw} from '../lib/b3/agenda.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ATHLETES,CATALOG} from '../lib/b3/catalog.ts';
-import {addXp,baseXp,masteryOf,effective,emptyCondition,matchGain,pointCost,rewardSeries,spendMap,vital,energyOf,UNIT} from '../lib/b3/condition.ts';
+import {addXp,baseXp,masteryOf,effective,emptyCondition,matchGain,pointCost,rewardSeries,spendMap,vital,energyOf,UNIT,sessionXp,standouts} from '../lib/b3/condition.ts';
+import type {Entry} from '../lib/b3/condition.ts';
 import {chooseRest,restProblem,settleNight,train,trainProblem} from '../lib/b3/day.ts';
 import {emptyCompetition,fixtures} from '../lib/b3/standings.ts';
 import {playOfficial,playSeries,squad} from '../lib/b3/series.ts';
@@ -21,14 +22,28 @@ test('base XP grows with potential inside its limits; point cost is H1 × 1.75',
  assert.deepEqual([40,59,60,69,70,79,80,89,90].map(pointCost),[350,350,525,525,700,700,1050,1050,1400]);
 });
 
-test('official XP: 20% of base per map, at most three maps, exact split, residual kept',()=>{
+test('official XP: 75% of base per map, by role, at most three maps, residual kept, best of the team +50%',()=>{
  const a=athlete(90);
- assert.deepEqual(matchGain(a,2),[[2,2240],[3,1680],[4,1120],[5,560]]);
- assert.deepEqual(matchGain(a,3),matchGain(a,5));
- let v=vital(emptyCondition(),a.id);for(let i=0;i<7;i++)v=addXp(a,v,matchGain(a,2));
- assert.equal(v.up[2],0);assert.equal(v.xp[2],7*2240);
- for(let i=7;i<16;i++)v=addXp(a,v,matchGain(a,2));
- assert.equal(v.up[2],1);assert.equal(v.xp[2],16*2240-350*UNIT);
+ const anchor={...a,role:'Anchor' as const,igl:false};
+ assert.deepEqual(matchGain(anchor,2),[[2,10500],[6,6300],[7,4200]]);
+ assert.deepEqual(matchGain(anchor,2,true),[[2,15750],[6,9450],[7,6300]]);
+ assert.deepEqual(matchGain(anchor,3),matchGain(anchor,5));
+ let v=vital(emptyCondition(),a.id);for(let i=0;i<3;i++)v=addXp(anchor,v,matchGain(anchor,2));
+ assert.equal(v.up[2],0);assert.equal(v.xp[2],3*10500);
+ v=addXp(anchor,v,matchGain(anchor,2));assert.equal(v.up[2],1);assert.equal(v.xp[2],4*10500-350*UNIT);
+ const line=(id:string,team:'A'|'B',k:number,d:number)=>({id,team,k,d});
+ assert.deepEqual(standouts([{players:[line('x','A',20,10),line('y','A',12,15),line('z','B',9,9)]},{players:[line('x','A',5,15),line('y','A',18,9),line('w','B',11,9)]}]),['y','w']);
+ assert.deepEqual(standouts([{}]),[]);
+});
+test('attribute session: individual focus, 25% more in the attributes of the role, 25% less in the others',()=>{
+ const a={...athlete(80),role:'Anchor' as const,igl:false};
+ assert.equal(sessionXp(a,2),125);assert.equal(sessionXp(a,0),75);assert.equal(sessionXp(a,3),75);assert.equal(sessionXp({...a,igl:true},3),125);
+ const none=emptyCompetition(),focus=[0,1,2,3,4],c=train(emptyCondition(),5,none,mine,roster,{kind:'attributes',focus});
+ roster.forEach((id,i)=>c.athletes[id].xp.forEach((x,k)=>assert.equal(x>0,k===i)));
+ assert.deepEqual(c.history[0].focus,focus);assert.equal(c.history[0].attribute,undefined);
+ assert.throws(()=>train(emptyCondition(),5,none,mine,roster,{kind:'attributes',focus:[0]}),/cada titular/);
+ const data={...emptyData(),organization:org,market:newMarket(),...newProgress(org)},save=(h:object)=>decodeSave(encodeSave({...data,clock:{...data.clock!,day:5},condition:{...c,lock:null,history:[h as Entry]}},'t'));
+ assert.doesNotThrow(()=>save(c.history[0]));assert.throws(()=>save({...c.history[0],focus:[0,9,0,0,0]}),/Condição/);
 });
 
 test('the potential ceiling and the 100 limit stop new points without creating XP',()=>{
@@ -48,7 +63,7 @@ test('energy: 10 per map, +8 per night, +26 only when rest is chosen; no double 
  assert.match(restProblem(c,15,none,mine)!,/oficial/);
 });
 
-test('AI clubs rest under 60 on a free day, train otherwise and never on a match day',()=>{
+test('AI clubs rest under 70 on a free day, train otherwise and never on a match day',()=>{
  const none=emptyCompetition(),other='N-T3-03',ids=CATALOG.clubs[other];
  const tired=spendMap(spendMap(spendMap(spendMap(spendMap(emptyCondition(),squad(other,org,roster)),squad(other,org,roster)),squad(other,org,roster)),squad(other,org,roster)),squad(other,org,roster));
  assert.equal(energyOf(tired,ids[0]),50);
@@ -67,10 +82,10 @@ test('manager training: one activity a day, XP and energy, history and limits',(
  const none=emptyCompetition();
  assert.match(trainProblem(emptyCondition(),2,none,mine,roster)!,/04\/01/);
  assert.match(trainProblem(emptyCondition(),15,none,mine,roster)!,/oficial/);
- const c=train(emptyCondition(),5,none,mine,roster,{kind:'attributes',attribute:0});
+ const c=train(emptyCondition(),5,none,mine,roster,{kind:'attributes',focus:[0,0,0,0,0]});
  for(const id of roster){assert.equal(energyOf(c,id),86);assert.equal(c.athletes[id].xp[0]>0||c.athletes[id].up[0]>0,true);}
  assert.equal(c.history.length,1);assert.equal(c.lock?.kind,'attributes');
- assert.throws(()=>train(c,5,none,mine,roster,{kind:'attributes',attribute:1}),/já foi feita/);
+ assert.throws(()=>train(c,5,none,mine,roster,{kind:'attributes',focus:[1,1,1,1,1]}),/já foi feita/);
  assert.equal(chooseRest(c,5,none,mine),c);
  const low={...emptyCondition(),athletes:{[roster[0]]:{energy:30,xp:Array(8).fill(0),up:Array(8).fill(0),agents:{}}}};
  assert.match(trainProblem(low,5,none,mine,roster)!,/30 ou menos/);
@@ -91,7 +106,7 @@ test('series: deterministic, costs energy, gives XP to both clubs; a rested squa
  assert.deepEqual(x,y);assert.deepEqual(playSeries(f,org,roster,PROVISIONAL),x.result);
  for(const club of [f.a,f.b])for(const a of squad(club,org,roster)){
   assert.equal(energyOf(x.condition,a.id),100-10*x.result.maps.length);
-  assert.ok(vital(x.condition,a.id).xp[2]>0);
+  assert.ok(vital(x.condition,a.id).xp[7]>0);
  }
 });
 

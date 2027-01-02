@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {ATHLETES,CATALOG} from '../lib/b3/catalog.ts';
 import {marketFor} from '../lib/b3/market.ts';
 import {chosenAgents,improvised,pickAgents,simulateMap} from '../lib/b3/engine-adapter.ts';
-import {MIXED,PROVISIONAL,REPERTORY,repertoryOf} from '../lib/b3/repertory.ts';
+import {ADAPTIVE_3,MIXED,PROVISIONAL,REPERTORY,repertoryOf} from '../lib/b3/repertory.ts';
 import {inPage,playRound} from '../lib/b3/round.ts';
 import {fixturesOnDay} from '../lib/b3/standings.ts';
 import {playOfficial} from '../lib/b3/series.ts';
@@ -156,7 +156,7 @@ test('fast advance: refusing invitations is a choice of the manager and only ref
  assert.equal(c.finance.balance,x.career.finance.balance);assert.doesNotThrow(()=>decodeSave(saved(x,c)));
 });
 test('repertory 2: every club mixes strategies, keeps a style and a started match keeps its repertory',()=>{
- assert.equal(repertoryOf('provisional-1'),PROVISIONAL);assert.equal(repertoryOf('provisional-2'),MIXED);assert.equal(repertoryOf('adaptive-3'),REPERTORY);
+ assert.equal(repertoryOf('provisional-1'),PROVISIONAL);assert.equal(repertoryOf('provisional-2'),MIXED);assert.equal(repertoryOf('adaptive-3'),ADAPTIVE_3);assert.equal(repertoryOf('adaptive-4'),REPERTORY);
  assert.deepEqual(MIXED.plan('N-T3-01','A',3,'m'),MIXED.plan('N-T3-01','A',3,'m'));
  for(const f of FOUNDERS){
   const n=4000,own=PROVISIONAL.plan(f.slot,'A',0),plans=Array.from({length:n},(_,i)=>MIXED.plan(f.slot,'A',i%24,`m${i/24|0}`)),share=(k:'attack'|'defense'|'site',v:string)=>plans.filter(p=>p[k]===v).length/n;

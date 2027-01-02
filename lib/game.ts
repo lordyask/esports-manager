@@ -13,7 +13,7 @@ import type {MapState} from '../src/map.ts';
 import {economicPlan} from '../src/autonomous.ts';
 import {simulateRound} from '../src/simulation.ts';
 import {roundSeed} from '../src/seed.ts';
-import {knownBalance} from '../src/tactical-types.ts';
+import {BALANCE_R3,knownBalance} from '../src/tactical-types.ts';
 import type {Balance,Profile,SimulationResult,TeamPlan} from '../src/tactical-types.ts';
 import type {Plan,BuyPlan,Purchase,Account} from '../src/economy.ts';
 import {halfReset,validateAccount} from '../src/economy.ts';
@@ -88,6 +88,8 @@ export function previewRound(s:Session,buys:BuyPlan){
  return beginRound(s.state,buys,s.state.rounds===12?'eco':economicPlan(s.state.teams.B),{precision});
 }
 export function spendable(s:Session){return s.state.rounds===12?s.state.teams.A.map(halfReset):s.state.teams.A;}
+/** Weapons are not worth saving before a reset (half, overtime) nor for the team that loses the map with this round. */
+export const allInTeams=(s:Session):('A'|'B')[]=>s.state.rounds===11||s.state.rounds>=23?['A','B']:(['A','B'] as const).filter(t=>s.state.score[t==='A'?'B':'A']===12);
 export function advanceSession(input:Session,command:RoundCommand):Session {
  validateSession(input);validatePlan(command.plans.A);validatePlan(command.plans.B);
  if(!command.id)throw new Error('Comando sem identificação.');
@@ -101,7 +103,7 @@ export function advanceSession(input:Session,command:RoundCommand):Session {
  if(limit!==undefined&&ready.state.rounds+1>=24+2*limit)delete ready.state.overtimePairLimit;
  const ps=input.profiles.map(p=>{const a=ready.state.teams[p.team].find(a=>a.id===p.id)!;return {...p,weapon:a.weapon,shield:a.shield,charges:a.charges,ult:a.ult};});
  const seed=roundSeed(input.id,input.seed,input.state.rounds);
- const result=simulateRound(ps,{map:input.map,attacking:ready.attacking,seed,plans:command.plans,tacticalPolicy:tacticalPolicyFor(input.mechanics),movementPolicy:movementPolicyFor(input.mechanics),...(input.balance?{balance:input.balance}:{})});
+ const result=simulateRound(ps,{map:input.map,attacking:ready.attacking,seed,plans:command.plans,tacticalPolicy:tacticalPolicyFor(input.mechanics),movementPolicy:movementPolicyFor(input.mechanics),...(input.balance?{balance:input.balance}:{}),...(input.balance===BALANCE_R3?{allIn:allInTeams(input)}:{})});
  return {...input,state:completeRound(ready.state,result,result.kills),records:[...input.records,{command:structuredClone(command),seed,result,purchases:ready.purchases,equipment:snapshotEquipment(ps)}]};
 }
 export function validateSession(s:Session){
