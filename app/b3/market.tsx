@@ -9,6 +9,7 @@ import {flag} from '../../lib/b3/countries';
 import {coverage,marketFor,rosterProblem} from '../../lib/b3/market';
 import type {Organization} from '../../lib/b3/organization';
 import {AthleteDetail} from './athlete-detail';
+import type {AthleteCareer} from '../../lib/b3/history';
 import {ECONOMY,bandOf,dayMonth,projectAi,projectRoster,salaryOf} from '../../lib/b3/economy';
 import type {Projection} from '../../lib/b3/economy';
 import {status,totalCost} from '../../lib/b3/finance';
@@ -121,14 +122,14 @@ export function Market({org,selection,onChange,onConfirm,busy,failure}:{org:Orga
  </section>;
 }
 
-export function Roster({ids,view=a=>a}:{ids:string[];view?:(a:Athlete)=>Athlete}){
+export function Roster({ids,view=a=>a,career,nameOf}:{ids:string[];view?:(a:Athlete)=>Athlete;career?:(id:string)=>AthleteCareer;nameOf?:(id:string)=>string}){
  const [detail,setDetail]=useState<string|null>(null);
  const picks=ids.map(id=>athleteById(id)!).filter(Boolean).map(view),cov=coverage(picks);
  return <section className="b3-card b3-roster" aria-labelledby="roster-title">
   <h2 id="roster-title">Elenco titular</h2>
   <p className="b3-muted">{cov.missing.length?`Funções sem titular: ${cov.missing.join(', ')}. `:'Todas as funções preferenciais cobertas. '}{cov.igl?`${cov.igl} com responsabilidade de IGL. `:''}{CATALOG.label}.</p>
   <div className="b3-aths">{picks.map(a=><Ath key={a.id} a={a} onDetail={()=>setDetail(a.id)}/>)}</div>
-  {detail&&athleteById(detail)&&<AthleteDetail a={view(athleteById(detail)!)} onClose={()=>setDetail(null)}/>}
+  {detail&&athleteById(detail)&&<AthleteDetail a={view(athleteById(detail)!)} career={career?.(detail)} nameOf={nameOf} onClose={()=>setDetail(null)}/>}
  </section>;
 }
 

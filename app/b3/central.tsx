@@ -40,6 +40,12 @@ import type {Live} from '../../lib/b3/live';
 import {decided} from '../../lib/b3/live';
 import type {Own} from '../../lib/b3/advance';
 import AgendaScreen from './agenda';
+import {JourneyCard,JourneyView} from './journey';
+import {journey} from '../../lib/b3/journey';
+import type {Go} from '../../lib/b3/journey';
+import {TRIAL_NAME,trialRival} from '../../lib/b3/trial';
+import type {Trial} from '../../lib/b3/trial';
+import {athleteCareer} from '../../lib/b3/history';
 import TeamLogo,{hasLogo} from './team-logo';
 import type {AgendaActions} from './agenda';
 import {KIND_LABEL,bookedOn,nameOf as clubName} from '../../lib/b3/agenda';
@@ -64,12 +70,12 @@ const fmt=(n:number)=>n.toLocaleString('pt-BR');
 const Icon=({d,size=22}:{d:string;size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>;
 const Soon=({children='Em desenvolvimento'}:{children?:string})=><span className="u-soon">{children}</span>;
 
-export default function Central({org,roster,finance,clock,inbox,competition,condition,onRest,onTrain,onRanked,agenda,onSimulate,live,onLive,onFinishOfficial,progress,onAdvance,onAdvanceFast,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;condition:Condition;onRest:()=>void;onTrain:(c:Choice)=>void;onRanked:()=>void;agenda:AgendaActions;onSimulate:()=>void;live:Live|null;onLive:(l:Live)=>Promise<void>;onFinishOfficial:(o:Own)=>Promise<void>;progress:string;onAdvance:()=>void;onAdvanceFast:(decline:boolean)=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
+export default function Central({org,roster,finance,clock,inbox,competition,condition,onRest,onTrain,onRanked,agenda,onSimulate,live,trial,onTrial,onLive,onFinishOfficial,progress,onAdvance,onAdvanceFast,onReadAll,busy,failure,reset}:{org:Organization;roster:string[];finance:Finance|null;clock:Clock;inbox:Message[];competition:Competition;condition:Condition;onRest:()=>void;onTrain:(c:Choice)=>void;onRanked:()=>void;agenda:AgendaActions;onSimulate:()=>void;live:Live|null;trial:Trial|null;onTrial:(t:Trial)=>Promise<void>;onLive:(l:Live)=>Promise<void>;onFinishOfficial:(o:Own)=>Promise<void>;progress:string;onAdvance:()=>void;onAdvanceFast:(decline:boolean)=>void;onReadAll:()=>void;busy:boolean;failure:string;reset:ReactNode}){
  const [tab,setTab]=useState<Tab>('central');
  const [inboxOpen,setInboxOpen]=useState(false);
  const [compOpen,setCompOpen]=useState(false),[compStart,setCompStart]=useState<{sec:Sec;conf:Organization['conference']}|null>(null);
  const [decline,setDeclineState]=useState(()=>{try{return localStorage.getItem(DECLINE_KEY)==='1';}catch{return false;}}),setDecline=(on:boolean)=>{setDeclineState(on);try{localStorage.setItem(DECLINE_KEY,on?'1':'0');}catch{/* the choice lasts for this visit */}};
- const [page,setPage]=useState<'news'|'debrief'|null>(null);
+ const [page,setPage]=useState<'news'|'debrief'|'journey'|null>(null),[proving,setProving]=useState(false);
  const [finView,setFinView]=useState<FinView>('hub');
  const [match,setMatch]=useState<'dossier'|'locker'|'center'|null>(null);
  const TODAY=clock.day,block=blocker(clock,competition),ended=TODAY>=SEASON_DAYS,n=unread(inbox);
@@ -84,7 +90,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
  const news=newsroom({competition,agenda:condition.agenda,mine:myId,name:nameOf}),last=debriefOf(competition,finance,myId),lastSeen=useRef(last?.id);
  // The locker room opens once, right after a new official series of the manager is recorded; afterwards it stays one tap away.
  useEffect(()=>{if(last&&last.id!==lastSeen.current){lastSeen.current=last.id;setInboxOpen(false);setCompOpen(false);setTab('central');setPage('debrief');window.scrollTo(0,0);}},[last]);
- const show=(p:'news'|'debrief')=>{setInboxOpen(false);setCompOpen(false);setPage(p);window.scrollTo(0,0);};
+ const show=(p:'news'|'debrief'|'journey')=>{setInboxOpen(false);setCompOpen(false);setPage(p);window.scrollTo(0,0);};
  const waiting=condition.agenda.invites.filter(i=>i.status==='recebido').length;
  const tagOf=(id:string)=>FOUNDERS.find(f=>f.slot===id)?.tag??'';
  const done=played(competition),openToday=scheduleOn(TODAY,competition).filter(f=>!done.has(f.id));
@@ -120,6 +126,9 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
  const ticker=[`First Journey · 01/01/2027 a 12/03/2027 · ${SEASON_DAYS} dias`,`Conferência ${conf.name} · ${table.length} organizações`,`Capital inicial ${fmt(ECONOMY.capital)} cr · folha ${fmt(payroll)} cr/mês`,'Challenger League, Masters e Rivals · séries BO3 na Doca V2'];
  const pf=finance?profileOf(totalCost(finance)):null;
  const official=simPending&&hasOpp&&nextFx!.day===TODAY;
+ const coach=journey({competition,condition,conf:org.conference,mine:myId,roster,day:TODAY,trial});
+ const goTo=(g:Go)=>{if(g==='trial')setProving(true);else if(g==='training')go('treinamento');else if(g==='scrim'){go('treinamento');setOpenMode('scrim');}else if(g==='competitions'){setPage(null);setCompStart(null);setCompOpen(true);}else{go('central');setTimeout(()=>document.querySelector('.u-next')?.scrollIntoView({block:'start'}),0);return;}window.scrollTo(0,0);};
+ if(proving){const rival=trialRival(org.conference,base);return <MatchExperience org={org} roster={roster} condition={condition} oppId={rival} competition={competition} start="locker" day={TODAY} stage={TRIAL_NAME} official={null} trial={{save:onTrial,first:!trial}} onExit={()=>{setProving(false);window.scrollTo(0,0);}}/>;}
  if(match&&opponent)return <MatchExperience org={org} roster={roster} condition={condition} oppId={opponent} competition={competition} start={match} day={TODAY} stage={STAGE_LABEL(nextFx!)} official={official?{fixture:nextFx!,live,save:onLive,finish:async o=>{await onFinishOfficial(o);setMatch(null);}}:null} onExit={()=>{setMatch(null);window.scrollTo(0,0);}}/>;
  return <div className="u-app">
   <header className="u-glass u-head">
@@ -143,6 +152,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
    {inboxOpen&&<Inbox inbox={inbox} invites={condition.agenda.invites} busy={busy} onRespond={agenda.onRespond} onReadAll={onReadAll} onClose={()=>setInboxOpen(false)}/>}
    {tab==='central'&&!compOpen&&page==='news'&&<NewsRoom list={news} org={org} mine={myId} onClose={()=>setPage(null)} onCompetition={n=>{setCompStart({sec:n.id.split(':').some(x=>x==='masters'||x==='rivals')?'interconf':'challenger',conf:n.confs[0]});setCompOpen(true);setPage(null);window.scrollTo(0,0);}}/>}
    {tab==='central'&&!compOpen&&page==='debrief'&&last&&<DebriefView d={last} org={org} mine={myId} nameOf={nameOf} onClose={()=>setPage(null)} onRival={hasOpp?()=>setMatch('dossier'):null} onTraining={()=>go('treinamento')} onNews={()=>show('news')}/>}
+   {tab==='central'&&!compOpen&&page==='journey'&&<JourneyView j={coach} trial={trial} nameOf={nameOf} onGo={goTo} onClose={()=>setPage(null)}/>}
    {tab==='central'&&!compOpen&&!page&&<div className="u-grid">
     <section className="u-glass u-org" aria-labelledby="u-org-t">
      <h2 id="u-org-t" className="u-h">Sua organização</h2>
@@ -171,6 +181,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
      {simPending&&<div className="u-sub u-center">Ao simular, a equipe segue o plano padrão dela.</div>}
     </section>
 
+    <JourneyCard j={coach} onOpen={()=>show('journey')} onGo={goTo}/>
     <DebriefCard d={last} nameOf={nameOf} onOpen={()=>show('debrief')}/>
     <NewsCard list={news} org={org} mine={myId} onOpen={()=>show('news')}/>
 
@@ -205,7 +216,7 @@ export default function Central({org,roster,finance,clock,inbox,competition,cond
     </section>
    </div>}
 
-   {tab==='elenco'&&<><div className="u-glass u-bar-info"><h1 className="u-h1">Meu elenco</h1><span>5 atletas · Folha mensal <b>{fmt(payroll)} cr</b> · Idade média <b>{(ath.reduce((n,a)=>n+a.age,0)/(ath.length||1)).toFixed(0)} anos</b></span></div><Roster ids={roster} view={a=>effective(a,condition)}/></>}
+   {tab==='elenco'&&<><div className="u-glass u-bar-info"><h1 className="u-h1">Meu elenco</h1><span>5 atletas · Folha mensal <b>{fmt(payroll)} cr</b> · Idade média <b>{(ath.reduce((n,a)=>n+a.age,0)/(ath.length||1)).toFixed(0)} anos</b></span></div><Roster ids={roster} view={a=>effective(a,condition)} career={id=>athleteCareer(athleteById(id)!,myId,competition,condition)} nameOf={nameOf}/></>}
    {tab==='financas'&&!compOpen&&<FinancialHub finance={finance} org={org} day={TODAY} view={finView} onView={setFinView} onCalendar={()=>go('calendario')}/>}
    {tab==='calendario'&&<CalendarView clock={clock} finance={finance} invites={condition.agenda.invites}/>}
    {tab==='treinamento'&&<Training start={openMode} ath={ath} base={base} condition={condition} day={TODAY} restBlock={restBlock} trainBlock={trainBlock} onRest={()=>guard(onRest)} onTrain={c=>guard(()=>onTrain(c))} busy={busy} agenda={(kind:Kind,back:()=>void)=><AgendaScreen kind={kind} x={{condition,day:TODAY,competition,mine:myId,roster,salt:`${org.name}|${org.tag}`}} busy={busy} onBack={back} {...agenda}/>} ranked={back=><Ranked roster={roster} condition={condition} day={TODAY} table={nexusTable} block={rankedBlock} onPlay={()=>guard(onRanked)} onBack={back} busy={busy}/>}/>}

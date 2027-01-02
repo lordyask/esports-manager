@@ -124,3 +124,5 @@
 .me-sheet.w{border-color:var(--action)}.me-sheet-s{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.me-sheet-s h2{margin:0;font:700 26px var(--font-sora),sans-serif}.me-sheet-s b{font:800 34px var(--font-sora),sans-serif;white-space:nowrap}.me-sheet.w .me-sheet-s b{color:var(--accent-text)}
 .me-sheet-f{margin:0;border-left:3px solid var(--action);padding:4px 0 4px 12px;font-size:16px}
 .me-sheet .me-dr-f,.me-ask .me-dr-f{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}.me-sheet .me-btn,.me-ask .me-btn{flex:1 1 180px;min-width:0;min-height:50px;padding:0 14px;font-size:15px}
+.me-lesson{border:1px solid var(--action);background:rgb(109 40 217 / .22);border-radius:12px;padding:12px 14px;margin:0 0 14px}.me-lesson small{color:var(--muted);font-size:12px}.me-lesson b{display:block;font:700 16px/1.3 var(--font-sora),sans-serif;margin:2px 0 4px}.me-lesson p{margin:0;font-size:14px;line-height:1.5}
+.me-rounds ol.six{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}.me-rounds ol.six li{min-width:0;width:auto}

@@ -1,0 +1,8 @@
+# Pacote 3 — First Journey (LAB)
+
+Ramo `b3/pacote-3`, a partir de `b3/motor-r3`. **Não publicado.** Motor, equilíbrio, economia, calendário e catálogo inalterados. Save no schema 19, com um campo opcional novo (`trial`).
+
+- **Primeira Prova de Fogo** (`lib/b3/trial.ts`): amistoso guiado de 6 rounds, 3 de ataque e 3 de defesa, com uma dica por round. Usa o mesmo motor. A troca de lado acontece depois do 3º round e o dinheiro continua de um lado para o outro. Não dá nem gasta energia, XP, dinheiro ou posição, e não vira notícia. O rival é o clube da outra conferência com OVR médio mais próximo. Pode empatar. O primeiro resultado fica guardado antes de o último round aparecer; dá para jogar de novo sem trocá-lo. Sair no meio recomeça a prova. Com a mesma escalação, condição do elenco e ordens, os rounds são os mesmos.
+- **Jornada do Treinador** (`lib/b3/journey.ts`): 14 marcos em 4 capítulos (Fundação, Preparação, Challenger League e Palco maior) e os números do treinador. Nada é salvo: tudo é lido dos resultados e treinos já gravados, então carreiras em andamento já aparecem com o que fizeram. Não dá prêmio. Um marco que não pode mais ser alcançado aparece como "Não alcançado".
+- **Histórico dos atletas** (`lib/b3/history.ts`): na ficha do atleta, números oficiais, melhor mapa, série a série, vezes destaque do time e evolução desde a contratação. Scrims e Amistosos aparecem à parte. Nos adversários aparecem só os números oficiais, que são públicos. Séries antigas sem números ficam como "sem números", sem reconstrução.
+- **Motor da partida**: `Session.lastRound` é opcional e só a Prova usa, para ninguém guardar a arma no último round.

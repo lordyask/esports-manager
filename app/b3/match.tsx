@@ -27,6 +27,10 @@ import type {Live} from '../../lib/b3/live';
 import type {Own} from '../../lib/b3/advance';
 import type {AnyFixture} from '../../lib/b3/circuit';
 import DocaMap from './doca-map';
+import {LESSONS,TRIAL_ROUNDS,createTrial,stepTrial,trialRepeated,trialResult} from '../../lib/b3/trial';
+import type {Trial} from '../../lib/b3/trial';
+import {officialHistory} from '../../lib/b3/history';
+import {dm} from '../../lib/b3/calendar';
 import {areas,bySlot,defensePlacements} from '../../lib/plan-preview';
 import type {Placement} from '../../lib/plan-preview';
 import './match.css';
@@ -56,8 +60,9 @@ const Empty=({children,lock}:{children:ReactNode;lock?:boolean})=><div className
 const art=(a:Agent,k:'card'|'preview')=>artUrl(AGENT_ART[a][k]);
 const AgentImg=({agent,size}:{agent:Agent;size:number})=><img className="me-ag" src={art(agent,'preview')} alt={agentName(agent)} width={size} height={size} loading="lazy"/>;
 
-export interface Props {org:Organization;roster:string[];condition:Condition;oppId:string;competition:Competition;start:View;day:number;stage:string;/** today's official series; null = demonstration */official:{fixture:AnyFixture;live:Live|null;save:(l:Live)=>Promise<void>;finish:(o:Own)=>Promise<void>}|null;onExit:()=>void;}
-export default function MatchExperience({org,roster,condition,oppId,competition,start,day,stage,official,onExit}:Props){
+export interface Props {org:Organization;roster:string[];condition:Condition;oppId:string;competition:Competition;start:View;day:number;stage:string;/** today's official series; null = demonstration */official:{fixture:AnyFixture;live:Live|null;save:(l:Live)=>Promise<void>;finish:(o:Own)=>Promise<void>}|null;/** Prova de Fogo: guided friendly of six rounds; `first` = no result kept yet */trial?:Proof|null;onExit:()=>void;}
+interface Proof {save:(t:Trial)=>Promise<void>;first:boolean;}
+export default function MatchExperience({org,roster,condition,oppId,competition,start,day,stage,official,trial=null,onExit}:Props){
  const myId=replacedSlot(org.conference);
  const nameOf=(id:string)=>id===myId?org.name:FOUNDERS.find(f=>f.slot===id)?.name??id;
  const tagOf=(id:string)=>id===myId?org.tag:FOUNDERS.find(f=>f.slot===id)?.tag??id.slice(-2);
@@ -73,13 +78,13 @@ export default function MatchExperience({org,roster,condition,oppId,competition,
  const [who,setWho]=useState<{a:Athlete;side:'mine'|'opp'}|null>(null);
  const root=useRef<HTMLDivElement>(null);
  useEffect(()=>{window.scrollTo(0,0);root.current?.querySelector<HTMLElement>('h1')?.focus({preventScroll:true});},[view]);
- const sub=`${stage} · BO3 · ${official?'Partida oficial':'Demonstração'} · Dia ${day}`;
+ const sub=trial?`${stage} · Amistoso guiado · ${TRIAL_ROUNDS} rounds`:`${stage} · BO3 · ${official?'Partida oficial':'Demonstração'} · Dia ${day}`;
  return <div className="me-root" ref={root}>
   {view==='dossier'&&<><Top right="First Journey" back={onExit} label="Central"/><Title eyebrow="Tactical Dossier" title="Análise do adversário" sub={sub}/><Dossier_ d={dossier} tab={tab} setTab={setTab} open={(a)=>setWho({a,side:'opp'})} toHistory={()=>setView('history')} toLocker={()=>setView('locker')} exit={onExit}/></>}
   {view==='history'&&<><Top right="First Journey" back={()=>setView('dossier')} label="Dossiê"/><Title eyebrow="Tactical Dossier" title="Histórico competitivo" sub="Dossiê do adversário · Challenger League"/><History d={dossier} back={()=>setView('dossier')} next={()=>setView('locker')}/></>}
-  {view==='locker'&&<><Top right="First Journey" back={()=>setView('dossier')} label="Análise"/><Title eyebrow="Tactical Locker Room" title="Preparação da partida" sub={sub}/><Locker d={dossier} slots={slots} setSlots={setSlots} open={(a)=>setWho({a,side:'mine'})} back={()=>setView('dossier')} next={()=>setView('center')} map={live?mapNo(live):1} locked={begun} official={!!official}/></>}
-  {view==='center'&&<MatchCenter key="mc" stage={stage} official={official&&seat?{seat,live:live??startLive(seat,slots),onLive:setLive,save:official.save,finish:official.finish}:null} d={dossier} slots={slots} opp={theirs} oppId={oppId} fatigue={fatigue} trained={trained} back={()=>setView('locker')} exit={onExit}/>}
-  {who&&<AthleteModal a={who.a} side={who.side} onClose={()=>setWho(null)}/>}
+  {view==='locker'&&<><Top right="First Journey" back={()=>setView('dossier')} label="Análise"/><Title eyebrow="Tactical Locker Room" title="Preparação da partida" sub={sub}/><Locker d={dossier} slots={slots} setSlots={setSlots} open={(a)=>setWho({a,side:'mine'})} back={()=>setView('dossier')} next={()=>setView('center')} map={live?mapNo(live):1} locked={begun} official={!!official} trial={!!trial}/></>}
+  {view==='center'&&<MatchCenter key="mc" stage={stage} day={day} salt={`${org.name}|${org.tag}`} trial={trial} official={official&&seat?{seat,live:live??startLive(seat,slots),onLive:setLive,save:official.save,finish:official.finish}:null} d={dossier} slots={slots} opp={theirs} oppId={oppId} fatigue={fatigue} trained={trained} back={()=>setView('locker')} exit={onExit}/>}
+  {who&&<AthleteModal a={who.a} side={who.side} past={officialHistory(who.a.id,who.side==='mine'?myId:oppId,competition)} nameOf={nameOf} onClose={()=>setWho(null)}/>}
  </div>;
 }
 
@@ -108,7 +113,7 @@ function Dossier_({d,tab,setTab,open,toHistory,toLocker,exit}:{d:Dossier;tab:'el
 }
 
 /* ---------- ME-01.02 individual dossier (also used for own athletes) ---------- */
-function AthleteModal({a,side,onClose}:{a:Athlete;side:'mine'|'opp';onClose:()=>void}){
+function AthleteModal({a,side,past,nameOf,onClose}:{past:ReturnType<typeof officialHistory>;nameOf:(id:string)=>string;a:Athlete;side:'mine'|'opp';onClose:()=>void}){
  const btn=useRef<HTMLButtonElement>(null),prev=useRef<Element|null>(null);
  useEffect(()=>{prev.current=document.activeElement;btn.current?.focus();const k=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();};window.addEventListener('keydown',k);return()=>{window.removeEventListener('keydown',k);(prev.current as HTMLElement|null)?.focus?.();};},[onClose]);
  return <div className="me-modal" role="dialog" aria-modal="true" aria-label={`Dossiê individual de ${a.nick}`} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div className="me-dlg">
@@ -118,7 +123,7 @@ function AthleteModal({a,side,onClose}:{a:Athlete;side:'mine'|'opp';onClose:()=>
     <div className="me-kv"><span>Função tática</span><b>{a.role}{a.igl?' · IGL':''}</b></div><div className="me-kv"><span>Arquétipo</span><b className="dim"><Lock/> Indisponível</b></div>
     <h3 className="me-eyebrow">Agentes preferenciais</h3><div className="me-prefs">{[a.main,a.second,a.third].map(x=><figure key={x}><img src={art(x as Agent,'preview')} alt={agentName(x)} loading="lazy"/><figcaption>{agentName(x)}</figcaption></figure>)}</div></div>
    <div className="me-col"><section className="me-card"><h3 className="me-h">Atributos disponíveis</h3>{ATTRIBUTES.map((n,i)=><div className="me-attr" key={n}><span>{n==='Emocional'?'Controle emocional':n}</span><i className="me-bar opp"><u style={{width:`${a.attrs[i]}%`}}/></i><b>{a.attrs[i]}</b></div>)}</section>
-    <section className="me-card"><h3 className="me-h">Desempenho recente</h3><p className="me-note">Estatísticas públicas das partidas registradas.</p><Empty>Sem dados disponíveis.</Empty></section></div>
+    <section className="me-card"><h3 className="me-h">Desempenho recente</h3><p className="me-note">Estatísticas públicas das partidas oficiais registradas.</p>{!past.maps?<Empty>Sem dados disponíveis.</Empty>:<><div className="me-kv"><span>Total em {past.maps} mapas</span><b>{past.k} eliminações · {past.d} mortes</b></div>{past.series.slice(0,5).map(s=><div className="me-kv" key={s.id}><span>{dm(s.day)} · {nameOf(s.rival)} · {s.won?'V':'D'} {s.score}</span><b>{s.k===null?'sem números':`${s.k}/${s.d}`}{s.best?' ★':''}</b></div>)}{past.series.slice(0,5).some(s=>s.best)&&<p className="me-note">★ destaque do time na série.</p>}</>}</section></div>
   </div>
   <button className="me-link center" onClick={onClose}><Arrow back/> Retornar {side==='opp'?'à análise do adversário':'à preparação'}</button>
  </div></div>;
@@ -138,7 +143,7 @@ function History({d,back,next}:{d:Dossier;back:()=>void;next:()=>void}){
 }
 
 /* ---------- ME-02 ---------- */
-function Locker({d,slots,setSlots,open,back,next,map,locked,official}:{map:number;locked:boolean;official:boolean;d:Dossier;slots:Slot[];setSlots:(s:Slot[])=>void;open:(a:Athlete)=>void;back:()=>void;next:()=>void}){
+function Locker({d,slots,setSlots,open,back,next,map,locked,official,trial}:{trial:boolean;map:number;locked:boolean;official:boolean;d:Dossier;slots:Slot[];setSlots:(s:Slot[])=>void;open:(a:Athlete)=>void;back:()=>void;next:()=>void}){
  const [i,setI]=useState(0),cur=slots[i],problem=slotsProblem(slots);
  const set=(p:Partial<Slot>)=>setSlots(slots.map((s,k)=>k===i?{...s,...p}:p.captain?{...s,captain:false}:s));
  const taken=(ag:Agent)=>slots.some((s,k)=>k!==i&&s.agent===ag);
@@ -155,7 +160,7 @@ function Locker({d,slots,setSlots,open,back,next,map,locked,official}:{map:numbe
   <div className="me-col">
    <section className="me-card"><h3 className="me-h">Composição da equipe</h3><div className="me-comp">{slots.map(s=><figure key={s.athlete.id}><img src={art(s.agent,'preview')} alt={agentName(s.agent)}/><figcaption>{agentName(s.agent)}</figcaption></figure>)}</div>
     <div className="me-kv"><span>Atletas definidos</span><b>{slots.length}/5</b></div><div className="me-kv"><span>Agentes distintos</span><b>{new Set(slots.map(s=>s.agent)).size}/5</b></div><div className="me-kv"><span>Capitão</span><b>{slots.find(s=>s.captain)?`${slots.find(s=>s.captain)!.athlete.nick} · liderança ${leadershipLabel(leadershipOf(slots.find(s=>s.captain)!.athlete))}`:'Nenhum'}</b></div>{compositionNotes(slots).map(n=><p key={n} className="me-note">{n}</p>)}</section>
-   <section className="me-card"><h3 className="me-h">Dados do confronto</h3><div className="me-kv"><span>Mapa</span><b>Doca V2</b></div><div className="me-kv"><span>Formato</span><b>{official?`Mapa ${map} · BO3`:'Demonstração · 1 mapa'}</b></div><div className={`me-ready${problem?' bad':''}`} role="status">{problem?problem:<><i className="me-ck"><Check/></i> Equipe preparada</>}</div><p className="me-note">{locked?'Este mapa já começou: a escalação fica travada até o próximo mapa.':official?'Vale para a competição. Cada mapa custa 10 de energia por titular, como na simulação.':'Partida de demonstração: não altera a competição nem a carreira.'}</p></section>
+   <section className="me-card"><h3 className="me-h">Dados do confronto</h3><div className="me-kv"><span>Mapa</span><b>Doca V2</b></div><div className="me-kv"><span>Formato</span><b>{official?`Mapa ${map} · BO3`:trial?`${TRIAL_ROUNDS} rounds: 3 de ataque, 3 de defesa`:'Demonstração · 1 mapa'}</b></div><div className={`me-ready${problem?' bad':''}`} role="status">{problem?problem:<><i className="me-ck"><Check/></i> Equipe preparada</>}</div><p className="me-note">{locked?'Este mapa já começou: a escalação fica travada até o próximo mapa.':official?'Vale para a competição. Cada mapa custa 10 de energia por titular, como na simulação.':trial?'Cada atleta já vem com um agente que conhece. Troque se quiser ou siga direto. Não gasta energia nem dinheiro.':'Partida de demonstração: não altera a competição nem a carreira.'}</p></section>
   </div>
  </div>
  <footer className="me-foot"><button className="me-btn" onClick={back}><Arrow back/> Voltar à análise</button><button className="me-btn primary" disabled={!!problem} onClick={next}>Confirmar preparação <Arrow/></button></footer></>;
@@ -164,10 +169,10 @@ function Locker({d,slots,setSlots,open,back,next,map,locked,official}:{map:numbe
 /* ---------- ME-03 + ME-03.01 ---------- */
 const SPEED=4,FAST=14;// game milliseconds per real millisecond
 interface Official {seat:Seat;live:Live;onLive:(l:Live)=>void;save:(l:Live)=>Promise<void>;finish:(o:Own)=>Promise<void>;}
-function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,back,exit}:{d:Dossier;slots:Slot[];opp:Athlete[];oppId:string;fatigue:(id:string)=>number;trained:(id:string,agent:string)=>number;stage:string;official:Official|null;back:()=>void;exit:()=>void}){
+function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,trial,day,salt,back,exit}:{trial:Proof|null;day:number;salt:string;d:Dossier;slots:Slot[];opp:Athlete[];oppId:string;fatigue:(id:string)=>number;trained:(id:string,agent:string)=>number;stage:string;official:Official|null;back:()=>void;exit:()=>void}){
  const [boot]=useState(()=>official&&!seriesOver(official.live)?resume(official.seat,official.live.orders.length?official.live:withSlots(official.live,slots)):null);
  const [live,setLive]=useState<Live|null>(()=>boot?.live??official?.live??null),[no,setNo]=useState(()=>official?Math.min(mapNo(official.live),official.live.done.length+(seriesOver(official.live)?0:1)):1);
- const [run,setRun]=useState<Run>(()=>boot?.run??createRun({id:`me:${d.mine.id}:${oppId}`,seed:20270115,mine:slots,opp,oppId,fatigue,trained}));
+ const [run,setRun]=useState<Run>(()=>boot?.run??(trial?createTrial({salt,rival:oppId,mine:slots,opp,fatigue,trained}):null)??createRun({id:`me:${d.mine.id}:${oppId}`,seed:20270115,mine:slots,opp,oppId,fatigue,trained}));
  const [phase,setPhase]=useState<'prep'|'live'|'result'>('prep');
  const [replay,setReplay]=useState<Replay|null>(null),[t,setT]=useState(0);
  const [plan,setPlan]=useState<{attack:TeamPlan['attack'];defense:TeamPlan['defense'];site:'A'|'B'}>({attack:'fast',defense:'balanced',site:'A'});
@@ -178,6 +183,7 @@ function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,back,exit
  const [fast,setFast]=useState(false),speed=useRef(SPEED);speed.current=fast?FAST:SPEED;
  const [vision,setVision]=useState<'full'|'team'>('full');
  const [assign,setAssign]=useState<Record<string,Placement>|undefined>(undefined);
+ const score0=useRef(!!trial?.first);// the first result is the one being played
  const atk=attackingNow(run)==='A',round=roundNumber(run);
  const next=useRef<Run|null>(null),raf=useRef(0),lock=useRef(false),alive=useRef(true);
  const players=useMemo(()=>slots.map(x=>({id:`A:${x.athlete.id}`,name:x.athlete.nick,agent:x.agent,role:ROLE[x.role]})),[slots]);
@@ -185,7 +191,7 @@ function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,back,exit
  const bySlotIds=bySlot(players).map(x=>x.id);
  const preset=(arr:Placement[]|null)=>setAssign(arr?Object.fromEntries(bySlotIds.map((id,i)=>[id,arr[i]])) as Record<string,Placement>:undefined);
  const setOne=(id:string,v:Placement)=>setAssign({...placements,[id]:v});
- const habitNow=repeated(run),habitText=[habitNow.plan?`o plano ${(atk?ATTACKS[habitNow.plan as TeamPlan['attack']]:DEFENSES[habitNow.plan as TeamPlan['defense']]).name}`:'',habitNow.site?`o ponto ${habitNow.site}`:''].filter(Boolean).join(' e ');
+ const habitNow=trial?trialRepeated(run):repeated(run),habitText=[habitNow.plan?`o plano ${(atk?ATTACKS[habitNow.plan as TeamPlan['attack']]:DEFENSES[habitNow.plan as TeamPlan['defense']]).name}`:'',habitNow.site?`o ponto ${habitNow.site}`:''].filter(Boolean).join(' e ');
  const opponent=useMemo(()=>({plan:(r:number,side:'A'|'B',past:Shown[])=>REPERTORY.plan(oppId,side,r,run.session.id,past)}),[oppId,run.session.id]);
  const ended=(n:Run,end:number)=>{setT(end);setPhase('result');setRun(n);setSheet(true);};
  const finish=()=>{cancelAnimationFrame(raf.current);if(next.current)ended(next.current,replay?.end??0);};
@@ -198,7 +204,7 @@ function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,back,exit
    if(official&&live){
     const c=command(official.seat,live,run,{attack:plan.attack,defense:plan.defense,site:plan.site,eco,...(at?{at:Object.fromEntries(Object.entries(at).map(([id,v])=>[id.slice(2),v]))}:{})});
     await keep(c.live);after=c.run;rep=c.replay;
-   }else{const c=stepRound(run,{attack:plan.attack,defense:plan.defense,site:plan.site,...(at?{defenseAssignments:at}:{})},eco,opponent);after=c.run;rep=c.replay;}
+   }else{const own={attack:plan.attack,defense:plan.defense,site:plan.site,...(at?{defenseAssignments:at}:{})},c=trial?stepTrial(run,own,eco):stepRound(run,own,eco,opponent);after=c.run;rep=c.replay;if(trial&&after.done)await trial.save(trialResult(day,after));}
    if(!alive.current)return;
    setUsed({name:cur.name,eco});next.current=after;setReplay(rep);setT(0);setPhase('live');
    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){ended(after,rep.end);return;}
@@ -211,7 +217,7 @@ function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,back,exit
  };
  // Stacked layout: follow the action, map while the round runs and plan while the manager decides.
  const first=useRef(true);
- useEffect(()=>{if(first.current){first.current=false;return;}if(phase==='result'||window.innerWidth>1100)return;document.querySelector(phase==='live'?'.me-mapcard':'.me-plan')?.scrollIntoView({block:'start'});},[phase]);
+ useEffect(()=>{if(first.current){first.current=false;if(trial&&window.innerWidth<=1100)setTimeout(()=>document.querySelector('.me-plan')?.scrollIntoView({block:'start'}),60);return;}if(phase==='result'||window.innerWidth>1100)return;document.querySelector(phase==='live'?'.me-mapcard':'.me-plan')?.scrollIntoView({block:'start'});},[phase]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;cancelAnimationFrame(raf.current);};},[]);
  const advance=()=>{setSheet(false);setReplay(null);setPhase('prep');if(!run.done)setEco(defaultEconomy(run));};
  const pause=()=>new Promise<void>(x=>setTimeout(x,0));
@@ -228,7 +234,7 @@ function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,back,exit
  const settle=async()=>{if(!official||!live||lock.current)return;lock.current=true;setError('');setWorking('Simulando as outras séries do dia e registrando a rodada…');try{await official.finish(outcome(official.seat,live));}catch(e){fail(e,'Não foi possível registrar a rodada.');}finally{lock.current=false;if(alive.current)setWorking('');}};
  const cur=atk?ATTACKS[plan.attack]:DEFENSES[plan.defense];
  const shown=phase==='prep'?null:replay;
- const cells=Math.max(12,run.history.length+(phase==='prep'&&!run.done?1:0));
+ const cells=trial?TRIAL_ROUNDS:Math.max(12,run.history.length+(phase==='prep'&&!run.done?1:0));
  const sideLabel=(a:boolean)=>a?'Ataque':'Defesa';
  const finished=!!official&&!!live&&seriesOver(live)&&phase!=='live',over=run.done||finished;
  const series=official&&live?seriesScore(official.seat,phase==='live'&&live.done.length>=no?{...live,done:live.done.slice(0,no-1)}:live):null;
@@ -238,10 +244,10 @@ function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,back,exit
  const kda=phase==='live'&&replay?addTally(run.stats,replay.tally,t):run.stats;
  const oppUnits=run.opp.map(a=>{const id=`B:${a.id}`;const pr=run.session.profiles.find(q=>q.id===id);return {id,nick:a.nick,agent:(pr?.agent??a.main) as Agent,role:a.role};});
  return <>
-  <Top right={official?`${stage} · Oficial`:'Demonstração'}/>
+  <Top right={official?`${stage} · Oficial`:trial?stage:'Demonstração'}/>
   {note&&<p className="me-flash" role="status">{note}</p>}{error&&<p className="me-flash bad" role="alert">{error}</p>}
   <section className="me-score-bar" aria-label="Placar"><div className="me-sb-side"><Diamond text={d.mine.tag} tone="mine" size={74}/><div><small>{sideLabel(atkShown)}</small><b>{d.mine.name}</b></div></div><span className="me-sb-n" aria-label="Seus pontos">{shownScore.mine}</span>
-   <div className="me-sb-mid"><small>{phase==='live'?`Mapa ${no} · Round ${round}`:`Mapa ${no} · Doca V2`}</small>{phase==='live'?<b className="live"><i/>Em jogo</b>:over?<b>Fim do mapa</b>:<b>Round {round}</b>}{series&&<span className="me-series">Série {series.mine}–{series.opp}</span>}</div>
+   <div className="me-sb-mid"><small>{trial?'Prova de Fogo':phase==='live'?`Mapa ${no} · Round ${round}`:`Mapa ${no} · Doca V2`}</small>{phase==='live'?<b className="live"><i/>Em jogo</b>:over?<b>{trial?'Fim da prova':'Fim do mapa'}</b>:<b>Round {round}{trial?` de ${TRIAL_ROUNDS}`:''}</b>}{series&&<span className="me-series">Série {series.mine}–{series.opp}</span>}</div>
    <span className="me-sb-n opp" aria-label="Pontos do adversário">{shownScore.opp}</span><div className="me-sb-side r"><div><small>{sideLabel(!atkShown)}</small><b>{d.opp.name}</b></div><Diamond text={d.opp.tag} tone="opp" size={74}/></div></section>
   <div className="me-grid me-g-center">
    <div className="me-col">
@@ -252,6 +258,7 @@ function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,back,exit
     <div className="me-map"><DocaMap start={!atk&&phase==='prep'?placements:undefined} units={slots.map((s,k)=>({id:`A:${s.athlete.id}`,n:k+1}))} foes={vision==='full'?oppUnits.map((u,k)=>({id:u.id,n:k+1})):[]} attacking={atkShown} site={plan.site} replay={shown} t={t}/></div>
     <div className={`me-status${phase==='live'?' live':''}`} role="status">{phase==='live'?<><i/> Simulação em andamento · {clock(t)}<button className={`me-link me-fast${fast?' on':''}`} aria-pressed={fast} onClick={()=>setFast(!fast)}>Acelerar</button><button className="me-link me-end" onClick={finish}>Concluir round</button></>:phase==='result'&&replay?<>Round {run.history.length} {replay.winner==='A'?'vencido':'perdido'} · {replay.reason}</>:over?'Mapa encerrado':(atk?'Prévia · equipe na base, antes do round':'Prévia · posições planejadas da defesa')}</div></section>
    <section className="me-card me-plan">
+    {phase==='prep'&&!over&&trial&&<aside className="me-lesson" aria-label={`Dica do round ${round}`}><small>Dica {round} de {TRIAL_ROUNDS}</small><b>{LESSONS[round-1].title}</b><p>{LESSONS[round-1].text}</p></aside>}
     {phase==='prep'&&!over&&<><h3 className="me-h">Plano do round</h3><span className="me-label">Estratégia</span><button className="me-strat" onClick={()=>setDrawer(true)} aria-haspopup="dialog"><span><small>Estratégia selecionada</small><b>{cur.name}</b></span><svg width="18" height="18" viewBox="0 0 24 24" {...ico} aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
      {habitText&&<p className="me-note" role="note">Você repetiu {habitText} em pelo menos 3 dos últimos 4 rounds {atk?'de ataque':'de defesa'} deste mapa. O rival já viu e tende a responder.</p>}
      <span className="me-label">Economia da equipe</span><div className="me-seg" role="group" aria-label="Economia">{(['eco','semi','full'] as Economy[]).map(e=><button key={e} className={eco===e?'on':''} aria-pressed={eco===e} onClick={()=>setEco(e)}>{ECONOMY_LABEL[e]}</button>)}</div>
@@ -265,16 +272,16 @@ function MatchCenter({d,slots,opp,oppId,fatigue,trained,stage,official,back,exit
      {official&&<div className="me-sims"><button className="me-link" disabled={!!working} onClick={()=>setAsk('map')}>Simular restante do mapa</button><button className="me-link" disabled={!!working} onClick={()=>setAsk('series')}>Simular restante da série</button></div>}</>}
     {phase==='live'&&replay&&<><h3 className="me-h">Eventos do round</h3><ul className="me-feed" aria-live="polite">{replay.frames.filter(f=>f.at<=t).slice(-5).map((f,k,a)=><li key={`${f.at}-${f.title}-${k}`} className={k===a.length-1?'now':''}><i/><span><b>{f.title}</b><small>{f.sub}</small></span><em>{clock(f.at)}</em></li>)}</ul><div className="me-locked"><Lock/><b>Estratégia bloqueada</b><small>Aguarde o fim do round</small></div></>}
     {phase==='result'&&replay&&<><h3 className="me-h">Resultado do round</h3><div className={`me-res ${replay.winner==='A'?'w':'l'}`}><b>{replay.winner==='A'?'Round vencido':'Round perdido'}</b><span>{replay.reason}</span></div><ul className="me-feed">{replay.frames.slice(-4).map((f,k)=><li key={k}><i/><span><b>{f.title}</b><small>{f.sub}</small></span><em>{clock(f.at)}</em></li>)}</ul>
-     <button className="me-btn primary" onClick={advance}>{over?'Ver resultado do mapa':'Próximo round'} <Arrow/></button></>}
-    {phase==='prep'&&over&&<><h3 className="me-h">{finished?'Fim da série':'Fim do mapa'}</h3>
-     <div className={`me-res ${(series?finished?series.mine>series.opp:shownScore.mine>shownScore.opp:run.score.mine>run.score.opp)?'w':'l'}`}><b>{finished?`Série ${series!.mine>series!.opp?'vencida':'perdida'} por ${series!.mine}–${series!.opp}`:`Mapa ${no} ${run.score.mine>run.score.opp?'vencido':'perdido'} por ${run.score.mine}–${run.score.opp}`}</b><span>{series?`Mapas: ${mapsText.join(' · ')}`:'Partida de demonstração: não altera a competição nem a carreira.'}</span></div>
+     <button className="me-btn primary" onClick={advance}>{over?trial?'Ver resultado da prova':'Ver resultado do mapa':'Próximo round'} <Arrow/></button></>}
+    {phase==='prep'&&over&&<><h3 className="me-h">{finished?'Fim da série':trial?'Fim da prova':'Fim do mapa'}</h3>
+     <div className={`me-res ${trial&&run.score.mine===run.score.opp?'':(series?finished?series.mine>series.opp:shownScore.mine>shownScore.opp:run.score.mine>run.score.opp)?'w':'l'}`}><b>{finished?`Série ${series!.mine>series!.opp?'vencida':'perdida'} por ${series!.mine}–${series!.opp}`:trial?`${run.score.mine===run.score.opp?'Empate':run.score.mine>run.score.opp?'Vitória':'Derrota'} por ${run.score.mine}–${run.score.opp}`:`Mapa ${no} ${run.score.mine>run.score.opp?'vencido':'perdido'} por ${run.score.mine}–${run.score.opp}`}</b><span>{trial?score0.current?'Resultado guardado na Jornada do Treinador.':'O primeiro resultado continua guardado na Jornada.':series?`Mapas: ${mapsText.join(' · ')}`:'Partida de demonstração: não altera a competição nem a carreira.'}</span></div>{trial&&<p className="me-note">Você já sabe o básico: plano, economia, posições e leitura do round. Na partida oficial, vence o mapa quem chegar a 13 rounds vencidos, e a série é melhor de 3.</p>}
      {!official?<button className="me-btn primary" onClick={exit}>Central de Comando <Arrow/></button>:finished?<><p className="me-note">A rodada só é registrada quando você concluir. As outras séries do dia são simuladas agora.</p><button className="me-btn primary" disabled={!!working} onClick={()=>void settle()}>Concluir a rodada <Arrow/></button></>:<><button className="me-btn primary" disabled={!!working} onClick={nextMap}>Jogar mapa {no+1} <Arrow/></button><button className="me-btn" disabled={!!working} onClick={back}>Trocar agentes antes</button><button className="me-link" disabled={!!working} onClick={()=>setAsk('series')}>Simular restante da série</button></>}</>}
     {working&&<p className="me-note" role="status">{working}</p>}
    </section>
   </div>
-  <section className="me-card me-rounds"><div className="me-rounds-h"><h3 className="me-h">Histórico de rounds</h3><span>{official?`Mapa ${no} · Doca V2 · Melhor de 3${mapsText.length?` · encerrados: ${mapsText.join(', ')}`:''}`:'Demonstração · Doca V2'}</span></div><ol>{Array.from({length:cells},(_,k)=>{const h=run.history[k],cur=!over&&phase!=='result'&&k===run.history.length;return <li key={k} className={`${h?(h==='V'?'w':'l'):''}${cur?' cur':''}`}>{cur?(phase==='live'?<i/>:k+1):h??k+1}</li>;})}</ol></section>
+  <section className="me-card me-rounds"><div className="me-rounds-h"><h3 className="me-h">Histórico de rounds</h3><span>{trial?`${TRIAL_ROUNDS} rounds · Doca V2`:official?`Mapa ${no} · Doca V2 · Melhor de 3${mapsText.length?` · encerrados: ${mapsText.join(', ')}`:''}`:'Demonstração · Doca V2'}</span></div><ol className={trial?'six':undefined}>{Array.from({length:cells},(_,k)=>{const h=run.history[k],cur=!over&&phase!=='result'&&k===run.history.length;return <li key={k} className={`${h?(h==='V'?'w':'l'):''}${cur?' cur':''}`}>{cur?(phase==='live'?<i/>:k+1):h??k+1}</li>;})}</ol></section>
   <footer className="me-foot"><button className="me-btn" onClick={back} disabled={phase==='live'||!!working||finished||(run.history.length>0&&!run.done)||(run.done&&!official)}><Arrow back/> Voltar à preparação</button><button className="me-btn" onClick={exit} disabled={phase==='live'||!!working}>{official?'Sair e continuar depois':'Sair da partida'}</button></footer>
-  {sheet&&phase==='result'&&replay&&<RoundSheet run={run} replay={replay} used={used} over={run.done} score={run.score} onNext={advance} onClose={()=>setSheet(false)}/>}
+  {sheet&&phase==='result'&&replay&&<RoundSheet trial={!!trial} run={run} replay={replay} used={used} over={run.done} score={run.score} onNext={advance} onClose={()=>setSheet(false)}/>}
   {ask&&<div className="me-modal" role="alertdialog" aria-modal="true" aria-label="Confirmar simulação"><div className="me-dlg me-ask"><h2>{ask==='map'?'Simular o restante do mapa?':'Simular o restante da série?'}</h2><p className="me-sub">A equipe segue com o plano padrão dela. Os rounds simulados não podem ser refeitos.</p><div className="me-dr-f"><button className="me-btn" autoFocus onClick={()=>setAsk(null)}>Voltar</button><button className="me-btn primary" onClick={()=>void simulate(ask)}>Simular</button></div></div></div>}
   {drawer&&<Drawer atk={atk} round={round} value={atk?plan.attack:plan.defense} onClose={()=>setDrawer(false)} onConfirm={(v)=>{setPlan(atk?{...plan,attack:v as TeamPlan['attack']}:{...plan,defense:v as TeamPlan['defense']});setDrawer(false);}}/>}
  </>;
@@ -300,7 +307,7 @@ function Drawer({atk,round,value,onClose,onConfirm}:{atk:boolean;round:number;va
 }
 
 /** Short summary of the round just played: score, plan used and one registered fact. */
-function RoundSheet({run,replay,used,over,score,onNext,onClose}:{run:Run;replay:Replay;used:{name:string;eco:Economy}|null;over:boolean;score:{mine:number;opp:number};onNext:()=>void;onClose:()=>void}){
+function RoundSheet({trial,run,replay,used,over,score,onNext,onClose}:{trial:boolean;run:Run;replay:Replay;used:{name:string;eco:Economy}|null;over:boolean;score:{mine:number;opp:number};onNext:()=>void;onClose:()=>void}){
  const btn=useRef<HTMLButtonElement>(null),won=replay.winner==='A',fact=roundStory(run,replay);
  useEffect(()=>{btn.current?.focus({preventScroll:true});const k=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k);},[onClose]);
  return <div className="me-modal" role="dialog" aria-modal="true" aria-label={`Resumo do round ${run.history.length}`}><div className={`me-dlg me-sheet ${won?'w':'l'}`}>
@@ -309,6 +316,6 @@ function RoundSheet({run,replay,used,over,score,onNext,onClose}:{run:Run;replay:
   <p className="me-sheet-f">{fact.text}</p>
   <div className="me-kv"><span>Como terminou</span><b>{replay.reason}</b></div>
   {used&&<div className="me-kv"><span>Seu plano</span><b>{used.name} · {ECONOMY_LABEL[used.eco]}</b></div>}
-  <div className="me-dr-f"><button className="me-btn" onClick={onClose}>Rever o mapa</button><button ref={btn} className="me-btn primary" onClick={onNext}>{over?'Ver resultado do mapa':'Próximo round'} <Arrow/></button></div>
+  <div className="me-dr-f"><button className="me-btn" onClick={onClose}>Rever o mapa</button><button ref={btn} className="me-btn primary" onClick={onNext}>{over?trial?'Ver resultado da prova':'Ver resultado do mapa':'Próximo round'} <Arrow/></button></div>
  </div></div>;
 }

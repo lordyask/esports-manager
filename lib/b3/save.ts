@@ -18,14 +18,16 @@ import {emptyNexus} from './nexus.ts';
 import {emptyAgenda} from './agenda.ts';
 import {validLive} from './live.ts';
 import type {Live} from './live.ts';
+import {validTrial} from './trial.ts';
+import type {Trial} from './trial.ts';
 
 export const SAVE_FORMAT='ttt-save',SAVE_SCHEMA=19;
 /** Careers saved before the commercial system are restarted on load (Direction, 22/12). */
 export const MIN_CAREER_SCHEMA=19;
 /** Everything the player owns in Beta 3. Later increments add fields and bump the schema. */
 export interface Market {catalog:string;selection:string[];roster:string[]|null;}
-export interface Data {draft:Draft|null;organization:Organization|null;market:Market|null;finance:Finance|null;clock:Clock|null;inbox:Message[]|null;competition:Competition|null;condition:Condition|null;/** official series being played (INC-06); absent in older saves */live?:Live|null;}
-export const emptyData=():Data=>({draft:null,organization:null,market:null,finance:null,clock:null,inbox:null,competition:null,condition:null,live:null});
+export interface Data {draft:Draft|null;organization:Organization|null;market:Market|null;finance:Finance|null;clock:Clock|null;inbox:Message[]|null;competition:Competition|null;condition:Condition|null;/** official series being played (INC-06); absent in older saves */live?:Live|null;/** first finished Prova de Fogo; absent until it is played */trial?:Trial|null;}
+export const emptyData=():Data=>({draft:null,organization:null,market:null,finance:null,clock:null,inbox:null,competition:null,condition:null,live:null,trial:null});
 /** Career progress that starts the moment an organization exists (day 1 and the welcome message). */
 export const newProgress=(o:Pick<Organization,'name'|'conference'>):Pick<Data,'clock'|'inbox'|'competition'|'condition'>=>({clock:newClock(),inbox:[welcome(o),enrollment(o)],competition:emptyCompetition(),condition:emptyCondition()});
 export const newMarket=():Market=>({catalog:CATALOG.id,selection:[],roster:null});
@@ -90,5 +92,5 @@ export function decodeSave(text:string):{data:Data;build:string} {
  }
  if(d.organization===null?d.condition!==null:conditionProblem(d.condition,d.clock.day,id=>ATHLETES.has(id))!==null)throw new Error('Condição do elenco inválida no salvamento.');
  const settled=(id:string)=>[...d.competition?.results??[],...d.competition?.cup??[]].some((r:any)=>r.id===id),live=d.live&&d.clock&&validLive(d.live,d.clock.day,roster,settled)?d.live:null;
- return {data:{draft:d.draft,organization:d.organization,market:d.market,finance:d.finance,clock:d.clock,inbox:d.inbox,competition:d.competition,condition:d.condition,live},build:String(e.build??'')};
+ return {data:{draft:d.draft,organization:d.organization,market:d.market,finance:d.finance,clock:d.clock,inbox:d.inbox,competition:d.competition,condition:d.condition,live,trial:d.clock&&validTrial(d.trial,d.clock.day)?d.trial:null},build:String(e.build??'')};
 }

@@ -98,8 +98,8 @@ export function createRun(o:{id:string;seed:number;mine:readonly Slot[];opp:read
 /** Who attacks in the round that is about to be played. */
 export const attackingNow=(r:Run):'A'|'B'=>attackingTeam(r.session.state);
 /** What the manager has been repeating on the side about to be played; the opponent tends to answer it. */
-export function repeated(r:Run):{plan:string|null;site:'A'|'B'|null}{
- const attacking=attackingNow(r)==='A',seen=shownBy(r.session,'A').filter(p=>p.attacked===attacking).map(p=>p.plan);
+export function repeated(r:Run,past:readonly Shown[]=shownBy(r.session,'A')):{plan:string|null;site:'A'|'B'|null}{
+ const attacking=attackingNow(r)==='A',seen=past.filter(p=>p.attacked===attacking).map(p=>p.plan);
  return {plan:habit(seen.map(p=>attacking?p.attack:p.defense)),site:attacking?habit(seen.map(p=>p.site)):null};
 }
 export const roundNumber=(r:Run)=>r.session.state.rounds+1;

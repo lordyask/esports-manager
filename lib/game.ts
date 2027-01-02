@@ -44,7 +44,7 @@ export type Player=typeof PLAYERS[number];
 export interface Assignment {agent:Agent;role:Role;}
 export interface Draft {org:string;tag:string;color:string;crest:number;selected:string[];assignments:Record<string,Assignment>;igl:string;map:MapId;opponent:'development'|'balanced'|'experienced';seed:number;plan:TeamPlan;}
 export interface RoundRecord {command:RoundCommand;seed:number;result:SimulationResult;purchases:Record<Team,Purchase[]>;equipment:EquipmentByTeam;}
-export interface Session {balance?:Balance;mechanics:typeof MECHANICS;metadata?:MatchMetadata;id:string;map:MapId;seed:number;profiles:Profile[];names:Record<string,string>;state:MapState;records:RoundRecord[];}
+export interface Session {/** a short match ends after this round: nothing is saved for later in it */lastRound?:number;balance?:Balance;mechanics:typeof MECHANICS;metadata?:MatchMetadata;id:string;map:MapId;seed:number;profiles:Profile[];names:Record<string,string>;state:MapState;records:RoundRecord[];}
 export interface RoundCommand {id:string;revision:number;plans:Record<Team,TeamPlan>;buys:BuyPlan;}
 export interface Onboarding {stage:'organization'|'roster'|'registration';path:'balanced'|'economy'|'manual'|null;}
 export interface Workspace {onboarding?:Onboarding;career?:Career;history?:Session[];autoBuy?:boolean;trainingPreparation?:TrainingPreparation;draft:Draft;session:Session|null;development?:Development;buyPreparation?:Record<string,Plan>;previous?:Session;legacyReport?:{engine:string;session:Session};}
@@ -89,7 +89,7 @@ export function previewRound(s:Session,buys:BuyPlan){
 }
 export function spendable(s:Session){return s.state.rounds===12?s.state.teams.A.map(halfReset):s.state.teams.A;}
 /** Weapons are not worth saving before a reset (half, overtime) nor for the team that loses the map with this round. */
-export const allInTeams=(s:Session):('A'|'B')[]=>s.state.rounds===11||s.state.rounds>=23?['A','B']:(['A','B'] as const).filter(t=>s.state.score[t==='A'?'B':'A']===12);
+export const allInTeams=(s:Session):('A'|'B')[]=>s.state.rounds===11||s.state.rounds>=23||s.lastRound!==undefined&&s.state.rounds===s.lastRound-1?['A','B']:(['A','B'] as const).filter(t=>s.state.score[t==='A'?'B':'A']===12);
 export function advanceSession(input:Session,command:RoundCommand):Session {
  validateSession(input);validatePlan(command.plans.A);validatePlan(command.plans.B);
  if(!command.id)throw new Error('Comando sem identificação.');
