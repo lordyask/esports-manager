@@ -1,6 +1,6 @@
 # TTT · Motor de partida r3 e motor de treino
 
-Ramo `b3/motor-r3`, a partir de `b3/motor-r2`. **Não publicado.** As regras de partida valem só para partidas novas: uma partida gravada com o motor r2, ou com regras anteriores, repete exatamente igual. As regras de treino valem daqui para a frente; nada já conquistado muda.
+Ramo `b3/motor-r3`, a partir de `b3/motor-r2`. Publicado no teste fechado em 02/01/2027 (UTC). As regras de partida valem só para partidas novas: uma partida gravada com o motor r2, ou com regras anteriores, repete exatamente igual. As regras de treino valem daqui para a frente; nada já conquistado muda.
 
 ## Partida
 | Tema | Antes (r2) | Agora (r3) |
