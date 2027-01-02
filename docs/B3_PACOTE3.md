@@ -1,6 +1,6 @@
 # Pacote 3 — First Journey (LAB)
 
-Ramo `b3/pacote-3`, a partir de `b3/motor-r3`. **Não publicado.** Motor, equilíbrio, economia, calendário e catálogo inalterados. Save no schema 19, com um campo opcional novo (`trial`).
+Ramo `b3/pacote-3`, a partir de `b3/motor-r3`. **Publicado no teste fechado em 02/01/2027** (versão `6903191b`; para voltar, `a9b7f799`). O teste passou a aceitar um segundo convite, independente do principal. Motor, equilíbrio, economia, calendário e catálogo inalterados. Save no schema 19, com um campo opcional novo (`trial`).
 
 - **Primeira Prova de Fogo** (`lib/b3/trial.ts`): amistoso guiado de 6 rounds, 3 de ataque e 3 de defesa, com uma dica por round. Usa o mesmo motor. A troca de lado acontece depois do 3º round e o dinheiro continua de um lado para o outro. Não dá nem gasta energia, XP, dinheiro ou posição, e não vira notícia. O rival é o clube da outra conferência com OVR médio mais próximo. Pode empatar. O primeiro resultado fica guardado antes de o último round aparecer; dá para jogar de novo sem trocá-lo. Sair no meio recomeça a prova. Com a mesma escalação, condição do elenco e ordens, os rounds são os mesmos.
 - **Jornada do Treinador** (`lib/b3/journey.ts`): 14 marcos em 4 capítulos (Fundação, Preparação, Challenger League e Palco maior) e os números do treinador. Nada é salvo: tudo é lido dos resultados e treinos já gravados, então carreiras em andamento já aparecem com o que fizeram. Não dá prêmio. Um marco que não pode mais ser alcançado aparece como "Não alcançado".
